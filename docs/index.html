@@ -54,10 +54,27 @@ button.x{background:none;color:#b42318;padding:6px 10px;min-height:36px}
 .lbl.hasqr .nm{font-size:3mm;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .linkmsg{font-size:12px;margin:-4px 0 10px;color:#b42318}
 .linkmsg:empty{display:none}
+/* ---- find card window ---- */
+dialog{width:min(960px,96vw);height:min(900px,94vh);padding:0;border:0;border-radius:12px;color:var(--ink)}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.dh,.df{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;flex:none}
+.dh input,.df input{flex:1 1 180px}
+.dh input{flex-basis:60%}
+.dh select{flex:1 1 45%}
+.df{border-top:1px solid var(--line)}
+#hits{display:flex;gap:8px;overflow-x:auto;padding:0 12px 8px;flex:none}
+#hits button{flex:0 0 104px;padding:6px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;line-height:1.25;font-weight:500;border:2px solid transparent}
+#hits button.on{border-color:var(--acc);background:#dfe7fb}
+#hits img{width:88px;height:122px;object-fit:contain}
+#fmsg{padding:0 12px 6px;font-size:13px;color:var(--muted);flex:none}
+#frame{flex:1;min-height:200px;width:100%;border:0;border-top:1px solid var(--line);background:var(--bg)}
+button:disabled{opacity:.5;cursor:default}
 .lbl.holo{background:linear-gradient(110deg,#fdf2ff 0%,#e3f4ff 30%,#eafff1 55%,#fff8dc 80%,#ffe9f3 100%)}
 /* ---- print ---- */
 #sheet{display:none}
 @media print{
+  dialog{display:none!important}
   body{background:#fff}
   header,.wrap{display:none!important}
   #sheet{display:flex;flex-wrap:wrap;gap:2.5mm;align-content:flex-start;padding:1mm}
@@ -71,7 +88,7 @@ button.x{background:none;color:#b42318;padding:6px 10px;min-height:36px}
 <body>
 <header>
   <h1>Slab label maker</h1>
-  <p>Type your card details, pick a style, then press <b>Print</b>. In the print window set scale to <b>100%</b> (or "Actual size"), not "Fit to page". Cut along the dashed lines and slide the label into the top slot of the case. For a QR code, press <b>Find card</b>, open your card on PriceCharting, then copy its address and paste it into the link box.</p>
+  <p>Type your card details, pick a style, then press <b>Print</b>. In the print window set scale to <b>100%</b> (or "Actual size"), not "Fit to page". Cut along the dashed lines and slide the label into the top slot of the case. For a QR code, press <b>Find card</b>, pick your card, then press <b>Use this Card</b>.</p>
 </header>
 
 <div class="wrap">
@@ -101,6 +118,23 @@ button.x{background:none;color:#b42318;padding:6px 10px;min-height:36px}
     <p class="note" style="margin-top:14px">Tip: print on thick matte paper or photo paper (around 160–220 gsm) for a cleaner look. Do a test print on normal paper first and check it fits.</p>
   </section>
 </div>
+
+<dialog id="finder" aria-label="Find card">
+  <form class="dh" id="fform">
+    <input id="fq" type="search" placeholder="Card name and number, e.g. Pikachu ex 238" aria-label="Card name and number">
+    <button class="pri">Search</button>
+    <button type="button" id="fclose">Close</button>
+    <select id="fset" aria-label="Set"><option value="">All sets</option></select>
+    <select id="frar" aria-label="Rarity"><option value="">All rarities</option></select>
+  </form>
+  <div id="fmsg"></div>
+  <div id="hits"></div>
+  <iframe id="frame" title="PriceCharting page of the picked card" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerpolicy="no-referrer"></iframe>
+  <div class="df">
+    <input id="fown" placeholder="Page above wrong? Paste the card's PriceCharting link here" aria-label="PriceCharting link">
+    <button id="fuse" class="pri">Use this Card</button>
+  </div>
+</dialog>
 
 <style id="pg">@page{size:A4;margin:10mm}</style>
 <div id="sheet"></div>
@@ -2463,7 +2497,6 @@ function qrSVG(text){
   for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+=`M${c+m} ${r+m}h1v1h-1z`;
   return `<svg viewBox="0 0 ${n+2*m} ${n+2*m}" shape-rendering="crispEdges"><path d="${d}" fill="#000"/></svg>`;
 }
-const searchURL=it=>"https://www.pricecharting.com/search-products?type=prices&q="+encodeURIComponent(["pokemon",it.name,(String(it.s2).match(/#\s*([A-Za-z0-9]+)/)||[])[1],it.s1].filter(Boolean).join(" "));
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let items=[
   {name:"Pikachu ex",s1:"Surging Sparks",s2:"#238/191 · 2024 · English",big:"",small:"",rarity:"sir",note:"Ungraded",style:"lightning",qty:1},
@@ -2487,12 +2520,12 @@ function field(i,k,lab,ph){return `<label>${lab}<input data-i="${i}" data-k="${k
 function renderForm(){
   const opts=i=>Object.entries(STYLES).map(([k,v])=>`<option value="${k}"${items[i].style===k?" selected":""}>${v.n}</option>`).join("");
   $("items").innerHTML=items.map((it,i)=>`<div class="item">
-    <div class="top"><b>Label ${i+1}</b><button class="x" data-del="${i}">Remove</button></div>
+    <div class="top"><b>Label ${i+1}</b><span><button data-dup="${i}" style="min-height:36px;padding:6px 10px">Duplicate</button> <button class="x" data-del="${i}">Remove</button></span></div>
     <div class="row">${field(i,"name","Card name","e.g. Umbreon VMAX")}</div>
     <div class="row">${field(i,"s1","Line 2","Set name")}${field(i,"s2","Line 3","Number · year · language")}</div>
     <div class="row"><label>Rarity (box on the right)<select data-i="${i}" data-k="rarity" data-re="1">${Object.entries(RAR).map(([k,v])=>`<option value="${k}"${items[i].rarity===k?" selected":""}>${v.n}${v.ab?" ("+v.ab+")":""}</option>`).join("")}</select></label></div>
     ${items[i].rarity==="custom"?`<div class="row">${field(i,"big","Box: big text","e.g. #1")}${field(i,"small","Box: small text","e.g. FAVORITE")}</div>`:""}
-    <div class="row">${field(i,"link","PriceCharting link (makes the QR code)","https://www.pricecharting.com/game/…")}<button data-find="${i}">Find card ↗</button></div>
+    <div class="row">${field(i,"link","PriceCharting link (makes the QR code)","https://www.pricecharting.com/game/…")}<button class="pri" data-find="${i}">Find card</button></div>
     <div class="linkmsg" id="msg${i}"></div>
     <div class="row">${field(i,"note","Note at the bottom (leave empty to hide)","e.g. Ungraded")}</div>
     <div class="row"><label>Style<select data-i="${i}" data-k="style">${opts(i)}</select></label>
@@ -2517,7 +2550,105 @@ function renderPreview(){
 $("items").addEventListener("input",e=>{const t=e.target;if(t.dataset.k){items[+t.dataset.i][t.dataset.k]=t.value;renderPreview()}});
 $("items").addEventListener("change",e=>{if(e.target.dataset.re){renderForm();renderPreview()}});
 $("items").addEventListener("click",e=>{const d=e.target.dataset.del;if(d!==undefined){items.splice(+d,1);renderForm();renderPreview()}
-  const f=e.target.dataset.find;if(f!==undefined)window.open(searchURL(items[+f]),"_blank","noopener")});
+  const c=e.target.dataset.dup;if(c!==undefined){items.splice(+c+1,0,{...items[+c]});renderForm();renderPreview()}
+  const f=e.target.dataset.find;if(f!==undefined)openFinder(items[+f])});
+// ---- Find card: search TCGdex (free card list), preview on PriceCharting, then "Use this Card" ----
+const API="https://api.tcgdex.net/v2/en/";
+const getJSON=async u=>{const r=await fetch(API+u);if(!r.ok)throw new Error(r.status);return r.json()};
+let setNames=null,target=null,pick=null,hits=[],searchNo=0,pickNo=0;
+const num=id=>String(id).replace(/^0+(?=\d)/,"");
+const setIdOf=c=>c.id.slice(0,-(String(c.localId).length+1));
+const RARITY={"common":"c","uncommon":"u","rare":"r","rare holo":"r","holo rare":"r","double rare":"rr","illustration rare":"ir","ultra rare":"ur",
+  "special illustration rare":"sir","hyper rare":"hr","mega hyper rare":"mhr","shiny rare":"shr","shiny ultra rare":"shur",
+  "ace spec rare":"ace","futuristic rare":"fur","black white rare":"bwr","mega attack rare":"ma","promo":"promo"};
+const PHONE=/^(A\d|B\d|P-)/;   // set ids of the phone game (A1, B1, P-A)
+// Fills the Set and Rarity lists, once
+let lists=null;
+function loadLists(){
+  return lists||(lists=Promise.all([getJSON("sets"),getJSON("rarities")]).then(([sets,rarities])=>{
+    setNames=Object.fromEntries(sets.map(s=>[s.id,s.name]));
+    $("fset").insertAdjacentHTML("beforeend",sets.filter(s=>!PHONE.test(s.id)).reverse().map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join(""));
+    $("frar").insertAdjacentHTML("beforeend",rarities.filter(r=>!/diamond|star$|crown|(one|two) shiny|^none$/i.test(r)).map(r=>`<option>${esc(r)}</option>`).join(""));
+  }).catch(e=>{lists=null;throw e}));
+}
+// PriceCharting's address: /game/pokemon-<set>/<card name>-<number>
+const slug=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9&'’]+/g,"-").replace(/^-+|-+$/g,"");
+const SETSLUG={"151":"scarlet-&-violet-151"};
+function chartingURL(c){
+  const set=/promo/i.test(c.set.name)?"promo":(SETSLUG[c.set.name]||slug(c.set.name));
+  return `https://www.pricecharting.com/game/pokemon-${set}/${slug(c.name)}-${num(c.localId).toLowerCase()}`;
+}
+const fsay=t=>{$("fmsg").textContent=t};
+function openFinder(it){
+  target=it;
+  const n=(String(it.s2).match(/#\s*([A-Za-z0-9]+)/)||[])[1];
+  $("fq").value=[it.name,n&&num(n)].filter(Boolean).join(" ");
+  $("fown").value="";hits=[];pick=null;searchNo++;pickNo++;
+  $("hits").innerHTML="";$("frame").src="about:blank";$("fuse").disabled=true;fsay("Type a card name, then press Search.");
+  $("fset").value="";$("frar").value="";
+  $("finder").showModal();
+  loadLists().catch(()=>fsay("The card search did not answer. Check your internet, or paste the link below."));
+  if($("fq").value)search();
+}
+async function search(){
+  const no=++searchNo;pickNo++;pick=null;hits=[];$("hits").innerHTML="";$("frame").src="about:blank";$("fuse").disabled=!$("fown").value;
+  const words=$("fq").value.trim().split(/\s+/).filter(Boolean);
+  // a last word holding a digit ("238", "TG05", "223/197") is the card number
+  const number=words.length>1&&/\d/.test(words[words.length-1])?num(words.pop().replace(/^#/,"").split("/")[0]).toLowerCase():"";
+  const set=$("fset").value,rarity=$("frar").value;
+  // a set or rarity on its own is enough; a lone "238" is then the card number
+  const only=words.length===1&&/^#?\d/.test(words[0])&&set?num(words.pop().replace(/^#/,"").split("/")[0]).toLowerCase():"";
+  if(!words.length&&!set&&!rarity){fsay("Type a card name, or choose a set or rarity.");return}
+  const query=[words.length&&"name="+encodeURIComponent(words.join(" ")),set&&"set.id=eq:"+encodeURIComponent(set),rarity&&"rarity=eq:"+encodeURIComponent(rarity)].filter(Boolean).join("&");
+  fsay("Searching…");
+  try{
+    await loadLists();
+    let list=await getJSON("cards?"+query);
+    if(no!==searchNo)return;
+    const want=number||only;
+    list=list.filter(c=>!PHONE.test(c.id)&&(!want||num(c.localId).toLowerCase()===want));
+    var found=list.length;
+    hits=(set&&!words.length?list:list.reverse()).slice(0,300);   // a whole set stays in card-number order
+  }catch(e){if(no===searchNo)fsay("The card search did not answer. Check your internet, or paste the link below.");return}
+  fsay(!hits.length?"No match. Clear a filter or try only the name, or paste the link below.":found>hits.length?`Showing ${hits.length} of ${found} cards. Add a name or a set to narrow it down.`:`Pick your card (${found}):`);
+  $("hits").innerHTML=hits.map((c,i)=>`<button type="button" data-hit="${i}">${c.image?`<img loading="lazy" alt="" src="${esc(c.image)}/low.webp">`:""}<b>${esc(c.name)}</b><span>${esc(setNames[setIdOf(c)]||setIdOf(c))} · #${esc(c.localId)}</span></button>`).join("");
+  if(hits.length===1)choose(0);
+}
+async function choose(i){
+  const no=++pickNo;pick=null;$("fuse").disabled=true;$("fown").value="";
+  [...$("hits").children].forEach((b,k)=>b.classList.toggle("on",k===i));
+  try{
+    const c=await getJSON("cards/"+encodeURIComponent(hits[i].id));
+    const s=await getJSON("sets/"+encodeURIComponent(c.set.id)).catch(()=>({}));
+    if(no!==pickNo)return;
+    pick={card:c,year:(s.releaseDate||"").slice(0,4),url:chartingURL(c)};
+  }catch(e){if(no===pickNo)fsay("Could not load that card. Try again.");return}
+  $("frame").src=pick.url;$("fuse").disabled=false;
+  fsay("Check that the page below is your card. A list of search results means the link is wrong: paste the right one below.");
+}
+function useCard(){
+  const own=$("fown").value.trim();
+  if(own){const r=cardLink(own);if(!r.url){fsay(r.msg);return}}
+  if(!items.includes(target))return;
+  if(pick){
+    const c=pick.card,total=c.set.cardCount&&c.set.cardCount.official;
+    target.name=c.name;target.s1=c.set.name;
+    target.s2=[`#${c.localId}${total&&/^\d+$/.test(c.localId)?"/"+String(total).padStart(3,"0"):""}`,pick.year,"English"].filter(Boolean).join(" · ");
+    // never keep the previous card's rarity: no matching symbol means no rarity box
+    target.rarity=RARITY[String(c.rarity||"").toLowerCase()]||(/promo/i.test(c.set.name)?"promo":"none");
+    const type=String((c.types||[])[0]||"").toLowerCase();
+    target.style=type==="darkness"?"dark":(type&&STYLES[type]?type:"classic");
+  }
+  target.link=own?cardLink(own).url:pick.url;
+  $("finder").close();renderForm();renderPreview();
+}
+$("fform").addEventListener("submit",e=>{e.preventDefault();search()});
+["fset","frar"].forEach(id=>$(id).addEventListener("change",search));
+$("hits").addEventListener("click",e=>{const b=e.target.closest("[data-hit]");if(b)choose(+b.dataset.hit)});
+$("fown").addEventListener("input",()=>{$("fuse").disabled=!pick&&!$("fown").value.trim()});
+$("fuse").onclick=useCard;
+$("fclose").onclick=()=>$("finder").close();
+$("finder").addEventListener("close",()=>{searchNo++;pickNo++;$("frame").src="about:blank"});
 $("add").onclick=()=>{items.push({name:"",link:"",s1:"",s2:"",big:"",small:"",rarity:"r",note:"Ungraded",style:"classic",qty:1});renderForm();renderPreview()};
 ["w","h","mx","my","paper","cut"].forEach(id=>$(id).addEventListener("input",renderPreview));
 $("print").onclick=()=>{renderPreview();try{window.print()}catch(e){}};
