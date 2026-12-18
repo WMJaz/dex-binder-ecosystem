@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, CheckCircle2, Download, ImageUp, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "cn";
 import { cropToCanvas, getScanner, isClear, scannerStatus } from "./scan";
 
 const CARD = 63 / 88; // a card is 63 mm wide and 88 mm tall
+const MESSAGE = {
+  looking: { title: () => "Align the card inside the frame", text: "Flat, with good light and no glare." },
+  detected: { title: () => "Card detected", text: "Hold it steady." },
+  scanning: { title: () => "Scanning…", text: "Keep still for a moment." },
+  matched: { title: (name) => `Found it: ${name}`, text: "Opening the price page." },
+};
 const mb = (bytes) => (bytes / 1e6).toFixed(1);
 
 // Plain words for what went wrong. The browser's own wording stays as small grey "detail".
@@ -28,6 +35,15 @@ export default function Scanner({ onResult }) {
   const [cameraOn, setCameraOn] = useState(false);
   const [hint, setHint] = useState("");
   const busy = useRef(false);
+  const [stage, setStageState] = useState("looking"); // looking | detected | scanning | matched
+  const [found, setFound] = useState("");
+  const stageRef = useRef("looking");
+  const setStage = (next) => {
+    stageRef.current = next;
+    setStageState(next);
+  };
+  const overlay = useRef(null);
+  const outline = useRef({ video: null, box: null, shown: null }); // the card's corners: in video pixels, in box pixels, as drawn
   const scanner = useRef(null);
   const video = useRef(null);
   const stream = useRef(null);
@@ -82,9 +98,39 @@ export default function Scanner({ onResult }) {
       .catch(() => alive.current && setCameraNote("The camera is not available or was not allowed. Choose a photo instead."));
   }, [phase]);
 
+  // Where the video sits in its box (it fills the box, so some of it is cut off), and the card-shaped guide frame
+  const geometry = () => {
+    const el = video.current;
+    if (!el || !el.videoWidth) return null;
+    const boxW = el.clientWidth, boxH = el.clientHeight, vw = el.videoWidth, vh = el.videoHeight;
+    const s = Math.max(boxW / vw, boxH / vh);
+    const ox = (vw * s - boxW) / 2, oy = (vh * s - boxH) / 2;
+    let gh = boxH * 0.86, gw = gh * CARD;
+    if (gw > boxW * 0.9) { gw = boxW * 0.9; gh = gw / CARD; }
+    const gx = (boxW - gw) / 2, gy = (boxH - gh) / 2;
+    return { boxW, boxH, vw, vh, s, ox, oy, gx, gy, gw, gh, guide: [[gx, gy], [gx + gw, gy], [gx + gw, gy + gh], [gx, gy + gh]] };
+  };
+
+  // the part of the camera picture inside the guide frame (used when no card outline is found)
+  const fixedCrop = () => {
+    const g = geometry();
+    return g && cropToCanvas(video.current, (g.gx + g.ox) / g.s, (g.gy + g.oy) / g.s, g.gw / g.s, g.gh / g.s);
+  };
+
+  // the card, cut out along its outline and straightened, or the guide frame's part when there is no outline
+  const cardCrop = () => {
+    const g = geometry();
+    if (!g) return null;
+    if (outline.current.video) {
+      try { return scanner.current.straighten(video.current, g.vw, g.vh, outline.current.video); } catch { /* use the frame */ }
+    }
+    return fixedCrop();
+  };
+
   const look = async (canvas) => {
     busy.current = true;
     setPhase("looking");
+    setStage("scanning");
     try {
       const matches = await scanner.current.identify(canvas);
       if (alive.current) onResult(matches, isClear(matches));
@@ -92,75 +138,187 @@ export default function Scanner({ onResult }) {
       if (!alive.current) return;
       setHint(friendly(e, "photo").text);
       setPhase("ready");
+      setStage("looking");
     } finally {
       busy.current = false;
     }
   };
 
-  // the camera picture, cut to the card-shaped frame on screen
-  const frame = () => {
-    const el = video.current;
-    if (!el || !el.videoWidth) return null;
-    const boxW = el.clientWidth, boxH = el.clientHeight, vw = el.videoWidth, vh = el.videoHeight;
-    const s = Math.max(boxW / vw, boxH / vh); // the video fills its box, so some of it is cut off
-    const ox = (vw * s - boxW) / 2, oy = (vh * s - boxH) / 2;
-    let gh = boxH * 0.88, gw = gh * CARD;
-    if (gw > boxW * 0.92) { gw = boxW * 0.92; gh = gw / CARD; }
-    return cropToCanvas(el, ((boxW - gw) / 2 + ox) / s, ((boxH - gh) / 2 + oy) / s, gw / s, gh / s);
-  };
-
   const snap = () => {
-    const canvas = frame();
+    const canvas = cardCrop();
     if (canvas && !busy.current) look(canvas);
   };
 
-  // Automatic scanning: look at the camera about once a second. When the same card is clearly the best
-  // match twice in a row, show it. The Scan button still works if it does not catch on.
+  // The picture on top of the camera: corner marks that sit on the card when it is found (and on the guide frame
+  // when it is not), and a scan line moving up and down.
+  useEffect(() => {
+    if (phase !== "ready" && phase !== "looking") return;
+    const canvas = overlay.current;
+    if (!canvas) return;
+    let frameId;
+    const colour = { looking: "#ffffff", detected: "#f5c842", scanning: "#f5c842", matched: "#5dcaa5" };
+    const draw = (now) => {
+      frameId = requestAnimationFrame(draw);
+      const box = canvas.parentElement;
+      const ratio = window.devicePixelRatio || 1;
+      const w = box.clientWidth, h = box.clientHeight;
+      if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
+        canvas.width = Math.round(w * ratio);
+        canvas.height = Math.round(h * ratio);
+      }
+      const g = geometry();
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      const goal = outline.current.box || (g ? g.guide : [[w * 0.2, h * 0.07], [w * 0.8, h * 0.07], [w * 0.8, h * 0.93], [w * 0.2, h * 0.93]]);
+      const now4 = outline.current.shown;
+      if (!now4) outline.current.shown = goal.map((p) => [...p]);
+      else for (let i = 0; i < 4; i++) { // glide toward where the card is
+        now4[i][0] += (goal[i][0] - now4[i][0]) * 0.3;
+        now4[i][1] += (goal[i][1] - now4[i][1]) * 0.3;
+      }
+      const q = outline.current.shown;
+      const st = stageRef.current;
+      // darken everything outside the card
+      ctx.fillStyle = "rgba(0,0,0,.4)";
+      ctx.beginPath();
+      ctx.rect(0, 0, w, h);
+      ctx.moveTo(q[0][0], q[0][1]);
+      for (let i = 3; i >= 0; i--) ctx.lineTo(q[i][0], q[i][1]);
+      ctx.closePath();
+      ctx.fill("evenodd");
+      // corner marks
+      ctx.strokeStyle = colour[st];
+      ctx.lineWidth = 4;
+      ctx.lineCap = ctx.lineJoin = "round";
+      const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+      for (let i = 0; i < 4; i++) {
+        const c = q[i], a = q[(i + 3) % 4], b = q[(i + 1) % 4];
+        const ka = Math.min(0.22, 26 / Math.max(1, len(c, a))), kb = Math.min(0.22, 26 / Math.max(1, len(c, b)));
+        ctx.beginPath();
+        ctx.moveTo(c[0] + (a[0] - c[0]) * ka * 1.6, c[1] + (a[1] - c[1]) * ka * 1.6);
+        ctx.lineTo(c[0], c[1]);
+        ctx.lineTo(c[0] + (b[0] - c[0]) * kb * 1.6, c[1] + (b[1] - c[1]) * kb * 1.6);
+        ctx.stroke();
+      }
+      // the scan line, from the top edge to the bottom edge and back
+      if (st !== "matched" && st !== "detected") {
+        const t = (1 - Math.cos((now / 1600) * Math.PI * 2)) / 2;
+        const mix = (a, b) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        const l = mix(q[0], q[3]), r = mix(q[1], q[2]);
+        ctx.strokeStyle = "#5dcaa5";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(l[0], l[1]);
+        ctx.lineTo(r[0], r[1]);
+        ctx.stroke();
+      }
+    };
+    frameId = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frameId);
+  }, [phase]);
+
+  // Automatic scanning. About seven times a second it looks for the card's outline. A steady outline starts a
+  // recognition; with no outline it falls back to the guide frame. When the same card is clearly the best match
+  // twice in a row it shows "found" for a moment, then opens it. The Scan button still works if it does not catch on.
   useEffect(() => {
     if (phase !== "ready" || !cameraOn) return;
     let stop = false;
-    let last = "";
+    let lastKey = "";
+    let steady = 0;
+    let missed = 0;
+    let previous = null;
+    let useFrame = false; // the next recognition uses the guide frame (after a straightened one was not clear)
+    let timer;
     const started = Date.now();
-    const tick = async () => {
-      if (stop) return;
-      let next = 1000;
-      const canvas = !busy.current && frame();
-      if (canvas) {
-        busy.current = true;
-        const t0 = Date.now();
-        try {
-          const matches = await scanner.current.identify(canvas);
-          if (stop) return;
-          const key = isClear(matches) ? matches[0].key : "";
-          if (key && key === last) return onResult(matches, true);
-          last = key;
-        } catch {
-          last = "";
-        } finally {
-          busy.current = false;
+    outline.current = { video: null, box: null, shown: outline.current.shown };
+    stageRef.current = "looking";
+
+    const recognise = async (crop, straightened) => {
+      busy.current = true;
+      try {
+        const matches = await scanner.current.identify(crop);
+        if (stop) return;
+        const key = isClear(matches) ? matches[0].key : "";
+        useFrame = !key && straightened;
+        if (key && key === lastKey) {
+          stop = true;
+          setStage("matched");
+          setFound(matches[0].en || matches[0].name);
+          timer = setTimeout(() => alive.current && onResult(matches, true), 900);
+          return;
         }
-        next = Math.max(150, 700 - (Date.now() - t0));
+        lastKey = key;
+      } catch {
+        lastKey = "";
+      } finally {
+        busy.current = false;
+      }
+    };
+
+    const tick = () => {
+      if (stop) return;
+      const g = geometry();
+      if (g) {
+        let quad = null;
+        try { quad = scanner.current.find(video.current, g.vw, g.vh); } catch { /* no outline this time */ }
+        if (quad) {
+          missed = 0;
+          const moved = previous ? quad.reduce((m, p, i) => m + Math.hypot(p[0] - previous[i][0], p[1] - previous[i][1]), 0) / 4 / g.vw : 1;
+          steady = moved < 0.025 ? steady + 1 : 0;
+          previous = quad;
+          outline.current.video = quad;
+          outline.current.box = quad.map(([x, y]) => [x * g.s - g.ox, y * g.s - g.oy]);
+        } else {
+          missed++;
+          if (missed >= 4) {
+            steady = 0;
+            previous = null;
+            outline.current.video = null;
+            outline.current.box = null;
+          }
+        }
+        const next = outline.current.box ? (steady >= 3 ? "scanning" : "detected") : busy.current ? "scanning" : "looking";
+        if (stageRef.current !== next && !stop) setStage(next);
+        if (!busy.current && !stop) {
+          if (outline.current.video && steady >= 3 && !useFrame) {
+            let crop = null;
+            try { crop = scanner.current.straighten(video.current, g.vw, g.vh, outline.current.video); } catch { /* try the frame */ }
+            if (crop) recognise(crop, true);
+          } else if ((!outline.current.video && missed >= 6) || useFrame) {
+            const crop = fixedCrop();
+            if (crop) { useFrame = false; recognise(crop, false); }
+          }
+        }
         if (Date.now() - started > 12000) setHint("Not catching it? Hold the card flat and steady, avoid glare, or tap Scan to see the closest cards.");
       }
-      if (!stop) setTimeout(tick, next);
+      if (!stop) timer = setTimeout(tick, 140);
     };
-    const first = setTimeout(tick, 800);
+    timer = setTimeout(tick, 800);
     return () => {
       stop = true;
-      clearTimeout(first);
+      clearTimeout(timer);
     };
   }, [phase, cameraOn]);
 
-  // a photo from the phone's gallery or camera app: the card is taken from the middle of it
+  // a photo from the phone's gallery or camera app: the card's outline is used if it can be found
   const chosenFile = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     try {
       const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-      let sh = bitmap.height * 0.92, sw = sh * CARD;
-      if (sw > bitmap.width * 0.96) { sw = bitmap.width * 0.96; sh = sw / CARD; }
-      look(cropToCanvas(bitmap, (bitmap.width - sw) / 2, (bitmap.height - sh) / 2, sw, sh));
+      let crop = null;
+      try {
+        const quad = scanner.current.find(bitmap, bitmap.width, bitmap.height);
+        if (quad) crop = scanner.current.straighten(bitmap, bitmap.width, bitmap.height, quad);
+      } catch { /* use the middle of the photo */ }
+      if (!crop) {
+        let sh = bitmap.height * 0.92, sw = sh * CARD;
+        if (sw > bitmap.width * 0.96) { sw = bitmap.width * 0.96; sh = sw / CARD; }
+        crop = cropToCanvas(bitmap, (bitmap.width - sw) / 2, (bitmap.height - sh) / 2, sw, sh);
+      }
+      look(crop);
     } catch {
       setHint(friendly(null, "photo").text);
     }
@@ -222,23 +380,15 @@ export default function Scanner({ onResult }) {
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <CheckCircle2 className="size-4 text-green-600" /> Scanner ready ({scanner.current?.cards.toLocaleString()} cards). Works with English and Japanese cards.
       </p>
-      <div className="relative h-[min(58dvh,34rem)] w-full overflow-hidden rounded-xl bg-black">
+      <div className="relative h-[min(50dvh,30rem)] w-full overflow-hidden rounded-xl bg-black">
         <video ref={video} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" />
-        {/* the card-shaped frame: everything outside it is dimmed */}
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="aspect-[63/88] h-[88%] max-w-[92%] rounded-lg border-2 border-white/90 shadow-[0_0_0_999px_rgba(0,0,0,.5)]" />
-        </div>
-        {phase === "looking" && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60 text-white">
-            <Loader2 className="size-8 animate-spin" />
-            <span className="text-sm font-semibold">Looking for your card…</span>
-          </div>
-        )}
+        <canvas ref={overlay} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" />
         {cameraNote && <p className="absolute inset-x-3 top-3 rounded-md bg-black/70 p-2 text-center text-xs text-white">{cameraNote}</p>}
       </div>
-      <p className="text-center text-xs text-muted-foreground" role="status">
-        {hint || (cameraOn ? "Fit the whole card inside the frame. It scans by itself, or tap Scan." : "Fit the whole card inside the frame, flat, with light on it and no glare.")}
-      </p>
+      <div className="min-h-11 text-center" role="status">
+        <p className={cn("text-sm font-bold", stage === "matched" && "text-green-600")}>{MESSAGE[stage].title(found)}</p>
+        <p className="text-xs text-muted-foreground">{hint && stage !== "matched" ? hint : cameraOn ? MESSAGE[stage].text : "Fit the whole card inside the frame, flat, with light on it and no glare."}</p>
+      </div>
       <div className="grid grid-cols-2 gap-2">
         <Button type="button" className="h-12 font-bold" disabled={phase === "looking" || !cameraOn} onClick={snap}>
           <Camera /> Scan
