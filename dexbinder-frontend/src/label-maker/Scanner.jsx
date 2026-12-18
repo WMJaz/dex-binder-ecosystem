@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, CheckCircle2, Download, ImageUp, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
-import { cropToCanvas, getScanner, isClear, scannerStatus } from "./scan";
+import { cropToCanvas, getScanner, isClear, makeVoter, numberBoost, numbersIn, scannerStatus } from "./scan";
 
 const CARD = 63 / 88; // a card is 63 mm wide and 88 mm tall
 const MESSAGE = {
@@ -127,12 +127,28 @@ export default function Scanner({ onResult }) {
     return fixedCrop();
   };
 
-  const look = async (canvas) => {
+  // The card in video pixels: its outline if one is found, or else the guide frame
+  const currentQuad = (g) => outline.current.video || g.guide.map(([x, y]) => [(x + g.ox) / g.s, (y + g.oy) / g.s]);
+
+  // matches re-ordered by the card number read from the card, if it could be read
+  const withNumber = async (matches, source, sw, sh, quad) => {
+    if (!scanner.current.canRead) return matches;
+    try {
+      const nums = numbersIn(await scanner.current.read(source, sw, sh, quad));
+      return matches.map((m) => ({ ...m, score: m.score + numberBoost(m, nums) })).sort((a, b) => b.score - a.score);
+    } catch {
+      return matches;
+    }
+  };
+
+  // one picture (a tap on Scan, or a chosen photo): its closest cards, adjusted by the number read from the card
+  const look = async (canvas, reading) => {
     busy.current = true;
     setPhase("looking");
     setStage("scanning");
     try {
-      const matches = await scanner.current.identify(canvas);
+      let matches = await scanner.current.identify(canvas);
+      if (reading) matches = await withNumber(matches, reading.source, reading.sw, reading.sh, reading.quad);
       if (alive.current) onResult(matches, isClear(matches));
     } catch (e) {
       if (!alive.current) return;
@@ -146,7 +162,8 @@ export default function Scanner({ onResult }) {
 
   const snap = () => {
     const canvas = cardCrop();
-    if (canvas && !busy.current) look(canvas);
+    const g = geometry();
+    if (canvas && g && !busy.current) look(canvas, { source: video.current, sw: g.vw, sh: g.vh, quad: currentQuad(g) });
   };
 
   // The picture on top of the camera: corner marks that sit on the card when it is found (and on the guide frame
@@ -224,7 +241,6 @@ export default function Scanner({ onResult }) {
   useEffect(() => {
     if (phase !== "ready" || !cameraOn) return;
     let stop = false;
-    let lastKey = "";
     let steady = 0;
     let missed = 0;
     let previous = null;
@@ -234,23 +250,48 @@ export default function Scanner({ onResult }) {
     outline.current = { video: null, box: null, shown: outline.current.shown };
     stageRef.current = "looking";
 
-    const recognise = async (crop, straightened) => {
+    const voter = makeVoter();
+    let reading = "idle"; // the card number: idle | running | done
+    let readStarted = 0;
+
+    // a clear vote opens the card, once the number has had its chance to be read
+    const decide = () => {
+      if (stop) return;
+      const v = voter.verdict();
+      if (!v.clear || (reading === "running" && Date.now() - readStarted < 2500)) return false;
+      stop = true;
+      setStage("matched");
+      setFound(v.list[0].en || v.list[0].name);
+      timer = setTimeout(() => alive.current && onResult(v.list, true), 900);
+      return true;
+    };
+
+    // read the card number in the background (the number reader has its own thread)
+    const startReading = (g) => {
+      if (reading !== "idle" || !scanner.current.canRead) return;
+      reading = "running";
+      readStarted = Date.now();
+      scanner.current.read(video.current, g.vw, g.vh, currentQuad(g))
+        .then((text) => voter.setNumbers(numbersIn(text)))
+        .catch(() => {})
+        .finally(() => {
+          reading = "done";
+          decide();
+        });
+    };
+
+    const recognise = async (crop, straightened, g) => {
       busy.current = true;
       try {
         const matches = await scanner.current.identify(crop);
         if (stop) return;
-        const key = isClear(matches) ? matches[0].key : "";
-        useFrame = !key && straightened;
-        if (key && key === lastKey) {
-          stop = true;
-          setStage("matched");
-          setFound(matches[0].en || matches[0].name);
-          timer = setTimeout(() => alive.current && onResult(matches, true), 900);
-          return;
-        }
-        lastKey = key;
+        voter.add(matches);
+        if (voter.count === 1) reading = "idle"; // a new card
+        if (voter.count >= 3) startReading(g);
+        const done = decide();
+        useFrame = straightened && !done && !voter.verdict().clear;
       } catch {
-        lastKey = "";
+        /* this frame did not work; the next one will */
       } finally {
         busy.current = false;
       }
@@ -284,10 +325,10 @@ export default function Scanner({ onResult }) {
           if (outline.current.video && steady >= 3 && !useFrame) {
             let crop = null;
             try { crop = scanner.current.straighten(video.current, g.vw, g.vh, outline.current.video); } catch { /* try the frame */ }
-            if (crop) recognise(crop, true);
+            if (crop) recognise(crop, true, g);
           } else if ((!outline.current.video && missed >= 6) || useFrame) {
             const crop = fixedCrop();
-            if (crop) { useFrame = false; recognise(crop, false); }
+            if (crop) { useFrame = false; recognise(crop, false, g); }
           }
         }
         if (Date.now() - started > 12000) setHint("Not catching it? Hold the card flat and steady, avoid glare, or tap Scan to see the closest cards.");
@@ -309,16 +350,19 @@ export default function Scanner({ onResult }) {
     try {
       const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
       let crop = null;
+      let quad = null;
       try {
-        const quad = scanner.current.find(bitmap, bitmap.width, bitmap.height);
+        quad = scanner.current.find(bitmap, bitmap.width, bitmap.height);
         if (quad) crop = scanner.current.straighten(bitmap, bitmap.width, bitmap.height, quad);
       } catch { /* use the middle of the photo */ }
       if (!crop) {
         let sh = bitmap.height * 0.92, sw = sh * CARD;
         if (sw > bitmap.width * 0.96) { sw = bitmap.width * 0.96; sh = sw / CARD; }
-        crop = cropToCanvas(bitmap, (bitmap.width - sw) / 2, (bitmap.height - sh) / 2, sw, sh);
+        const x = (bitmap.width - sw) / 2, y = (bitmap.height - sh) / 2;
+        crop = cropToCanvas(bitmap, x, y, sw, sh);
+        quad = [[x, y], [x + sw, y], [x + sw, y + sh], [x, y + sh]];
       }
-      look(crop);
+      look(crop, { source: bitmap, sw: bitmap.width, sh: bitmap.height, quad });
     } catch {
       setHint(friendly(null, "photo").text);
     }
