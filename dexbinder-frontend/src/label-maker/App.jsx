@@ -205,7 +205,6 @@ export default function App() {
       {finding && (
         <FindCard
           key={finding.id}
-          item={finding}
           onClose={() => setFindId(null)}
           onUse={(patch) => {
             change(finding.id, patch);

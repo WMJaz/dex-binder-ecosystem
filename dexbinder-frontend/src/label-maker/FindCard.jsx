@@ -1,19 +1,42 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, Search } from "lucide-react";
+import { ChevronLeft, Eye, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import { Select } from "./fields";
 import { cardLink } from "./label";
-import { labelFields, loadCard, loadLists, num, searchCards, setIdOf } from "./cards";
+import { labelFields, loadCard, loadLists, searchCards, setIdOf } from "./cards";
 
 const OFFLINE = "The card search did not answer. Check your internet, or paste the link below.";
 
+// Stands in for the PriceCharting page while it loads
+function PageSkeleton() {
+  const bar = "animate-pulse rounded-md bg-muted";
+  return (
+    <div className="absolute inset-0 space-y-3 overflow-hidden bg-card p-3" role="status" aria-label="Loading the card page">
+      <div className={cn(bar, "h-8 w-40")} />
+      <div className={cn(bar, "h-10 w-full")} />
+      <div className={cn(bar, "h-5 w-2/3")} />
+      <div className="flex gap-4">
+        <div className={cn(bar, "aspect-[63/88] w-32 shrink-0")} />
+        <div className="flex-1 space-y-3">
+          <div className={cn(bar, "h-8 w-full max-w-56")} />
+          <div className={cn(bar, "h-8 w-full max-w-44")} />
+          <div className={cn(bar, "h-8 w-full max-w-32")} />
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {[1, 2, 3, 4, 5, 6].map((n) => <div key={n} className={cn(bar, "h-14")} />)}
+      </div>
+      <p className="text-center text-xs text-muted-foreground">Loading PriceCharting…</p>
+    </div>
+  );
+}
+
 // Search TCGdex (free card list), preview on PriceCharting, then "Use this Card"
-export default function FindCard({ item, onUse, onClose }) {
-  const number = (String(item.s2).match(/#\s*([A-Za-z0-9]+)/) || [])[1];
-  const [text, setText] = useState([item.name, number && num(number)].filter(Boolean).join(" "));
+export default function FindCard({ onUse, onClose }) {
+  const [text, setText] = useState("");
   const [set, setSet] = useState("");
   const [rarity, setRarity] = useState("");
   const [lists, setLists] = useState(null);
@@ -21,6 +44,7 @@ export default function FindCard({ item, onUse, onClose }) {
   const [chosen, setChosen] = useState(null); // the tapped result
   const [pick, setPick] = useState(null); // its full details
   const [own, setOwn] = useState("");
+  const [loadedUrl, setLoadedUrl] = useState(null); // the preview that has finished loading
   const [message, setMessage] = useState("Type a card name, or choose a set or rarity.");
   const searchNo = useRef(0);
   const pickNo = useRef(0);
@@ -29,6 +53,7 @@ export default function FindCard({ item, onUse, onClose }) {
     const no = ++pickNo.current;
     setChosen(card.id);
     setPick(null);
+    setLoadedUrl(null);
     setOwn("");
     try {
       const details = await loadCard(card.id);
@@ -44,7 +69,8 @@ export default function FindCard({ item, onUse, onClose }) {
     pickNo.current++;
     setChosen(null);
     setPick(null);
-    setMessage(`Pick your card (${hits.length}).`);
+    setOwn("");
+    setMessage(hits.length ? `Pick your card (${hits.length}).` : "Type a card name, or choose a set or rarity.");
   };
 
   const search = async (next = {}) => {
@@ -74,15 +100,24 @@ export default function FindCard({ item, onUse, onClose }) {
 
   useEffect(() => {
     loadLists().then(setLists).catch(() => setMessage(OFFLINE));
-    if (text) search();
     return () => {
       searchNo.current++;
       pickNo.current++;
     };
   }, []);
 
+  // A pasted link takes over the preview, so it can be checked before using it
+  const pasted = own.trim() ? cardLink(own) : {};
+  const preview = pasted.url || pick?.url;
+  const viewing = Boolean(chosen || pasted.url); // the page is open below the results
+
+  const paste = (value) => {
+    if ((cardLink(value).url || pick?.url) !== preview) setLoadedUrl(null);
+    setOwn(value);
+  };
+
   const use = () => {
-    const link = own.trim() ? cardLink(own) : { url: pick?.url };
+    const link = own.trim() ? pasted : { url: pick?.url };
     if (!link.url) return setMessage(link.msg || "Pick a card first.");
     onUse({ ...(pick ? labelFields(pick) : {}), link: link.url });
   };
@@ -97,14 +132,14 @@ export default function FindCard({ item, onUse, onClose }) {
         <div className="shrink-0 space-y-2 p-3">
           <DialogTitle className="pr-10 text-base font-extrabold">Find card</DialogTitle>
           <DialogDescription className="sr-only">Search for a card and use it on your label.</DialogDescription>
-          <form className={cn("flex gap-2", chosen && "max-sm:hidden")} onSubmit={(e) => { e.preventDefault(); search(); }}>
+          <form className={cn("flex gap-2", viewing && "max-sm:hidden")} onSubmit={(e) => { e.preventDefault(); search(); }}>
             <Input type="search" className="h-11 text-base md:text-sm" value={text} onChange={(e) => setText(e.target.value)} placeholder="Name and number" aria-label="Card name and number" />
             <Button className="h-11" aria-label="Search">
               <Search />
               <span className="hidden sm:inline">Search</span>
             </Button>
           </form>
-          <div className={cn("grid grid-cols-2 gap-2", chosen && "max-sm:hidden")}>
+          <div className={cn("grid grid-cols-2 gap-2", viewing && "max-sm:hidden")}>
             <Select aria-label="Set" value={set} onChange={(e) => { setSet(e.target.value); search({ set: e.target.value }); }}>
               <option value="">All sets</option>
               {lists?.sets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -114,19 +149,21 @@ export default function FindCard({ item, onUse, onClose }) {
               {lists?.rarities.map((r) => <option key={r}>{r}</option>)}
             </Select>
           </div>
-          {chosen && (
+          {viewing && (
             <Button type="button" variant="secondary" className="h-10 sm:hidden" onClick={back}>
               <ChevronLeft /> Back to results
             </Button>
           )}
-          <p className="text-xs text-muted-foreground" role="status">{message}</p>
+          <p className="text-xs text-muted-foreground" role="status">
+            {pasted.msg || (pasted.url ? "Showing your link. If this is your card, press Use this Card." : message)}
+          </p>
         </div>
 
         {/* Nothing picked: a grid of cards. Picked: a strip, with the PriceCharting page below */}
         <div
           className={cn(
-            "gap-2 px-3 pb-2",
-            chosen ? "flex shrink-0 overflow-x-auto max-sm:hidden" : "grid min-h-0 flex-1 grid-cols-3 content-start overflow-y-auto sm:grid-cols-5 md:grid-cols-6"
+            "gap-2 px-3 pt-1.5 pb-2",
+            viewing ? "flex shrink-0 overflow-x-auto max-sm:hidden" : "grid min-h-0 flex-1 grid-cols-3 content-start overflow-y-auto sm:grid-cols-5 md:grid-cols-6"
           )}
         >
           {hits.map((c) => (
@@ -135,40 +172,56 @@ export default function FindCard({ item, onUse, onClose }) {
               type="button"
               onClick={() => choose(c)}
               className={cn(
-                "flex flex-col items-center gap-1 rounded-lg border-2 border-transparent bg-muted p-1.5 text-center text-[11px] leading-tight transition hover:shadow-md",
-                chosen && "w-20 shrink-0 sm:w-24",
+                "group flex flex-col items-center gap-1 rounded-lg border-2 border-transparent bg-muted p-1.5 text-center text-[11px] leading-tight outline-none transition duration-200",
+                "hover:-translate-y-1 hover:border-gold hover:shadow-lg hover:shadow-gold/30 focus-visible:border-gold active:scale-95 active:border-gold",
+                viewing && "w-20 shrink-0 sm:w-24",
                 chosen === c.id && "border-gold bg-accent text-accent-foreground"
               )}
             >
-              {c.image ? (
-                <img loading="lazy" alt="" src={`${c.image}/low.webp`} className="aspect-[63/88] w-full object-contain" />
-              ) : (
-                <span className="flex aspect-[63/88] w-full items-center justify-center rounded border border-dashed text-muted-foreground">No picture</span>
-              )}
+              <span className="relative block w-full overflow-hidden rounded">
+                {c.image ? (
+                  <img loading="lazy" alt="" src={`${c.image}/low.webp`} className="aspect-[63/88] w-full object-contain" />
+                ) : (
+                  <span className="flex aspect-[63/88] w-full items-center justify-center rounded border border-dashed text-muted-foreground">No picture</span>
+                )}
+                {/* phones have no hover: a small eye shows the card can be tapped */}
+                <span className="absolute right-1 bottom-1 hidden rounded-full bg-black/65 p-1 text-white [@media(hover:none)]:block">
+                  <Eye className="size-3.5" />
+                </span>
+                {chosen !== c.id && (
+                  <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/55 text-xs font-bold text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+                    <Eye className="size-5" />
+                    Click to view
+                  </span>
+                )}
+              </span>
               <b className="line-clamp-1">{c.name}</b>
               <span className="line-clamp-2 opacity-75">{lists?.setNames[setIdOf(c)] || setIdOf(c)} · #{c.localId}</span>
             </button>
           ))}
         </div>
 
-        {chosen && (
+        {viewing && (
           <div className="relative min-h-40 flex-1 border-t bg-white">
             {/* Added only once the address is known, so it loads at its final size */}
-            {pick && (
+            {preview && (
               <iframe
-                key={pick.url}
-                title="PriceCharting page of the picked card"
-                src={pick.url}
+                key={preview}
+                title="PriceCharting page of the card"
+                src={preview}
                 sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
                 referrerPolicy="no-referrer"
+                // the page reports "loaded" a moment before it draws, so hold the skeleton briefly
+                onLoad={() => setTimeout(setLoadedUrl, 2000, preview)}
                 className="absolute inset-0 h-full w-full border-0"
               />
             )}
+            {(!preview || loadedUrl !== preview) && <PageSkeleton />}
           </div>
         )}
 
         <div className="mt-auto flex shrink-0 flex-col gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:flex-row">
-          <Input type="url" className="h-11 text-base md:text-sm" value={own} onChange={(e) => setOwn(e.target.value)} placeholder="Wrong page? Paste the card's link" aria-label="PriceCharting link" />
+          <Input type="url" className="h-11 text-base md:text-sm" value={own} onChange={(e) => paste(e.target.value)} placeholder="Wrong page? Paste the card's link" aria-label="PriceCharting link" />
           <Button className="h-11 shrink-0 font-bold" disabled={!pick && !own.trim()} onClick={use}>Use this Card</Button>
         </div>
       </DialogContent>
