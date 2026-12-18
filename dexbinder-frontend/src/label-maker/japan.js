@@ -88,23 +88,42 @@ export function englishName(japanese, pokemon) {
   return [...words, pokemon, words.includes("Mega") && form, kind].filter(Boolean).join(" ");
 }
 
-const plain = (s) => s.normalize("NFD").toLowerCase().replace(/[^a-z0-9]/g, "");
+const plain = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const KIND = /^(ex|gx|v|vmax|vstar)$/i;
 
-// Splits "Mega Charizard X ex" into the Pokémon (with its number) and what else must match
+// Understands "Team Rocket's Mewtwo ex", "Mega Charizard X ex", "Hisuian Zoroark", "Pikachu" and so on.
+// Returns the Pokémon that fit, and a test for the Japanese card names.
 export function matchSpecies(names, text) {
-  const words = text.trim().split(/\s+/);
+  let rest = text.trim().replace(/[’`]/g, "'").replace(/\s+/g, " ");
+  const prefixes = []; // Japanese prefixes the card must have
+  for (let again = true; again; ) {
+    again = false;
+    for (const [ja, en] of PREFIXES) {
+      if (rest.toLowerCase().startsWith(en.toLowerCase() + " ")) {
+        prefixes.push(ja);
+        rest = rest.slice(en.length + 1);
+        again = true;
+        break;
+      }
+    }
+  }
+  const words = rest.split(" ").filter(Boolean);
   const kind = words.length > 1 && KIND.test(words[words.length - 1]) ? words.pop().toLowerCase() : "";
-  const mega = words.length > 1 && words[0].toLowerCase() === "mega";
-  if (mega) words.shift();
+  const mega = prefixes.includes("メガ");
   const form = mega && words.length > 1 && /^[xy]$/i.test(words[words.length - 1]) ? words.pop().toUpperCase() : "";
   const want = plain(words.join(""));
-  const all = names.map((name, i) => ({ name, dex: i + 1, key: plain(name) }));
+  const all = names.map((name, i) => ({ name, dex: i + 1, key: plain(name), parts: name.split(/[\s.\-:']+/).map(plain).filter(Boolean) }));
   let found = want ? all.filter((s) => s.key === want) : [];
-  if (!found.length && want.length > 2) found = all.filter((s) => s.key.includes(want)).slice(0, 6);
+  // no exact name: match the start of a name or of one of its words ("pika", "mime"), never the middle ("boss")
+  if (!found.length && want.length > 2) found = all.filter((s) => s.key.startsWith(want) || s.parts.some((w) => w.startsWith(want))).slice(0, 6);
   const fits = (japanese) => {
     const [, x, k] = japanese.match(ENDING);
-    return (!kind || String(k).toLowerCase() === kind) && (!mega || japanese.includes("メガ")) && (!form || x === form);
+    return (
+      (!kind || String(k).toLowerCase() === kind) &&
+      prefixes.every((ja) => japanese.includes(ja)) &&
+      (mega || !kind || !japanese.startsWith("メガ")) && // "charizard ex" means the plain card, not Mega
+      (!form || x === form)
+    );
   };
   return { found, fits };
 }

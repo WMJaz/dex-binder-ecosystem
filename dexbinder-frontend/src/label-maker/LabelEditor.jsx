@@ -16,7 +16,7 @@ export default function LabelEditor({ item, index, open, onToggle, onChange, onD
         <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left">
           <span className="h-11 w-1.5 shrink-0 rounded-full" style={{ background: style.stripe }} />
           {/* The card's picture, saved by Find card. Only shown on screen, never printed */}
-          {item.img && <img src={item.img} alt="" className="h-11 w-8 shrink-0 rounded-sm object-cover" />}
+          {item.img && <img src={item.img} alt="" onError={(e) => (e.currentTarget.style.display = "none")} className="h-11 w-8 shrink-0 rounded-sm object-cover" />}
           <span className="min-w-0 flex-1">
             <span className="block truncate font-bold">{item.name || `Label ${index + 1}`}</span>
             <span className="block truncate text-xs text-muted-foreground">
@@ -60,7 +60,14 @@ export default function LabelEditor({ item, index, open, onToggle, onChange, onD
           <SelectField label="Style" value={item.style} onChange={set("style")}>
             {Object.entries(STYLES).map(([k, v]) => <option key={k} value={k}>{v.n}</option>)}
           </SelectField>
-          <Field label="Copies" type="number" inputMode="numeric" min="1" max="40" value={item.qty} onChange={set("qty")} />
+          <Field
+            label="Copies (1–40)"
+            inputMode="numeric"
+            maxLength={2}
+            value={item.qty}
+            onChange={(e) => onChange({ qty: e.target.value.replace(/\D/g, "").slice(0, 2) })}
+            onBlur={() => onChange({ qty: Math.max(1, Math.min(40, +item.qty || 1)) })}
+          />
         </div>
       )}
     </Card>

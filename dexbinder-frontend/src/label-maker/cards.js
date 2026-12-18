@@ -1,6 +1,9 @@
 import { STYLES } from "./label";
 import { JA_SETS, englishName, japaneseURL, loadSpecies, matchSpecies } from "./japan";
 
+// TCGdex has some Scarlet & Violet pictures it does not list. A wrong guess just shows "No picture".
+const jaPicture = (c) => c.image || (/^SV/.test(c.id) && !/^SV-P/.test(c.id) ? `https://assets.tcgdex.net/ja/SV/${setIdOf(c)}/${c.localId}` : "");
+
 const API="https://api.tcgdex.net/v2/";
 const getJSON=async(u,lang="en")=>{const r=await fetch(API+lang+"/"+u);if(!r.ok)throw new Error(r.status);return r.json()};
 export const num=id=>String(id).replace(/^0+(?=\d)/,"");
@@ -54,19 +57,20 @@ async function searchJapanese(name,want,set,rarity){
     all=(await Promise.all(match.found.map(async s=>(await ask("dexId=eq:"+s.dex)).map(c=>({...c,en:englishName(c.name,s.name)}))))).flat();
   }
   const order=Object.keys(JA_SETS);
-  all=all.filter(c=>JA_SETS[setIdOf(c)]&&fits(c.name)&&(!want||num(c.localId).toLowerCase()===want));
+  all=all.filter(c=>JA_SETS[setIdOf(c)]&&fits(c.name)&&(!want||num(c.localId).toLowerCase()===want)).map(c=>({...c,image:jaPicture(c)}));
   if(name)all.sort((a,b)=>order.indexOf(setIdOf(b))-order.indexOf(setIdOf(a)));   // newest first
   return {found:all.length,list:all.slice(0,300)};
 }
 export async function loadCard(id,lang="en"){
   const card=await getJSON("cards/"+encodeURIComponent(id),lang);
+  if(lang==="ja")card.image=jaPicture(card);
   const set=await getJSON("sets/"+encodeURIComponent(card.set.id),lang).catch(()=>({}));
   const year=(set.releaseDate||"").slice(0,4);
   if(lang!=="ja")return {card,year,name:card.name,setName:card.set.name,language:"English",url:chartingURL(card)};
-  // Trainer and Energy cards have no Pokédex number: the name stays Japanese and there is no link
+  // Trainer and Energy cards have no Pokédex number: the name stays Japanese until the user types it in English
   const pokemon=card.dexId?.length?(await loadSpecies())[card.dexId[0]-1]:"";
   const name=pokemon?englishName(card.name,pokemon):card.name;
-  return {card,year,name,setName:JA_SETS[card.set.id]?.[0]||card.set.name,language:"Japanese",
+  return {card,year,name,needsName:!pokemon,setName:JA_SETS[card.set.id]?.[0]||card.set.name,language:"Japanese",
     url:pokemon?japaneseURL(card.set.id,name,num(card.localId)):""};
 }
 // The label fields filled from a picked card

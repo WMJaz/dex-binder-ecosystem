@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Moon, Plus, Printer, Settings2, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,22 +17,51 @@ const SAMPLES = [
 ];
 const newId = () => Math.random().toString(36).slice(2, 10);
 const blank = () => ({ id: newId(), name: "", link: "", s1: "", s2: "", big: "", small: "", rarity: "r", note: "Ungraded", style: "classic", qty: 1 });
-const copies = (it) => Math.max(1, Math.min(40, +it.qty || 1));
+const copies = (it) => Math.max(1, Math.min(40, Math.floor(+it.qty) || 1)); // always a whole number from 1 to 40
+const text = (v) => (v == null ? "" : String(v));
 
-// Same storage key and shape as the old page, so saved labels carry over
+// Same storage key and shape as the old page, so saved labels carry over.
+// Only a first visit (or unreadable data) gets the samples: a list you emptied stays empty.
 function loadItems() {
-  let items = SAMPLES;
+  let saved = null;
   try {
-    const saved = JSON.parse(localStorage.getItem("slabLabels"));
-    if (Array.isArray(saved) && saved.length) items = saved;
+    saved = JSON.parse(localStorage.getItem("slabLabels"));
   } catch {}
-  return items.map((x) => ({
+  const list = Array.isArray(saved) ? saved.filter((x) => x && typeof x === "object" && !Array.isArray(x)) : SAMPLES;
+  return list.map((x) => ({
     ...x,
-    note: "note" in x ? x.note : "Ungraded",
-    rarity: "rarity" in x ? x.rarity : x.big || x.small ? "custom" : "none",
+    name: text(x.name), link: text(x.link), s1: text(x.s1), s2: text(x.s2), big: text(x.big), small: text(x.small),
+    img: typeof x.img === "string" ? x.img : "",
+    note: "note" in x ? text(x.note) : "Ungraded",
+    rarity: "rarity" in x ? text(x.rarity) : x.big || x.small ? "custom" : "none",
+    style: text(x.style) || "classic",
+    qty: copies(x),
     id: newId(),
   }));
 }
+
+// Sheet settings are remembered too. Sizes outside these limits are not used.
+const SHEET = { w: "70", h: "20", mx: "0.8", my: "0.8", paper: "A4", cut: true };
+const RANGE = { w: [30, 200], h: [10, 60], mx: [0, 10], my: [0, 10] };
+function loadSheet() {
+  try {
+    const s = JSON.parse(localStorage.getItem("slabSheet"));
+    if (s && typeof s === "object") {
+      const ok = (k) => (k === "cut" ? typeof s.cut === "boolean" : k === "paper" ? ["A4", "Letter"].includes(s.paper) : typeof s[k] === "string");
+      return { ...SHEET, ...Object.fromEntries(Object.keys(SHEET).filter(ok).map((k) => [k, s[k]])) };
+    }
+  } catch {}
+  return SHEET;
+}
+const measure = (value, key, fallback) => {
+  const n = parseFloat(value);
+  return Number.isFinite(n) ? Math.min(RANGE[key][1], Math.max(RANGE[key][0], n)) : fallback;
+};
+const problem = (value, key) => {
+  if (!RANGE[key] || String(value).trim() === "") return ""; // paper and cut lines have no size to check
+  const n = parseFloat(value);
+  return Number.isFinite(n) && n >= RANGE[key][0] && n <= RANGE[key][1] ? "" : `Use ${RANGE[key][0]}–${RANGE[key][1]} mm`;
+};
 
 const WIDE = "(min-width: 1024px)";
 function useWide() {
@@ -52,14 +81,16 @@ export default function App() {
   const [findId, setFindId] = useState(null);
   const [tab, setTab] = useState("labels");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [sheet, setSheet] = useState({ w: "70", h: "20", mx: "0.8", my: "0.8", paper: "A4", cut: true });
+  const [sheet, setSheet] = useState(loadSheet);
+  const [removed, setRemoved] = useState(null); // the last removed label, so it can be brought back
+  const undoTimer = useRef(null);
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
   const wide = useWide();
 
-  const width = +sheet.w || 70;
-  const height = +sheet.h || 20;
-  const mx = Math.max(0, +sheet.mx || 0);
-  const my = Math.max(0, +sheet.my || 0);
+  const width = measure(sheet.w, "w", 70);
+  const height = measure(sheet.h, "h", 20);
+  const mx = measure(sheet.mx, "mx", 0);
+  const my = measure(sheet.my, "my", 0);
   const round = (x) => Math.round((x + 1e-9) * 10) / 10;
 
   useEffect(() => {
@@ -67,6 +98,14 @@ export default function App() {
       localStorage.setItem("slabLabels", JSON.stringify(items.map(({ id, ...rest }) => rest)));
     } catch {}
   }, [items]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("slabSheet", JSON.stringify(sheet));
+    } catch {}
+  }, [sheet]);
+
+  useEffect(() => () => clearTimeout(undoTimer.current), []);
 
   useEffect(() => {
     const root = document.documentElement.style;
@@ -92,11 +131,26 @@ export default function App() {
     });
     setOpenId(item.id);
   };
+  const remove = (it) => {
+    const at = items.findIndex((x) => x.id === it.id);
+    setItems((list) => list.filter((x) => x.id !== it.id));
+    setRemoved({ item: it, at });
+    clearTimeout(undoTimer.current);
+    undoTimer.current = setTimeout(() => setRemoved(null), 8000);
+  };
+  const undo = () => {
+    if (!removed) return;
+    clearTimeout(undoTimer.current);
+    const { item, at } = removed;
+    setItems((list) => [...list.slice(0, at), item, ...list.slice(at)]);
+    setOpenId(item.id);
+    setRemoved(null);
+  };
   const add = () => {
     insert(blank());
     setTab("labels");
   };
-  const field = (key) => ({ value: sheet[key], onChange: (e) => setSheet({ ...sheet, [key]: e.target.value }) });
+  const field = (key) => ({ value: sheet[key], onChange: (e) => setSheet({ ...sheet, [key]: e.target.value }), error: problem(sheet[key], key) });
 
   const count = items.reduce((n, it) => n + copies(it), 0);
   const finding = items.find((it) => it.id === findId);
@@ -140,7 +194,7 @@ export default function App() {
           onToggle={() => setOpenId(openId === it.id ? null : it.id)}
           onChange={(patch) => change(it.id, patch)}
           onDuplicate={() => insert({ ...it, id: newId() }, it.id)}
-          onRemove={() => setItems((list) => list.filter((x) => x.id !== it.id))}
+          onRemove={() => remove(it)}
           onFind={() => setFindId(it.id)}
         />
       ))}
@@ -197,6 +251,15 @@ export default function App() {
           </Tabs>
         )}
       </main>
+
+      {removed && (
+        <div className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-6xl justify-center px-3" role="status" aria-live="polite">
+          <div className="flex w-full max-w-md items-center gap-3 rounded-lg bg-foreground py-1.5 pr-1.5 pl-4 text-sm text-background shadow-lg">
+            <span className="min-w-0 flex-1 truncate">Removed “{removed.item.name || "label"}”</span>
+            <Button size="sm" variant="secondary" className="h-9 font-bold" onClick={undo}>Undo</Button>
+          </div>
+        </div>
+      )}
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur">
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">

@@ -3,11 +3,12 @@ import { Label } from "@/components/ui/label";
 import { cn } from "cn";
 
 // text-base on phones: smaller text makes iOS zoom in when a box is tapped
-export function Field({ label, className, ...props }) {
+export function Field({ label, className, error, ...props }) {
   return (
     <Label className={cn("flex min-w-0 flex-col items-stretch gap-1.5", className)}>
       <span className="text-xs font-semibold text-muted-foreground">{label}</span>
-      <Input className="h-11 bg-card text-base md:text-sm" {...props} />
+      <Input className="h-11 bg-card text-base md:text-sm" aria-invalid={Boolean(error)} {...props} />
+      {error && <span className="text-xs font-normal text-destructive">{error}</span>}
     </Label>
   );
 }

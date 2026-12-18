@@ -35,6 +35,6 @@
   body>*:not(#sheet){display:none!important}
   #sheet{display:flex;flex-wrap:wrap;gap:2.5mm;align-content:flex-start;padding:1mm}
   /* The cut line sits outside the coloured label, with a white margin in between */
-  #sheet .cutw{border:.3mm dashed #444;display:flex;padding:var(--my,.8mm) var(--mx,.8mm);background:#fff}
+  #sheet .cutw{border:.3mm dashed #444;display:flex;padding:var(--my,.8mm) var(--mx,.8mm);background:#fff;break-inside:avoid;page-break-inside:avoid}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }

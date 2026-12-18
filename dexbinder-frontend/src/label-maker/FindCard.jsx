@@ -6,9 +6,19 @@ import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import { Select } from "./fields";
 import { cardLink } from "./label";
-import { labelFields, loadCard, loadLists, searchCards, setIdOf } from "./cards";
+import { labelFields, loadCard, loadLists, num, searchCards, setIdOf } from "./cards";
+import { japaneseURL } from "./japan";
 
 const OFFLINE = "The card search did not answer. Check your internet, or paste the link below.";
+
+// A card's small picture. When it cannot be loaded, say so instead of showing a broken image
+function CardPicture({ src }) {
+  const [broken, setBroken] = useState(false);
+  if (!src || broken) {
+    return <span className="flex aspect-[63/88] w-full items-center justify-center rounded border border-dashed text-muted-foreground">No picture</span>;
+  }
+  return <img loading="lazy" alt="" src={`${src}/low.webp`} onError={() => setBroken(true)} className="aspect-[63/88] w-full object-contain" />;
+}
 
 // Stands in for the PriceCharting page while it loads
 function PageSkeleton() {
@@ -45,6 +55,7 @@ export default function FindCard({ onUse, onClose }) {
   const [chosen, setChosen] = useState(null); // the tapped result
   const [pick, setPick] = useState(null); // its full details
   const [own, setOwn] = useState("");
+  const [enName, setEnName] = useState(""); // English name typed for a card that has none (Trainer, Energy)
   const [loadedUrl, setLoadedUrl] = useState(null); // the preview that has finished loading
   const [message, setMessage] = useState("Type a card name, or choose a set or rarity.");
   const searchNo = useRef(0);
@@ -56,13 +67,14 @@ export default function FindCard({ onUse, onClose }) {
     setPick(null);
     setLoadedUrl(null);
     setOwn("");
+    setEnName("");
     try {
       const details = await loadCard(card.id, lang);
       if (no !== pickNo.current) return;
       setPick(details);
       setMessage(
-        details.url ? "Check that the page is your card. A list of search results means the link is wrong: paste the right one below."
-        : "No automatic link for this card. Paste its PriceCharting link below, or use it without a QR code."
+        details.needsName ? "This card has no Pokédex number, so type its English name below to get the PriceCharting page."
+        : "Check that the page is your card. A list of search results means the link is wrong: paste the right one below."
       );
     } catch {
       if (no === pickNo.current) setMessage("Could not load that card. Try again.");
@@ -74,6 +86,7 @@ export default function FindCard({ onUse, onClose }) {
     setChosen(null);
     setPick(null);
     setOwn("");
+    setEnName("");
     setMessage(hits.length ? `Pick your card (${hits.length}).` : "Type a card name, or choose a set or rarity.");
   };
 
@@ -91,10 +104,10 @@ export default function FindCard({ onUse, onClose }) {
       if (!result) return setMessage("Type a card name, or choose a set or rarity.");
       const { list, found } = result;
       setHits(list);
+      const noPictures = lang === "ja" && list.some((c) => !c.image) ? " Some newer sets have no pictures in the card database." : "";
       setMessage(
         !list.length ? "No match. Clear a filter or try only the name, or paste the link below."
-        : found > list.length ? `Showing ${list.length} of ${found} cards. Add a name or a set to narrow it down.`
-        : `Pick your card (${found}).`
+        : (found > list.length ? `Showing ${list.length} of ${found} cards. Add a name or a set to narrow it down.` : `Pick your card (${found}).`) + noPictures
       );
       if (list.length === 1) choose(list[0]);
     } catch {
@@ -123,24 +136,26 @@ export default function FindCard({ onUse, onClose }) {
     setChosen(null);
     setPick(null);
     setOwn("");
+    setEnName("");
     setMessage(next === "ja" ? "Japanese cards: type the Pokémon's English name, or choose a set." : "Type a card name, or choose a set or rarity.");
   };
 
   // A pasted link takes over the preview, so it can be checked before using it
   const pasted = own.trim() ? cardLink(own) : {};
-  const preview = pasted.url || pick?.url;
+  const typedName = enName.trim();
+  const pickUrl = pick?.needsName ? (typedName ? japaneseURL(pick.card.set.id, typedName, num(pick.card.localId)) : "") : pick?.url;
+  const preview = pasted.url || pickUrl;
   const viewing = Boolean(chosen || pasted.url); // the page is open below the results
 
-  const paste = (value) => {
-    if ((cardLink(value).url || pick?.url) !== preview) setLoadedUrl(null);
-    setOwn(value);
-  };
+  // a new address starts loading from the beginning, so the skeleton shows again
+  useEffect(() => setLoadedUrl(null), [preview]);
 
   const use = () => {
-    const link = own.trim() ? pasted : { url: pick?.url };
+    const link = own.trim() ? pasted : { url: pickUrl };
     if (own.trim() ? !link.url : !pick) return setMessage(link.msg || "Pick a card first.");
-    // img is cleared when the card has no picture, so an older one does not stay
-    onUse({ ...(pick ? { ...labelFields(pick), img: pick.card.image ? `${pick.card.image}/low.webp` : "" } : {}), link: link.url });
+    // img is cleared when there is no picture, so an older card's picture does not stay
+    const details = pick ? { ...labelFields(pick), name: pick.needsName && typedName ? typedName : pick.name, img: pick.card.image ? `${pick.card.image}/low.webp` : "" } : { img: "" };
+    onUse({ ...details, link: link.url || "" });
   };
 
   return (
@@ -183,7 +198,7 @@ export default function FindCard({ onUse, onClose }) {
             </Button>
           )}
           <p className="text-xs text-muted-foreground" role="status">
-            {pasted.msg || (pasted.url ? "Showing your link. If this is your card, press Use this Card." : message)}
+            {pasted.msg || (pasted.url ? (pick ? "Showing your link. If this is your card, press Use this Card." : "Showing your link. Only the QR link changes; the card details stay as they are.") : message)}
           </p>
         </div>
 
@@ -207,11 +222,7 @@ export default function FindCard({ onUse, onClose }) {
               )}
             >
               <span className="relative block w-full overflow-hidden rounded">
-                {c.image ? (
-                  <img loading="lazy" alt="" src={`${c.image}/low.webp`} className="aspect-[63/88] w-full object-contain" />
-                ) : (
-                  <span className="flex aspect-[63/88] w-full items-center justify-center rounded border border-dashed text-muted-foreground">No picture</span>
-                )}
+                <CardPicture src={c.image} />
                 {/* phones have no hover: a small eye shows the card can be tapped */}
                 <span className="absolute right-1 bottom-1 hidden rounded-full bg-black/65 p-1 text-white [@media(hover:none)]:block">
                   <Eye className="size-3.5" />
@@ -229,6 +240,12 @@ export default function FindCard({ onUse, onClose }) {
           ))}
         </div>
 
+        {pick?.needsName && (
+          <div className="shrink-0 border-t p-3">
+            <Input className="h-11 text-base md:text-sm" value={enName} onChange={(e) => setEnName(e.target.value)} placeholder="English name of this card, e.g. Boss's Orders" aria-label="English name of this card" />
+          </div>
+        )}
+
         {viewing && (
           <div className="relative min-h-40 flex-1 border-t bg-white">
             {/* Added only once the address is known, so it loads at its final size */}
@@ -245,7 +262,9 @@ export default function FindCard({ onUse, onClose }) {
               />
             )}
             {pick && !preview ? (
-              <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-neutral-500">No page to show for this card.</p>
+              <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-neutral-500">
+                {pick.needsName ? "Type the card's English name above to see its PriceCharting page." : "No page to show for this card."}
+              </p>
             ) : (
               (!preview || loadedUrl !== preview) && <PageSkeleton />
             )}
@@ -253,7 +272,7 @@ export default function FindCard({ onUse, onClose }) {
         )}
 
         <div className="mt-auto flex shrink-0 flex-col gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:flex-row">
-          <Input type="url" className="h-11 text-base md:text-sm" value={own} onChange={(e) => paste(e.target.value)} placeholder="Wrong page? Paste the card's link" aria-label="PriceCharting link" />
+          <Input type="url" className="h-11 text-base md:text-sm" value={own} onChange={(e) => setOwn(e.target.value)} placeholder="Wrong page? Paste the card's link" aria-label="PriceCharting link" />
           <Button className="h-11 shrink-0 font-bold" disabled={!pick && !own.trim()} onClick={use}>Use this Card</Button>
         </div>
       </DialogContent>
