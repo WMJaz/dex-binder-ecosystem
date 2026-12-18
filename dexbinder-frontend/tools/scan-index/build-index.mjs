@@ -17,11 +17,10 @@ const OUT = path.resolve(here, "../../../docs/scan");
 const IMAGES = process.argv[2] || path.join(here, "images");
 const MODEL = "Xenova/dinov2-small", DTYPE = "q8", DIM = 384, SCALE = 400; // the page uses the same numbers (scan.js)
 
-// [language, TCGdex set id]
-const SETS = JSON.parse(process.env.SCAN_SETS || "null") || [
-  ["en", "sv03.5"], ["en", "sv06"], ["en", "sv07"], ["en", "sv08"], ["en", "sv10"],
-  ["ja", "SV2a"], ["ja", "SV4a"], ["ja", "SV7"], ["ja", "SV8a"],
-];
+// Which sets can be scanned: every English main set from Sword & Shield on (swsh*, sv*, me*),
+// and every Japanese set listed in japan.js. Edit the filters to change it.
+const english = (await (await fetch("https://api.tcgdex.net/v2/en/sets")).json()).map((s) => s.id).filter((id) => /^(swsh|sv|me)/i.test(id));
+const SETS = [...english.map((id) => ["en", id]), ...Object.keys(JA_SETS).map((id) => ["ja", id])];
 
 const api = async (u) => { for (let t = 0; t < 4; t++) { try { const r = await fetch("https://api.tcgdex.net/v2/" + u); if (r.ok) return r.json(); } catch {} await new Promise((r) => setTimeout(r, 500 * (t + 1))); } throw new Error("TCGdex did not answer: " + u); };
 const pool = async (list, n, fn) => { const q = [...list]; await Promise.all(Array.from({ length: n }, async () => { while (q.length) await fn(q.pop()); })); };

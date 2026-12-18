@@ -13,6 +13,9 @@ export default function Scanner({ onResult }) {
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState("");
   const [cameraNote, setCameraNote] = useState("");
+  const [cameraOn, setCameraOn] = useState(false);
+  const [hint, setHint] = useState("");
+  const busy = useRef(false);
   const scanner = useRef(null);
   const video = useRef(null);
   const stream = useRef(null);
@@ -58,12 +61,17 @@ export default function Scanner({ onResult }) {
       .then((s) => {
         if (!alive.current) return s.getTracks().forEach((t) => t.stop());
         stream.current = s;
-        if (video.current) video.current.srcObject = s;
+        if (video.current) {
+          video.current.srcObject = s;
+          video.current.play?.().catch(() => {});
+        }
+        setCameraOn(true);
       })
       .catch(() => alive.current && setCameraNote("The camera is not available or was not allowed. Choose a photo instead."));
   }, [phase]);
 
   const look = async (canvas) => {
+    busy.current = true;
     setPhase("looking");
     try {
       const matches = await scanner.current.identify(canvas);
@@ -72,20 +80,64 @@ export default function Scanner({ onResult }) {
       if (!alive.current) return;
       setError("Could not read that picture. " + String(e?.message || e));
       setPhase("error");
+    } finally {
+      busy.current = false;
     }
   };
 
   // the camera picture, cut to the card-shaped frame on screen
-  const snap = () => {
+  const frame = () => {
     const el = video.current;
-    if (!el || !el.videoWidth) return;
+    if (!el || !el.videoWidth) return null;
     const boxW = el.clientWidth, boxH = el.clientHeight, vw = el.videoWidth, vh = el.videoHeight;
     const s = Math.max(boxW / vw, boxH / vh); // the video fills its box, so some of it is cut off
     const ox = (vw * s - boxW) / 2, oy = (vh * s - boxH) / 2;
     let gh = boxH * 0.88, gw = gh * CARD;
     if (gw > boxW * 0.92) { gw = boxW * 0.92; gh = gw / CARD; }
-    look(cropToCanvas(el, ((boxW - gw) / 2 + ox) / s, ((boxH - gh) / 2 + oy) / s, gw / s, gh / s));
+    return cropToCanvas(el, ((boxW - gw) / 2 + ox) / s, ((boxH - gh) / 2 + oy) / s, gw / s, gh / s);
   };
+
+  const snap = () => {
+    const canvas = frame();
+    if (canvas && !busy.current) look(canvas);
+  };
+
+  // Automatic scanning: look at the camera about once a second. When the same card is clearly the best
+  // match twice in a row, show it. The Scan button still works if it does not catch on.
+  useEffect(() => {
+    if (phase !== "ready" || !cameraOn) return;
+    let stop = false;
+    let last = "";
+    const started = Date.now();
+    const tick = async () => {
+      if (stop) return;
+      let next = 1000;
+      const canvas = !busy.current && frame();
+      if (canvas) {
+        busy.current = true;
+        const t0 = Date.now();
+        try {
+          const matches = await scanner.current.identify(canvas);
+          if (stop) return;
+          const key = isClear(matches) ? matches[0].key : "";
+          if (key && key === last) return onResult(matches, true);
+          last = key;
+        } catch {
+          last = "";
+        } finally {
+          busy.current = false;
+        }
+        next = Math.max(150, 700 - (Date.now() - t0));
+        if (Date.now() - started > 12000) setHint("Not catching it? Hold the card flat and steady, avoid glare, or tap Scan to see the closest cards.");
+      }
+      if (!stop) setTimeout(tick, next);
+    };
+    const first = setTimeout(tick, 800);
+    return () => {
+      stop = true;
+      clearTimeout(first);
+    };
+  }, [phase, cameraOn]);
 
   // a photo from the phone's gallery or camera app: the card is taken from the middle of it
   const chosenFile = async (e) => {
@@ -172,9 +224,11 @@ export default function Scanner({ onResult }) {
         )}
         {cameraNote && <p className="absolute inset-x-3 top-3 rounded-md bg-black/70 p-2 text-center text-xs text-white">{cameraNote}</p>}
       </div>
-      <p className="text-center text-xs text-muted-foreground">Fit the whole card inside the frame, flat, with light on it and no glare.</p>
+      <p className="text-center text-xs text-muted-foreground" role="status">
+        {hint || (cameraOn ? "Fit the whole card inside the frame. It scans by itself, or tap Scan." : "Fit the whole card inside the frame, flat, with light on it and no glare.")}
+      </p>
       <div className="grid grid-cols-2 gap-2">
-        <Button type="button" className="h-12 font-bold" disabled={phase === "looking" || !stream.current} onClick={snap}>
+        <Button type="button" className="h-12 font-bold" disabled={phase === "looking" || !cameraOn} onClick={snap}>
           <Camera /> Scan
         </Button>
         {fileButton}

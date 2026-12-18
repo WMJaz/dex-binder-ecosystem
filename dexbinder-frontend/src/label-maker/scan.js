@@ -8,8 +8,8 @@ const LIBRARY = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/di
 const MODEL = "Xenova/dinov2-small"; // same model, size and numbers as tools/scan-index/build-index.mjs
 const DIM = 384;
 const SCALE = 400;
-const INDEX = "scan/index.bin?v=1";
-const CARDS = "scan/cards.json?v=1";
+const INDEX = "scan/index.bin?v=2";
+const CARDS = "scan/cards.json?v=2";
 const STORE = "dexbinder-scan";
 const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];
@@ -131,7 +131,7 @@ async function prepare(onProgress) {
 }
 
 // The matches are "clear" when the best one is well ahead of the second (measured on test photos)
-export const isClear = (matches) => matches.length > 1 && matches[0].score - matches[1].score >= 0.02;
+export const isClear = (matches) => matches.length > 1 && matches[0].score - matches[1].score >= 0.04;
 
 // Draws part of a picture or video onto a 224 x 224 canvas, squeezed the same way the card pictures were
 export function cropToCanvas(source, sx, sy, sw, sh) {
