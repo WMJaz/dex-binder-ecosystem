@@ -119,7 +119,8 @@ export default function FindCard({ onUse, onClose }) {
   const use = () => {
     const link = own.trim() ? pasted : { url: pick?.url };
     if (!link.url) return setMessage(link.msg || "Pick a card first.");
-    onUse({ ...(pick ? labelFields(pick) : {}), link: link.url });
+    // img is cleared when the card has no picture, so an older one does not stay
+    onUse({ ...(pick ? { ...labelFields(pick), img: pick.card.image ? `${pick.card.image}/low.webp` : "" } : {}), link: link.url });
   };
 
   return (

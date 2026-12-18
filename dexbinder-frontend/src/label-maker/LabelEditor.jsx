@@ -15,6 +15,8 @@ export default function LabelEditor({ item, index, open, onToggle, onChange, onD
       <div className="flex items-center gap-1 pr-2">
         <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left">
           <span className="h-11 w-1.5 shrink-0 rounded-full" style={{ background: style.stripe }} />
+          {/* The card's picture, saved by Find card. Only shown on screen, never printed */}
+          {item.img && <img src={item.img} alt="" className="h-11 w-8 shrink-0 rounded-sm object-cover" />}
           <span className="min-w-0 flex-1">
             <span className="block truncate font-bold">{item.name || `Label ${index + 1}`}</span>
             <span className="block truncate text-xs text-muted-foreground">

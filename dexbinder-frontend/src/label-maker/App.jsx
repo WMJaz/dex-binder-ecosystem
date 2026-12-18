@@ -144,7 +144,14 @@ export default function App() {
           onFind={() => setFindId(it.id)}
         />
       ))}
-      {!items.length && <Card className="items-center px-4 text-sm text-muted-foreground">No labels yet. Press “Add label”.</Card>}
+      {!items.length && (
+        <Card className="items-center gap-1 px-4 text-sm text-muted-foreground">
+          <p>No labels yet. Press “Add label”, or</p>
+          <Button variant="link" className="h-11 text-base font-bold" onClick={add}>
+            <Plus /> click here to add
+          </Button>
+        </Card>
+      )}
     </div>
   );
 
