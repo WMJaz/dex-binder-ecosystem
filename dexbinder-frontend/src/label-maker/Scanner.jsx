@@ -6,12 +6,24 @@ import { cropToCanvas, getScanner, isClear, scannerStatus } from "./scan";
 const CARD = 63 / 88; // a card is 63 mm wide and 88 mm tall
 const mb = (bytes) => (bytes / 1e6).toFixed(1);
 
+// Plain words for what went wrong. The browser's own wording stays as small grey "detail".
+function friendly(e, during) {
+  const raw = String(e?.message || e || "");
+  const detail = raw.replace(/\s+/g, " ").slice(0, 160);
+  console.warn("Scanner problem:", detail); // for whoever is fixing it; not shown on screen
+  if (e?.name === "QuotaExceededError" || /quota|storage|space/i.test(raw)) {
+    return { text: "Your phone has no room left to keep the scanner. Free up some space, then try again.", detail };
+  }
+  if (during === "photo") return { text: "Sorry, that picture could not be read. Try another photo, or use the camera.", detail };
+  return { text: "The scanner could not be downloaded. Check that you are online, then try again. If it keeps happening, try Wi-Fi.", detail };
+}
+
 // Checks whether the scanner is downloaded (it downloads it if not), then shows the camera.
 // onResult(matches, clear) is called with the closest cards, best first.
 export default function Scanner({ onResult }) {
   const [phase, setPhase] = useState("checking"); // checking | downloading | starting | ready | looking | error
   const [progress, setProgress] = useState(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null); // { text, detail }
   const [cameraNote, setCameraNote] = useState("");
   const [cameraOn, setCameraOn] = useState(false);
   const [hint, setHint] = useState("");
@@ -29,7 +41,7 @@ export default function Scanner({ onResult }) {
         const status = await scannerStatus();
         if (!alive.current) return;
         if (!status.supported) {
-          setError("The scanner needs a secure web address (https) and a browser that can save files. Open the site from its web address.");
+          setError({ text: "This browser cannot keep the scanner on your phone. Open the site from its normal web address, or try another browser." });
           return setPhase("error");
         }
         setPhase(status.ready ? "starting" : "downloading");
@@ -37,7 +49,7 @@ export default function Scanner({ onResult }) {
         if (alive.current) setPhase("ready");
       } catch (e) {
         if (!alive.current) return;
-        setError(String(e?.message || e).includes("Failed to fetch") ? "Could not download the scanner. Check your internet and try again." : "The scanner could not start. " + String(e?.message || e));
+        setError(friendly(e));
         setPhase("error");
       }
     })();
@@ -78,8 +90,8 @@ export default function Scanner({ onResult }) {
       if (alive.current) onResult(matches, isClear(matches));
     } catch (e) {
       if (!alive.current) return;
-      setError("Could not read that picture. " + String(e?.message || e));
-      setPhase("error");
+      setHint(friendly(e, "photo").text);
+      setPhase("ready");
     } finally {
       busy.current = false;
     }
@@ -150,20 +162,19 @@ export default function Scanner({ onResult }) {
       if (sw > bitmap.width * 0.96) { sw = bitmap.width * 0.96; sh = sw / CARD; }
       look(cropToCanvas(bitmap, (bitmap.width - sw) / 2, (bitmap.height - sh) / 2, sw, sh));
     } catch {
-      setError("Could not open that picture.");
-      setPhase("error");
+      setHint(friendly(null, "photo").text);
     }
   };
 
   const retry = () => {
-    setError("");
+    setError(null);
     setProgress(null);
     setPhase("checking");
     alive.current = true;
     scannerStatus().then((status) => {
       setPhase(status.ready ? "starting" : "downloading");
       return getScanner((p) => alive.current && setProgress(p));
-    }).then((s) => { scanner.current = s; if (alive.current) setPhase("ready"); }).catch((e) => { setError(String(e?.message || e)); setPhase("error"); });
+    }).then((s) => { scanner.current = s; if (alive.current) setPhase("ready"); }).catch((e) => { if (!alive.current) return; setError(friendly(e)); setPhase("error"); });
   };
 
   const fileButton = (
@@ -197,7 +208,8 @@ export default function Scanner({ onResult }) {
 
   if (phase === "error") {
     return (
-      <Notice icon={<Camera />} title="Scanner problem" text={error}>
+      <Notice icon={<Camera />} title="Something went wrong" text={error?.text}>
+
         <div className="flex gap-2">
           <Button type="button" className="h-11 font-bold" onClick={retry}>Try again</Button>
         </div>
