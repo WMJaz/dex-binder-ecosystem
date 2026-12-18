@@ -33,6 +33,8 @@ export default function Scanner({ onResult }) {
   const [error, setError] = useState(null); // { text, detail }
   const [cameraNote, setCameraNote] = useState("");
   const [cameraOn, setCameraOn] = useState(false);
+  const [working, setWorking] = useState(false); // Scan or Choose a photo was pressed: both buttons wait until it is done
+  const [photo, setPhoto] = useState(false); // a photo is being read: the camera is closed and a loading screen shows
   const [hint, setHint] = useState("");
   const busy = useRef(false);
   const [stage, setStageState] = useState("looking"); // looking | detected | scanning | matched
@@ -82,7 +84,7 @@ export default function Scanner({ onResult }) {
 
   // the camera starts once the scanner is ready
   useEffect(() => {
-    if (phase !== "ready" || stream.current) return;
+    if (phase !== "ready" || photo || stream.current) return;
     if (!navigator.mediaDevices?.getUserMedia) return setCameraNote("This browser cannot open the camera here. Choose a photo instead.");
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false })
@@ -96,7 +98,7 @@ export default function Scanner({ onResult }) {
         setCameraOn(true);
       })
       .catch(() => alive.current && setCameraNote("The camera is not available or was not allowed. Choose a photo instead."));
-  }, [phase]);
+  }, [phase, photo]);
 
   // Where the video sits in its box (it fills the box, so some of it is cut off), and the card-shaped guide frame
   const geometry = () => {
@@ -144,6 +146,7 @@ export default function Scanner({ onResult }) {
   // one picture (a tap on Scan, or a chosen photo): its closest cards, adjusted by the number read from the card
   const look = async (canvas, reading) => {
     busy.current = true;
+    setWorking(true);
     setPhase("looking");
     setStage("scanning");
     try {
@@ -153,10 +156,12 @@ export default function Scanner({ onResult }) {
     } catch (e) {
       if (!alive.current) return;
       setHint(friendly(e, "photo").text);
+      setPhoto(false);
       setPhase("ready");
       setStage("looking");
     } finally {
       busy.current = false;
+      if (alive.current) setWorking(false);
     }
   };
 
@@ -233,7 +238,7 @@ export default function Scanner({ onResult }) {
     };
     frameId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frameId);
-  }, [phase]);
+  }, [phase, photo]);
 
   // Automatic scanning. About seven times a second it looks for the card's outline. A steady outline starts a
   // recognition; with no outline it falls back to the guide frame. When the same card is clearly the best match
@@ -346,7 +351,12 @@ export default function Scanner({ onResult }) {
   const chosenFile = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (!file) return;
+    if (!file || working) return;
+    setWorking(true);
+    setPhoto(true); // close the camera and show the loading screen
+    setHint("");
+    stopCamera();
+    setCameraOn(false);
     try {
       const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
       let crop = null;
@@ -365,6 +375,8 @@ export default function Scanner({ onResult }) {
       look(crop, { source: bitmap, sw: bitmap.width, sh: bitmap.height, quad });
     } catch {
       setHint(friendly(null, "photo").text);
+      setPhoto(false);
+      setWorking(false);
     }
   };
 
@@ -382,7 +394,7 @@ export default function Scanner({ onResult }) {
   const fileButton = (
     <>
       <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={chosenFile} />
-      <Button type="button" variant="secondary" className="h-12 font-bold" onClick={() => fileInput.current.click()}>
+      <Button type="button" variant="secondary" className="h-12 font-bold" disabled={working} onClick={() => fileInput.current.click()}>
         <ImageUp /> Choose a photo
       </Button>
     </>
@@ -424,17 +436,27 @@ export default function Scanner({ onResult }) {
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <CheckCircle2 className="size-4 text-green-600" /> Scanner ready ({scanner.current?.cards.toLocaleString()} cards). Works with English and Japanese cards.
       </p>
-      <div className="relative h-[min(50dvh,30rem)] w-full overflow-hidden rounded-xl bg-black">
-        <video ref={video} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" />
-        <canvas ref={overlay} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" />
-        {cameraNote && <p className="absolute inset-x-3 top-3 rounded-md bg-black/70 p-2 text-center text-xs text-white">{cameraNote}</p>}
-      </div>
-      <div className="min-h-11 text-center" role="status">
-        <p className={cn("text-sm font-bold", stage === "matched" && "text-green-600")}>{MESSAGE[stage].title(found)}</p>
-        <p className="text-xs text-muted-foreground">{hint && stage !== "matched" ? hint : cameraOn ? MESSAGE[stage].text : "Fit the whole card inside the frame, flat, with light on it and no glare."}</p>
-      </div>
+      {photo ? (
+        <div className="flex h-[min(50dvh,30rem)] w-full flex-col items-center justify-center gap-3 rounded-xl border bg-card p-6 text-center" role="status">
+          <Loader2 className="size-10 animate-spin text-primary" />
+          <p className="text-sm font-bold">Reading your photo…</p>
+          <p className="text-xs text-muted-foreground">Finding the card and looking it up. This takes a few seconds.</p>
+        </div>
+      ) : (
+        <>
+          <div className="relative h-[min(50dvh,30rem)] w-full overflow-hidden rounded-xl bg-black">
+            <video ref={video} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" />
+            <canvas ref={overlay} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" />
+            {cameraNote && <p className="absolute inset-x-3 top-3 rounded-md bg-black/70 p-2 text-center text-xs text-white">{cameraNote}</p>}
+          </div>
+          <div className="min-h-11 text-center" role="status">
+            <p className={cn("text-sm font-bold", stage === "matched" && "text-green-600")}>{MESSAGE[stage].title(found)}</p>
+            <p className="text-xs text-muted-foreground">{hint && stage !== "matched" ? hint : cameraOn ? MESSAGE[stage].text : "Fit the whole card inside the frame, flat, with light on it and no glare."}</p>
+          </div>
+        </>
+      )}
       <div className="grid grid-cols-2 gap-2">
-        <Button type="button" className="h-12 font-bold" disabled={phase === "looking" || !cameraOn} onClick={snap}>
+        <Button type="button" className="h-12 font-bold" disabled={working || !cameraOn} onClick={snap}>
           <Camera /> Scan
         </Button>
         {fileButton}
