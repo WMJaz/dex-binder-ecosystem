@@ -11,7 +11,7 @@ const MODEL = "Xenova/dinov2-small"; // same model, size and numbers as tools/sc
 const DIM = 384;
 const SCALE = 400;
 const INDEX = "scan/index.bin?v=2";
-const CARDS = "scan/cards.json?v=2";
+const CARDS = "scan/cards.json?v=3";
 const STORE = "dexbinder-scan";
 const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];
@@ -190,14 +190,119 @@ async function prepare(onProgress) {
     return parts.join(" ");
   };
 
+  // ---- Detail matching: does the photographed card share exact details with a candidate's real picture? ----
+  const orb = new cv.ORB(1000);
+  const grayOf = (canvas) => {
+    const rgba = cv.matFromImageData(canvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height));
+    const gray = new cv.Mat();
+    cv.cvtColor(rgba, gray, cv.COLOR_RGBA2GRAY);
+    rgba.delete();
+    return gray;
+  };
+  const featuresOf = (canvas) => {
+    const gray = grayOf(canvas);
+    const kp = new cv.KeyPointVector(), desc = new cv.Mat(), none = new cv.Mat();
+    orb.detectAndCompute(gray, none, kp, desc);
+    gray.delete();
+    none.delete();
+    return { kp, desc };
+  };
+  const dropFeatures = (f) => { f.kp.delete(); f.desc.delete(); };
+  const picture = (url) => new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    const timer = setTimeout(() => reject(new Error("slow")), 8000);
+    img.onload = () => { clearTimeout(timer); resolve(img); };
+    img.onerror = () => { clearTimeout(timer); reject(new Error("picture")); };
+    img.src = url;
+  });
+  const saved = new Map(); // a candidate's features, kept so it is looked at only once
+  const candidateFeatures = async (card) => {
+    if (saved.has(card.key)) return saved.get(card.key);
+    let f = null;
+    try {
+      const img = await picture(card.image + "/low.webp");
+      const c = document.createElement("canvas");
+      c.width = 300;
+      c.height = 420;
+      c.getContext("2d").drawImage(img, 0, 0, 300, 420);
+      f = featuresOf(c);
+    } catch { /* offline, or no picture: this card cannot be checked */ }
+    saved.set(card.key, f);
+    if (saved.size > 80) {
+      const [oldKey, old] = saved.entries().next().value;
+      saved.delete(oldKey);
+      if (old) dropFeatures(old);
+    }
+    return f;
+  };
+  const sharedPoints = (a, b) => {
+    if (a.desc.rows < 8 || b.desc.rows < 8) return 0;
+    const matcher = new cv.BFMatcher(cv.NORM_HAMMING, false), pairs = new cv.DMatchVectorVector();
+    matcher.knnMatch(a.desc, b.desc, pairs, 2);
+    const from = [], to = [];
+    for (let i = 0; i < pairs.size(); i++) {
+      const m = pairs.get(i);
+      if (m.size() < 2) continue;
+      const m0 = m.get(0), m1 = m.get(1);
+      if (m0.distance < 0.78 * m1.distance) {
+        const p = a.kp.get(m0.queryIdx).pt, q = b.kp.get(m0.trainIdx).pt;
+        from.push(p.x, p.y);
+        to.push(q.x, q.y);
+      }
+    }
+    matcher.delete();
+    pairs.delete();
+    if (from.length / 2 < 6) return 0;
+    const src = cv.matFromArray(from.length / 2, 1, cv.CV_32FC2, from), dst = cv.matFromArray(to.length / 2, 1, cv.CV_32FC2, to), mask = new cv.Mat();
+    const homography = cv.findHomography(src, dst, cv.RANSAC, 4, mask);
+    let n = 0;
+    if (!homography.empty()) for (let i = 0; i < mask.rows; i++) n += mask.data[i] ? 1 : 0;
+    [src, dst, mask, homography].forEach((m) => m.delete());
+    return n;
+  };
+  // For each candidate (from the closest cards), how many points of the photo line up with its real picture.
+  // Returns { key: points }. A candidate that cannot be fetched is left out.
+  const verify = async (source, sw, sh, quad, cands) => {
+    const card = straighten(source, sw, sh, quad, 300, 420);
+    const mine = featuresOf(card);
+    const out = {};
+    try {
+      const queue = [...cands];
+      await Promise.all(Array.from({ length: 6 }, async () => {
+        while (queue.length) {
+          const c = queue.shift();
+          const f = await candidateFeatures(c);
+          if (f) out[c.key] = sharedPoints(mine, f);
+        }
+      }));
+    } finally {
+      dropFeatures(mine);
+    }
+    return out;
+  };
+
+  // How sharp is a card picture, and how much of it is washed out by glare? Blurred or glared frames are skipped.
+  const quality = (canvas) => {
+    const gray = grayOf(canvas), lap = new cv.Mat(), mean = new cv.Mat(), std = new cv.Mat(), bright = new cv.Mat();
+    cv.Laplacian(gray, lap, cv.CV_64F);
+    cv.meanStdDev(lap, mean, std);
+    cv.threshold(gray, bright, 244, 255, cv.THRESH_BINARY);
+    const out = { sharp: std.data64F[0] ** 2, glare: cv.countNonZero(bright) / (gray.rows * gray.cols) };
+    [gray, lap, mean, std, bright].forEach((m) => m.delete());
+    return out;
+  };
+
   return {
     find,
     straighten,
+    verify,
+    quality,
     read,
     canRead: Boolean(reader),
     cards: meta.cards.length,
     // canvas: the card, 224 x 224. Returns the closest cards, best first
-    async identify(canvas, top = 8) {
+    async identify(canvas, top = 12) {
       const v = await embed(canvas);
       const scored = new Float32Array(meta.cards.length);
       for (let k = 0; k < scored.length; k++) {
@@ -208,29 +313,38 @@ async function prepare(onProgress) {
       }
       const order = Array.from(scored.keys()).sort((a, b) => scored[b] - scored[a]).slice(0, top);
       return order.map((k) => {
-        const [lang, id, name, english, setName, localId, image] = meta.cards[k];
-        return { key: `${lang}:${id}`, lang, id, localId, name, en: english || name, setName, image: "https://assets.tcgdex.net/" + image, score: scored[k] };
+        const [lang, id, name, english, setName, localId, image, total, abbr] = meta.cards[k];
+        return { key: `${lang}:${id}`, lang, id, localId, name, en: english || name, setName, total: total || 0, abbr: abbr || "", image: "https://assets.tcgdex.net/" + image, score: scored[k] };
       });
     },
   };
 }
 
 // The matches are "clear" when the best one is well ahead of the second (measured on test photos)
-// Which card numbers does a text hold? Numerators of "090/086" are strong; lone numbers are weak.
+// Which card numbers does a text hold? "090/086" gives a number and a set size; lone numbers are weak hints.
 export function numbersIn(text) {
-  const strong = new Set(), weak = new Set();
-  for (const m of text.matchAll(/(\d{1,3})\s*\/\s*\d{2,3}/g)) strong.add(parseInt(m[1], 10));
+  const pairs = [], weak = new Set();
+  for (const m of text.matchAll(/(\d{1,3})\s*\/\s*(\d{2,3})/g)) pairs.push([parseInt(m[1], 10), parseInt(m[2], 10)]);
   for (const m of text.matchAll(/\d{1,3}/g)) weak.add(parseInt(m[0], 10));
-  return { strong, weak };
+  return { pairs, weak };
 }
 
-// How much a card's printed number agrees with what was read
+// How much a card's printed number and set size agree with what was read
 export function numberBoost(card, nums) {
   const digits = String(card.localId).match(/\d+/);
   if (!digits || !nums) return 0;
   const n = parseInt(digits[0], 10);
-  return nums.strong.has(n) ? 0.06 : nums.weak.has(n) ? 0.02 : 0;
+  let best = 0;
+  for (const [a, b] of nums.pairs) {
+    const sameNumber = a === n, sameSize = card.total > 0 && b === card.total;
+    best = Math.max(best, sameNumber && sameSize ? 0.12 : sameNumber ? 0.05 : sameSize ? 0.03 : 0);
+  }
+  return best || (nums.weak.has(n) ? 0.01 : 0);
 }
+
+// Matching points with the card's real picture count a lot: 10 or fewer is chance, 100 or more is very likely the card,
+// and the scale goes on to about 250 so a card with twice the points of a look-alike clearly wins
+export const pointsBoost = (points) => (points === undefined ? 0 : 0.5 * Math.max(0, Math.min(1, (points - 10) / 240)));
 
 // Several frames voting. Each frame gives its closest cards; a card's vote is its average score over the frames
 // (a frame that did not list it counts at that frame's lowest listed score). A card number read from the card
@@ -239,11 +353,14 @@ export function makeVoter({ frames: window = 8, minFrames = 4, margin = 0.03 } =
   let frames = [];
   let last = 0;
   let nums = null;
+  let points = {}; // key -> matching points with the real picture
   const api = {
     get count() { return frames.length; },
     get hasNumbers() { return Boolean(nums); },
-    reset() { frames = []; nums = null; },
+    reset() { frames = []; nums = null; points = {}; },
     setNumbers(n) { nums = n; },
+    setPoints(p) { points = { ...points, ...p }; },
+    get checked() { return Object.keys(points); },
     add(matches) {
       if (Date.now() - last > 2500) api.reset(); // the card was taken away: start over
       last = Date.now();
@@ -261,21 +378,25 @@ export function makeVoter({ frames: window = 8, minFrames = 4, margin = 0.03 } =
           const hit = f.find((m) => m.key === b.m.key);
           sum += hit ? hit.score : floors[i];
         });
-        return { ...b.m, score: sum / frames.length + numberBoost(b.m, nums) };
+        return { ...b.m, points: points[b.m.key], score: sum / frames.length + numberBoost(b.m, nums) + pointsBoost(points[b.m.key]) };
       });
       return list.sort((a, b) => b.score - a.score);
     },
     // { list, clear }
-    verdict() {
+    verdict(opts = {}) {
       const list = api.ranking();
-      const clear = frames.length >= minFrames && list.length > 1 && list[0].score - list[1].score >= margin;
+      const checked = list.some((m) => m.points !== undefined);
+      // checked against the real pictures: a smaller lead is enough, and fewer frames
+      const need = opts.minFrames ?? (checked ? 3 : minFrames);
+      const lead = checked ? 0.06 : margin;
+      const clear = frames.length >= need && list.length > 1 && list[0].score - list[1].score >= lead;
       return { list: list.slice(0, 8), clear };
     },
   };
   return api;
 }
 
-export const isClear = (matches) => matches.length > 1 && matches[0].score - matches[1].score >= 0.04;
+export const isClear = (matches) => matches.length > 1 && matches[0].score - matches[1].score >= (matches[0].points !== undefined ? 0.06 : 0.04);
 
 // Draws part of a picture or video onto a 224 x 224 canvas, squeezed the same way the card pictures were
 export function cropToCanvas(source, sx, sy, sw, sh) {

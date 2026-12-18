@@ -2,7 +2,10 @@
 // made with the same free model the page loads (DINOv2-small), so a photo can be matched to a card.
 //
 //   npm install            (in this folder; big: onnxruntime and sharp)
-//   node build-index.mjs   [images-folder]
+//   node build-index.mjs   [images-folder] [--meta-only]
+//
+// --meta-only rewrites cards.json (names, set sizes) but keeps the existing index.bin. It checks that the
+// cards are exactly the same, in the same order, so the two files still line up.
 //
 // Edit SETS to change which sets can be scanned. Re-run after adding sets.
 import fs from "fs";
@@ -14,7 +17,8 @@ import { JA_SETS, englishName } from "../../src/label-maker/japan.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.resolve(here, "../../../docs/scan");
-const IMAGES = process.argv[2] || path.join(here, "images");
+const META_ONLY = process.argv.includes("--meta-only");
+const IMAGES = process.argv.slice(2).find((a) => !a.startsWith("--")) || path.join(here, "images");
 const MODEL = "Xenova/dinov2-small", DTYPE = "q8", DIM = 384, SCALE = 400; // the page uses the same numbers (scan.js)
 
 // Which sets can be scanned: every English main set from Sword & Shield on (swsh*, sv*, me*),
@@ -41,7 +45,7 @@ for (const [lang, id] of SETS) {
   for (const c of set.cards || []) {
     if (!c.image) continue;
     const english = lang === "ja" && dexOf[c.id] ? englishName(c.name, species[dexOf[c.id] - 1]) : "";
-    cards.push({ l: lang, i: c.id, n: c.name, e: english, s: setName, c: c.localId, p: c.image });
+    cards.push({ l: lang, i: c.id, n: c.name, e: english, s: setName, c: c.localId, p: c.image, t: set.cardCount?.official || 0, a: set.abbreviation?.official || (lang === "ja" ? id : "") });
   }
 }
 console.log("cards", cards.length);
@@ -52,6 +56,16 @@ await pool(cards, 12, async (c) => {
   for (let t = 0; t < 3; t++) { try { const r = await fetch(c.p + "/low.webp"); if (r.ok) return fs.writeFileSync(file(c), Buffer.from(await r.arrayBuffer())); } catch {} }
 });
 const have = cards.filter((c) => fs.existsSync(file(c)));
+
+const cardRow = (c) => [c.l, c.i, c.n, c.e, c.s, c.c, c.p.replace("https://assets.tcgdex.net/", ""), c.t, c.a];
+if (META_ONLY) {
+  const old = JSON.parse(fs.readFileSync(path.join(OUT, "cards.json"), "utf8"));
+  const same = old.cards.length === have.length && old.cards.every((o, k) => o[0] === have[k].l && o[1] === have[k].i);
+  if (!same) throw new Error("The cards are not the same as in the saved list, so the index cannot be reused. Run without --meta-only.");
+  fs.writeFileSync(path.join(OUT, "cards.json"), JSON.stringify({ ...old, cards: have.map(cardRow) }));
+  console.log("cards.json updated for", have.length, "cards; index.bin kept");
+  process.exit(0);
+}
 
 const MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
 const model = await AutoModel.from_pretrained(MODEL, { dtype: DTYPE });
@@ -69,5 +83,5 @@ for (const [k, c] of have.entries()) {
   if (k % 250 === 0) console.log(k, Math.round((Date.now() - t0) / 1000) + "s");
 }
 fs.writeFileSync(path.join(OUT, "index.bin"), bin);
-fs.writeFileSync(path.join(OUT, "cards.json"), JSON.stringify({ model: MODEL, dim: DIM, scale: SCALE, cards: have.map((c) => [c.l, c.i, c.n, c.e, c.s, c.c, c.p.replace("https://assets.tcgdex.net/", "")]) }));
+fs.writeFileSync(path.join(OUT, "cards.json"), JSON.stringify({ model: MODEL, dim: DIM, scale: SCALE, cards: have.map(cardRow) }));
 console.log("written", have.length, "cards;", (bin.length / 1e6).toFixed(2), "MB index");

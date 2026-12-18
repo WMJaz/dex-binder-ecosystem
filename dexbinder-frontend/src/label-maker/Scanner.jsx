@@ -87,10 +87,12 @@ export default function Scanner({ onResult }) {
     if (phase !== "ready" || photo || stream.current) return;
     if (!navigator.mediaDevices?.getUserMedia) return setCameraNote("This browser cannot open the camera here. Choose a photo instead.");
     navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false })
+      .getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
       .then((s) => {
         if (!alive.current) return s.getTracks().forEach((t) => t.stop());
         stream.current = s;
+        // keep the picture sharp on its own as the card moves (not every phone allows this)
+        s.getVideoTracks()[0]?.applyConstraints?.({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
         if (video.current) {
           video.current.srcObject = s;
           video.current.play?.().catch(() => {});
@@ -132,18 +134,23 @@ export default function Scanner({ onResult }) {
   // The card in video pixels: its outline if one is found, or else the guide frame
   const currentQuad = (g) => outline.current.video || g.guide.map(([x, y]) => [(x + g.ox) / g.s, (y + g.oy) / g.s]);
 
-  // matches re-ordered by the card number read from the card, if it could be read
-  const withNumber = async (matches, source, sw, sh, quad) => {
-    if (!scanner.current.canRead) return matches;
-    try {
-      const nums = numbersIn(await scanner.current.read(source, sw, sh, quad));
-      return matches.map((m) => ({ ...m, score: m.score + numberBoost(m, nums) })).sort((a, b) => b.score - a.score);
-    } catch {
-      return matches;
-    }
+  // The closest cards, re-ordered by two checks: the card number read from the card, and how many details the
+  // photo shares with each candidate's real picture (that needs internet). Either check is skipped if it cannot run.
+  const refine = async (matches, source, sw, sh, quad) => {
+    const v = makeVoter();
+    v.add(matches);
+    const [text, points] = await Promise.all([
+      scanner.current.canRead ? scanner.current.read(source, sw, sh, quad).catch(() => "") : "",
+      scanner.current.verify(source, sw, sh, quad, matches).catch(() => ({})),
+    ]);
+    if (text) v.setNumbers(numbersIn(text));
+    v.setPoints(points);
+    const list = v.verdict({ minFrames: 1 }).list;
+    window.__dexScanLast = { text, list: list.map((m) => [m.key, +m.score.toFixed(3), m.points]) }; // for checking by hand
+    return list;
   };
 
-  // one picture (a tap on Scan, or a chosen photo): its closest cards, adjusted by the number read from the card
+  // one picture (a tap on Scan, or a chosen photo): its closest cards, checked as above
   const look = async (canvas, reading) => {
     busy.current = true;
     setWorking(true);
@@ -151,7 +158,7 @@ export default function Scanner({ onResult }) {
     setStage("scanning");
     try {
       let matches = await scanner.current.identify(canvas);
-      if (reading) matches = await withNumber(matches, reading.source, reading.sw, reading.sh, reading.quad);
+      if (reading) matches = await refine(matches, reading.source, reading.sw, reading.sh, reading.quad);
       if (alive.current) onResult(matches, isClear(matches));
     } catch (e) {
       if (!alive.current) return;
@@ -256,14 +263,16 @@ export default function Scanner({ onResult }) {
     stageRef.current = "looking";
 
     const voter = makeVoter();
-    let reading = "idle"; // the card number: idle | running | done
-    let readStarted = 0;
+    let checking = "idle"; // the number and detail checks: idle | running | done
+    let checkStarted = 0;
+    let rounds = 0;
+    const sharpness = []; // recent sharpness of the card picture, to drop frames that are blurred by movement
 
-    // a clear vote opens the card, once the number has had its chance to be read
+    // a clear vote opens the card, once the checks have had their chance
     const decide = () => {
       if (stop) return;
       const v = voter.verdict();
-      if (!v.clear || (reading === "running" && Date.now() - readStarted < 2500)) return false;
+      if (!v.clear || (checking === "running" && Date.now() - checkStarted < 4000)) return false;
       stop = true;
       setStage("matched");
       setFound(v.list[0].en || v.list[0].name);
@@ -271,28 +280,49 @@ export default function Scanner({ onResult }) {
       return true;
     };
 
-    // read the card number in the background (the number reader has its own thread)
-    const startReading = (g) => {
-      if (reading !== "idle" || !scanner.current.canRead) return;
-      reading = "running";
-      readStarted = Date.now();
-      scanner.current.read(video.current, g.vw, g.vh, currentQuad(g))
-        .then((text) => voter.setNumbers(numbersIn(text)))
-        .catch(() => {})
-        .finally(() => {
-          reading = "done";
-          decide();
-        });
+    // Two checks in the background: read the card number, and compare the closest cards' real pictures with the card
+    const startChecking = (g) => {
+      if (checking === "running" || rounds >= 3) return;
+      const seen = new Set(voter.checked);
+      const cands = voter.ranking().slice(0, 12).filter((c) => !seen.has(c.key));
+      const needNumbers = !voter.hasNumbers && scanner.current.canRead && rounds === 0;
+      if (!cands.length && !needNumbers) return;
+      checking = "running";
+      checkStarted = Date.now();
+      rounds++;
+      const quad = currentQuad(g);
+      Promise.all([
+        needNumbers ? scanner.current.read(video.current, g.vw, g.vh, quad).then((t) => voter.setNumbers(numbersIn(t))).catch(() => {}) : null,
+        cands.length ? scanner.current.verify(video.current, g.vw, g.vh, quad, cands).then((p) => voter.setPoints(p)).catch(() => {}) : null,
+      ]).finally(() => {
+        checking = "done";
+        decide();
+      });
+    };
+
+    // is this frame good enough to judge? Blurred (moving) and glared frames are skipped
+    const usable = (crop) => {
+      try {
+        const q = scanner.current.quality(crop);
+        if (q.glare > 0.18) { setHint("Too much glare. Tilt the card a little."); return false; }
+        const best = Math.max(0, ...sharpness);
+        sharpness.push(q.sharp);
+        if (sharpness.length > 10) sharpness.shift();
+        if (sharpness.length >= 3 && q.sharp < best * 0.5) { setHint("Hold the card steady so the picture is sharp."); return false; }
+        setHint("");
+      } catch { /* judge it anyway */ }
+      return true;
     };
 
     const recognise = async (crop, straightened, g) => {
       busy.current = true;
       try {
+        if (!usable(crop)) return;
         const matches = await scanner.current.identify(crop);
         if (stop) return;
         voter.add(matches);
-        if (voter.count === 1) reading = "idle"; // a new card
-        if (voter.count >= 3) startReading(g);
+        if (voter.count === 1) { checking = "idle"; rounds = 0; } // a new card
+        if (voter.count >= 3) startChecking(g);
         const done = decide();
         useFrame = straightened && !done && !voter.verdict().clear;
       } catch {
@@ -366,8 +396,8 @@ export default function Scanner({ onResult }) {
         if (quad) crop = scanner.current.straighten(bitmap, bitmap.width, bitmap.height, quad);
       } catch { /* use the middle of the photo */ }
       if (!crop) {
-        let sh = bitmap.height * 0.92, sw = sh * CARD;
-        if (sw > bitmap.width * 0.96) { sw = bitmap.width * 0.96; sh = sw / CARD; }
+        let sh = bitmap.height, sw = sh * CARD; // the whole picture, so the number at the card's bottom edge is kept
+        if (sw > bitmap.width) { sw = bitmap.width; sh = sw / CARD; }
         const x = (bitmap.width - sw) / 2, y = (bitmap.height - sh) / 2;
         crop = cropToCanvas(bitmap, x, y, sw, sh);
         quad = [[x, y], [x + sw, y], [x + sw, y + sh], [x, y + sh]];

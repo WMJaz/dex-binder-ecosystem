@@ -112,7 +112,7 @@ export function findCard(cv, rgba, width, height) {
         if (area / quadArea < 0.82) continue; // a card is a clean rectangle, so the shape should fill its four corners
         // the shape should not touch the picture's edge (that is the table or the hand, not a whole card)
         if (q.some((p) => p[0] < 2 || p[1] < 2 || p[0] > width - 3 || p[1] > height - 3)) continue;
-        const score = quadArea * (1 - Math.min(1, Math.abs(ratio - RATIO) * 6));
+        const score = quadArea * (1 - Math.min(1, Math.abs(ratio - RATIO) * 9));
         if (!best || score > best.score) best = { score, q };
       }
     }
