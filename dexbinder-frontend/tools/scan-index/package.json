@@ -1,0 +1,8 @@
+{
+  "name": "dexbinder-scan-index",
+  "private": true,
+  "type": "module",
+  "description": "Builds the card fingerprint list used by the Scan tab. Run by hand when sets are added.",
+  "scripts": { "build": "node build-index.mjs" },
+  "dependencies": { "@huggingface/transformers": "4.3.2", "sharp": "^0.34.0" }
+}

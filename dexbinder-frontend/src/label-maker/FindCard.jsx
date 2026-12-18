@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, Eye, Search } from "lucide-react";
+import { Camera, ChevronLeft, Eye, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { Select } from "./fields";
 import { cardLink } from "./label";
 import { labelFields, loadCard, loadLists, num, searchCards, setIdOf } from "./cards";
 import { japaneseURL } from "./japan";
+import Scanner from "./Scanner";
 
 const OFFLINE = "The card search did not answer. Check your internet, or paste the link below.";
 
@@ -47,6 +48,7 @@ function PageSkeleton() {
 // Search TCGdex (free card list), preview on PriceCharting, then "Use this Card"
 export default function FindCard({ onUse, onClose }) {
   const [lang, setLang] = useState("en"); // "en" English cards, "ja" Japanese cards
+  const [scan, setScan] = useState(false); // the Scan tab (works for every language)
   const [text, setText] = useState("");
   const [set, setSet] = useState("");
   const [rarity, setRarity] = useState("");
@@ -61,7 +63,7 @@ export default function FindCard({ onUse, onClose }) {
   const searchNo = useRef(0);
   const pickNo = useRef(0);
 
-  const choose = async (card) => {
+  const choose = async (card, language = lang) => {
     const no = ++pickNo.current;
     setChosen(card.id);
     setPick(null);
@@ -69,7 +71,7 @@ export default function FindCard({ onUse, onClose }) {
     setOwn("");
     setEnName("");
     try {
-      const details = await loadCard(card.id, lang);
+      const details = await loadCard(card.id, language);
       if (no !== pickNo.current) return;
       setPick(details);
       setMessage(
@@ -128,7 +130,8 @@ export default function FindCard({ onUse, onClose }) {
 
   // Sets, rarities and results differ per language, so start over
   const changeLang = (next) => {
-    if (next === lang) return;
+    if (next === lang) return setScan(false);
+    setScan(false);
     setLang(next);
     setSet("");
     setRarity("");
@@ -138,6 +141,40 @@ export default function FindCard({ onUse, onClose }) {
     setOwn("");
     setEnName("");
     setMessage(next === "ja" ? "Japanese cards: type the Pokémon's English name, or choose a set." : "Type a card name, or choose a set or rarity.");
+  };
+
+  // Opening the Scan tab starts it clean
+  const openScan = () => {
+    if (scan) return;
+    setScan(true);
+    setHits([]);
+    setChosen(null);
+    setPick(null);
+    setOwn("");
+    setEnName("");
+    setMessage("Scan a card. It works for English and Japanese cards.");
+  };
+
+  // The scanner's answer: one clear winner opens its PriceCharting page, otherwise the closest cards are listed
+  const scanned = (matches, clear) => {
+    const list = matches.map((m) => ({ id: m.id, lang: m.lang, name: m.name, en: m.en, localId: m.localId, image: m.image, setName: m.setName }));
+    setHits(list);
+    if (clear) {
+      setMessage("Found it. Check that the page is your card, or go back to see other matches.");
+      choose(list[0], list[0].lang);
+    } else {
+      setMessage("Not sure which one this is. Pick your card from the closest matches, or scan again.");
+    }
+  };
+
+  const scanAgain = () => {
+    pickNo.current++;
+    setHits([]);
+    setChosen(null);
+    setPick(null);
+    setOwn("");
+    setEnName("");
+    setMessage("Scan a card. It works for English and Japanese cards.");
   };
 
   // A pasted link takes over the preview, so it can be checked before using it
@@ -168,21 +205,24 @@ export default function FindCard({ onUse, onClose }) {
         <div className="shrink-0 space-y-2 p-3">
           <DialogTitle className="pr-10 text-base font-extrabold">Find card</DialogTitle>
           <DialogDescription className="sr-only">Search for a card and use it on your label.</DialogDescription>
-          <div className={cn("grid grid-cols-2 gap-1 rounded-lg bg-muted p-1", viewing && "max-sm:hidden")} role="group" aria-label="Card language">
+          <div className={cn("grid grid-cols-3 gap-1 rounded-lg bg-muted p-1", viewing && "max-sm:hidden")} role="group" aria-label="Find a card by">
             {[["en", "English"], ["ja", "Japanese"]].map(([value, name]) => (
-              <Button key={value} type="button" variant={lang === value ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={lang === value} onClick={() => changeLang(value)}>
+              <Button key={value} type="button" variant={!scan && lang === value ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={!scan && lang === value} onClick={() => changeLang(value)}>
                 {name}
               </Button>
             ))}
+            <Button type="button" variant={scan ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={scan} onClick={openScan}>
+              <Camera /> Scan
+            </Button>
           </div>
-          <form className={cn("flex gap-2", viewing && "max-sm:hidden")} onSubmit={(e) => { e.preventDefault(); search(); }}>
+          <form hidden={scan} className={cn("flex gap-2", viewing && "max-sm:hidden")} onSubmit={(e) => { e.preventDefault(); search(); }}>
             <Input type="search" className="h-11 text-base md:text-sm" value={text} onChange={(e) => setText(e.target.value)} placeholder="Name and number" aria-label="Card name and number" />
             <Button className="h-11" aria-label="Search">
               <Search />
               <span className="hidden sm:inline">Search</span>
             </Button>
           </form>
-          <div className={cn("grid grid-cols-2 gap-2", viewing && "max-sm:hidden")}>
+          <div hidden={scan} className={cn("grid grid-cols-2 gap-2", viewing && "max-sm:hidden")}>
             <Select aria-label="Set" value={set} onChange={(e) => { setSet(e.target.value); search({ set: e.target.value }); }}>
               <option value="">All sets</option>
               {lists?.sets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -192,6 +232,11 @@ export default function FindCard({ onUse, onClose }) {
               {lists?.rarities.map((r) => <option key={r}>{r}</option>)}
             </Select>
           </div>
+          {scan && hits.length > 0 && (
+            <Button type="button" variant="secondary" className={cn("h-10", viewing && "max-sm:hidden")} onClick={scanAgain}>
+              <Camera /> Scan another card
+            </Button>
+          )}
           {viewing && (
             <Button type="button" variant="secondary" className="h-10 sm:hidden" onClick={back}>
               <ChevronLeft /> Back to results
@@ -203,7 +248,13 @@ export default function FindCard({ onUse, onClose }) {
         </div>
 
         {/* Nothing picked: a grid of cards. Picked: a strip, with the PriceCharting page below */}
+        {scan && !hits.length && !chosen && (
+          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+            <Scanner onResult={scanned} />
+          </div>
+        )}
         <div
+          hidden={scan && !hits.length && !chosen}
           className={cn(
             "gap-2 px-3 pt-1.5 pb-2",
             viewing ? "flex shrink-0 overflow-x-auto max-sm:hidden" : "grid min-h-0 flex-1 grid-cols-3 content-start overflow-y-auto sm:grid-cols-5 md:grid-cols-6"
@@ -213,7 +264,7 @@ export default function FindCard({ onUse, onClose }) {
             <button
               key={c.id}
               type="button"
-              onClick={() => choose(c)}
+              onClick={() => choose(c, c.lang || lang)}
               className={cn(
                 "group flex flex-col items-center gap-1 rounded-lg border-2 border-transparent bg-muted p-1.5 text-center text-[11px] leading-tight outline-none transition duration-200",
                 "hover:-translate-y-1 hover:border-gold hover:shadow-lg hover:shadow-gold/30 focus-visible:border-gold active:scale-95 active:border-gold",
@@ -235,7 +286,7 @@ export default function FindCard({ onUse, onClose }) {
                 )}
               </span>
               <b className="line-clamp-2">{c.en || c.name}</b>
-              <span className="line-clamp-2 opacity-75">{lists?.setNames[setIdOf(c)] || setIdOf(c)} · #{c.localId}</span>
+              <span className="line-clamp-2 opacity-75">{c.setName || lists?.setNames[setIdOf(c)] || setIdOf(c)} · #{c.localId}</span>
             </button>
           ))}
         </div>
@@ -271,7 +322,7 @@ export default function FindCard({ onUse, onClose }) {
           </div>
         )}
 
-        <div className="mt-auto flex shrink-0 flex-col gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:flex-row">
+        <div hidden={scan && !hits.length && !chosen} className="mt-auto flex shrink-0 flex-col gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:flex-row">
           <Input type="url" className="h-11 text-base md:text-sm" value={own} onChange={(e) => setOwn(e.target.value)} placeholder="Wrong page? Paste the card's link" aria-label="PriceCharting link" />
           <Button className="h-11 shrink-0 font-bold" disabled={!pick && !own.trim()} onClick={use}>Use this Card</Button>
         </div>
