@@ -1,0 +1,227 @@
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Moon, Plus, Printer, Settings2, Sun } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import FindCard from "./FindCard";
+import LabelEditor from "./LabelEditor";
+import Preview from "./Preview";
+import { Field, SelectField } from "./fields";
+import { labelHTML } from "./label";
+
+const SAMPLES = [
+  { name: "Pikachu ex", s1: "Surging Sparks", s2: "#238/191 · 2024 · English", big: "", small: "", rarity: "sir", note: "Ungraded", style: "lightning", qty: 1 },
+  { name: "Charizard ex", s1: "Obsidian Flames", s2: "#223/197 · 2023 · English", big: "", small: "", rarity: "sir", note: "Ungraded", style: "fire", qty: 1 },
+];
+const newId = () => Math.random().toString(36).slice(2, 10);
+const blank = () => ({ id: newId(), name: "", link: "", s1: "", s2: "", big: "", small: "", rarity: "r", note: "Ungraded", style: "classic", qty: 1 });
+const copies = (it) => Math.max(1, Math.min(40, +it.qty || 1));
+
+// Same storage key and shape as the old page, so saved labels carry over
+function loadItems() {
+  let items = SAMPLES;
+  try {
+    const saved = JSON.parse(localStorage.getItem("slabLabels"));
+    if (Array.isArray(saved) && saved.length) items = saved;
+  } catch {}
+  return items.map((x) => ({
+    ...x,
+    note: "note" in x ? x.note : "Ungraded",
+    rarity: "rarity" in x ? x.rarity : x.big || x.small ? "custom" : "none",
+    id: newId(),
+  }));
+}
+
+const WIDE = "(min-width: 1024px)";
+function useWide() {
+  const [wide, setWide] = useState(() => matchMedia(WIDE).matches);
+  useEffect(() => {
+    const list = matchMedia(WIDE);
+    const update = () => setWide(list.matches);
+    list.addEventListener("change", update);
+    return () => list.removeEventListener("change", update);
+  }, []);
+  return wide;
+}
+
+export default function App() {
+  const [items, setItems] = useState(loadItems);
+  const [openId, setOpenId] = useState(() => items[0]?.id);
+  const [findId, setFindId] = useState(null);
+  const [tab, setTab] = useState("labels");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sheet, setSheet] = useState({ w: "70", h: "20", mx: "0.8", my: "0.8", paper: "A4", cut: true });
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
+  const wide = useWide();
+
+  const width = +sheet.w || 70;
+  const height = +sheet.h || 20;
+  const mx = Math.max(0, +sheet.mx || 0);
+  const my = Math.max(0, +sheet.my || 0);
+  const round = (x) => Math.round((x + 1e-9) * 10) / 10;
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("slabLabels", JSON.stringify(items.map(({ id, ...rest }) => rest)));
+    } catch {}
+  }, [items]);
+
+  useEffect(() => {
+    const root = document.documentElement.style;
+    root.setProperty("--w", `${width}mm`);
+    root.setProperty("--h", `${height}mm`);
+    root.setProperty("--mx", `${mx}mm`);
+    root.setProperty("--my", `${my}mm`);
+  }, [width, height, mx, my]);
+
+  const toggleTheme = () => {
+    document.documentElement.classList.toggle("dark", !dark);
+    try {
+      localStorage.setItem("slabTheme", !dark ? "dark" : "light");
+    } catch {}
+    setDark(!dark);
+  };
+
+  const change = (id, patch) => setItems((list) => list.map((it) => (it.id === id ? { ...it, ...patch } : it)));
+  const insert = (item, after) => {
+    setItems((list) => {
+      const at = after ? list.findIndex((it) => it.id === after) + 1 : list.length;
+      return [...list.slice(0, at), item, ...list.slice(at)];
+    });
+    setOpenId(item.id);
+  };
+  const add = () => {
+    insert(blank());
+    setTab("labels");
+  };
+  const field = (key) => ({ value: sheet[key], onChange: (e) => setSheet({ ...sheet, [key]: e.target.value }) });
+
+  const count = items.reduce((n, it) => n + copies(it), 0);
+  const finding = items.find((it) => it.id === findId);
+
+  const labels = (
+    <div className="space-y-3">
+      {items.map((it, i) => (
+        <LabelEditor
+          key={it.id}
+          item={it}
+          index={i}
+          open={openId === it.id}
+          onToggle={() => setOpenId(openId === it.id ? null : it.id)}
+          onChange={(patch) => change(it.id, patch)}
+          onDuplicate={() => insert({ ...it, id: newId() }, it.id)}
+          onRemove={() => setItems((list) => list.filter((x) => x.id !== it.id))}
+          onFind={() => setFindId(it.id)}
+        />
+      ))}
+      {!items.length && <Card className="items-center px-4 text-sm text-muted-foreground">No labels yet. Press “Add label”.</Card>}
+
+      <Card className="gap-0 py-0">
+        <button type="button" onClick={() => setSettingsOpen(!settingsOpen)} aria-expanded={settingsOpen} className="flex items-center gap-3 p-3 text-left">
+          <Settings2 className="size-5 text-muted-foreground" />
+          <span className="flex-1">
+            <span className="block font-bold">Sheet settings</span>
+            <span className="block text-xs text-muted-foreground">{width} × {height} mm label · {sheet.paper} paper</span>
+          </span>
+        </button>
+        {settingsOpen && (
+          <div className="grid grid-cols-2 gap-3 border-t p-3">
+            <Field label="Label width (mm)" type="number" inputMode="decimal" step="0.5" {...field("w")} />
+            <Field label="Label height (mm)" type="number" inputMode="decimal" step="0.5" {...field("h")} />
+            <Field label="Margin left & right (mm)" type="number" inputMode="decimal" step="0.1" min="0" {...field("mx")} />
+            <Field label="Margin top & bottom (mm)" type="number" inputMode="decimal" step="0.1" min="0" {...field("my")} />
+            <SelectField className="col-span-2" label="Paper" {...field("paper")}>
+              <option>A4</option>
+              <option>Letter</option>
+            </SelectField>
+            <label className="col-span-2 flex min-h-11 items-center gap-3 text-sm">
+              <Switch checked={sheet.cut} onCheckedChange={(cut) => setSheet({ ...sheet, cut })} /> Show dashed cut lines
+            </label>
+            <p className="col-span-2 text-xs text-muted-foreground">
+              Cut along the dashed line: the piece is about <b>{round(width + 2 * mx + 0.3)} × {round(height + 2 * my + 0.3)} mm</b>. Most of these cases have a label slot about 69–70 × 20–21 mm.
+            </p>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+
+  const preview = (
+    <Card className="gap-4 px-3 sm:px-5">
+      <h2 className="font-extrabold">Preview <span className="font-medium text-muted-foreground">(zoomed in)</span></h2>
+      <Preview items={items} width={width} height={height} />
+      <p className="text-xs text-muted-foreground">
+        Print at <b>100%</b> (“Actual size”), not “Fit to page”. A computer is the most reliable for exact sizes. Thick matte or photo paper (160–220 gsm) looks best.
+      </p>
+    </Card>
+  );
+
+  return (
+    <div className="min-h-dvh pb-24">
+      <header className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
+        <div className="foil h-1.5" />
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-3 py-2.5">
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-lg leading-tight font-extrabold sm:text-xl">Slab Label Maker</h1>
+            <p className="truncate text-xs text-muted-foreground">Dexbinder · labels for your ungraded cards</p>
+          </div>
+          <Button variant="ghost" size="icon" className="size-11" onClick={toggleTheme} aria-label={dark ? "Light mode" : "Dark mode"}>
+            {dark ? <Sun /> : <Moon />}
+          </Button>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl p-3">
+        {wide ? (
+          <div className="grid grid-cols-2 items-start gap-4">
+            {labels}
+            <div className="sticky top-24 max-h-[calc(100dvh-12rem)] overflow-y-auto">{preview}</div>
+          </div>
+        ) : (
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList className="grid h-11! w-full grid-cols-2">
+              <TabsTrigger value="labels">Labels ({items.length})</TabsTrigger>
+              <TabsTrigger value="preview">Preview</TabsTrigger>
+            </TabsList>
+            <TabsContent value="labels">{labels}</TabsContent>
+            <TabsContent value="preview">{preview}</TabsContent>
+          </Tabs>
+        )}
+      </main>
+
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+          <Button variant="secondary" className="h-12 text-base font-bold" onClick={add}>
+            <Plus /> Add label
+          </Button>
+          <Button className="h-12 text-base font-bold" disabled={!items.length} onClick={() => window.print()}>
+            <Printer /> Print ({count})
+          </Button>
+        </div>
+      </div>
+
+      {finding && (
+        <FindCard
+          key={finding.id}
+          item={finding}
+          onClose={() => setFindId(null)}
+          onUse={(patch) => {
+            change(finding.id, patch);
+            setFindId(null);
+          }}
+        />
+      )}
+
+      {/* What gets printed. It sits directly in <body>, so everything else can be hidden on paper */}
+      {createPortal(
+        <>
+          <style>{`@page{size:${sheet.paper};margin:10mm}`}</style>
+          <div id="sheet" dangerouslySetInnerHTML={{ __html: items.flatMap((it) => Array(copies(it)).fill(labelHTML(it, sheet.cut))).join("") }} />
+        </>,
+        document.body
+      )}
+    </div>
+  );
+}

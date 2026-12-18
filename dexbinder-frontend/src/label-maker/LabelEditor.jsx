@@ -1,0 +1,66 @@
+import { ChevronDown, Copy, Search, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { cn } from "cn";
+import { Field, SelectField } from "./fields";
+import { RAR, STYLES, cardLink } from "./label";
+
+export default function LabelEditor({ item, index, open, onToggle, onChange, onDuplicate, onRemove, onFind }) {
+  const style = STYLES[item.style] || STYLES.classic;
+  const set = (key) => (e) => onChange({ [key]: e.target.value });
+  const warning = cardLink(item.link).msg;
+
+  return (
+    <Card className="gap-0 overflow-hidden py-0">
+      <div className="flex items-center gap-1 pr-2">
+        <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left">
+          <span className="h-11 w-1.5 shrink-0 rounded-full" style={{ background: style.stripe }} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-bold">{item.name || `Label ${index + 1}`}</span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {[item.s1, item.qty > 1 && `${item.qty} copies`, cardLink(item.link).url && "QR"].filter(Boolean).join(" · ") || "Tap to fill in"}
+            </span>
+          </span>
+          <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
+        </button>
+        <Button variant="ghost" size="icon" className="size-11" onClick={onDuplicate} aria-label="Duplicate label" title="Duplicate">
+          <Copy />
+        </Button>
+        <Button variant="ghost" size="icon" className="size-11 text-destructive" onClick={onRemove} aria-label="Remove label" title="Remove">
+          <Trash2 />
+        </Button>
+      </div>
+
+      {open && (
+        <div className="grid grid-cols-2 gap-3 border-t p-3">
+          <Button className="col-span-2 h-11 font-bold" onClick={onFind}>
+            <Search /> Find card
+          </Button>
+          <Field className="col-span-2" label="Card name" value={item.name} onChange={set("name")} placeholder="e.g. Umbreon VMAX" />
+          <Field className="col-span-2 sm:col-span-1" label="Line 2" value={item.s1} onChange={set("s1")} placeholder="Set name" />
+          <Field className="col-span-2 sm:col-span-1" label="Line 3" value={item.s2} onChange={set("s2")} placeholder="Number · year · language" />
+          <SelectField className="col-span-2" label="Rarity (box on the right)" value={item.rarity} onChange={set("rarity")}>
+            {Object.entries(RAR).map(([k, v]) => (
+              <option key={k} value={k}>{v.n}{v.ab ? ` (${v.ab})` : ""}</option>
+            ))}
+          </SelectField>
+          {item.rarity === "custom" && (
+            <>
+              <Field label="Box: big text" value={item.big} onChange={set("big")} placeholder="e.g. #1" />
+              <Field label="Box: small text" value={item.small} onChange={set("small")} placeholder="e.g. FAVORITE" />
+            </>
+          )}
+          <div className="col-span-2">
+            <Field label="PriceCharting link (makes the QR code)" type="url" value={item.link || ""} onChange={set("link")} placeholder="https://www.pricecharting.com/game/…" />
+            {warning && <p className="mt-1 text-xs text-destructive">{warning}</p>}
+          </div>
+          <Field className="col-span-2" label="Note at the bottom (leave empty to hide)" value={item.note} onChange={set("note")} placeholder="e.g. Ungraded" />
+          <SelectField label="Style" value={item.style} onChange={set("style")}>
+            {Object.entries(STYLES).map(([k, v]) => <option key={k} value={k}>{v.n}</option>)}
+          </SelectField>
+          <Field label="Copies" type="number" inputMode="numeric" min="1" max="40" value={item.qty} onChange={set("qty")} />
+        </div>
+      )}
+    </Card>
+  );
+}

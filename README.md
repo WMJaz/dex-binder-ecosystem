@@ -5,7 +5,9 @@ A personal cert-lookup style app for ungraded Pokémon cards.
 - `dexbinder-backend/` Django + Django REST Framework, SQLite
 - `dexbinder-frontend/` React + Vite
 
-- `docs/index.html` the slab label maker, a single page served by GitHub Pages
+- `docs/index.html` the slab label maker, a single page served by GitHub Pages. It is built from
+  `dexbinder-frontend/src/label-maker/`, so do not edit it by hand:
+  `npm run dev:labels` to work on it, `npm run build:labels` to rebuild it
 
 ## Run it
 
