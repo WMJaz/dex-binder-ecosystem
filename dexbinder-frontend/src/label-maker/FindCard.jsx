@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, ChevronLeft, Eye, Search } from "lucide-react";
+import { Camera, ChevronLeft, Eye, Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -12,13 +12,36 @@ import Scanner from "./Scanner";
 
 const OFFLINE = "The card search did not answer. Check your internet, or paste the link below.";
 
-// A card's small picture. When it cannot be loaded, say so instead of showing a broken image
+// A card's small picture. It shows a loading spinner until the picture arrives, and says so when it cannot be loaded
 function CardPicture({ src }) {
   const [broken, setBroken] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const img = useRef(null);
+  // a picture already saved by the browser is complete before React can listen for it
+  useEffect(() => {
+    if (img.current?.complete && img.current.naturalWidth) setLoaded(true);
+  }, []);
   if (!src || broken) {
     return <span className="flex aspect-[63/88] w-full items-center justify-center rounded border border-dashed text-muted-foreground">No picture</span>;
   }
-  return <img loading="lazy" alt="" src={`${src}/low.webp`} onError={() => setBroken(true)} className="aspect-[63/88] w-full object-contain" />;
+  return (
+    <span className="relative block aspect-[63/88] w-full">
+      {!loaded && (
+        <span className="absolute inset-0 flex animate-pulse items-center justify-center rounded bg-foreground/10" role="status" aria-label="Loading the card picture">
+          <Loader2 className="size-6 animate-spin text-muted-foreground" />
+        </span>
+      )}
+      <img
+        ref={img}
+        loading="lazy"
+        alt=""
+        src={`${src}/low.webp`}
+        onLoad={() => setLoaded(true)}
+        onError={() => setBroken(true)}
+        className={cn("size-full object-contain transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0")}
+      />
+    </span>
+  );
 }
 
 // Stands in for the PriceCharting page while it loads
@@ -273,7 +296,7 @@ export default function FindCard({ onUse, onClose }) {
               )}
             >
               <span className="relative block w-full overflow-hidden rounded">
-                <CardPicture src={c.image} />
+                <CardPicture key={c.image} src={c.image} />
                 {/* phones have no hover: a small eye shows the card can be tapped */}
                 <span className="absolute right-1 bottom-1 hidden rounded-full bg-black/65 p-1 text-white [@media(hover:none)]:block">
                   <Eye className="size-3.5" />
