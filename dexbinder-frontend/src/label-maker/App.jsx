@@ -103,21 +103,6 @@ export default function App() {
 
   const labels = (
     <div className="space-y-3">
-      {items.map((it, i) => (
-        <LabelEditor
-          key={it.id}
-          item={it}
-          index={i}
-          open={openId === it.id}
-          onToggle={() => setOpenId(openId === it.id ? null : it.id)}
-          onChange={(patch) => change(it.id, patch)}
-          onDuplicate={() => insert({ ...it, id: newId() }, it.id)}
-          onRemove={() => setItems((list) => list.filter((x) => x.id !== it.id))}
-          onFind={() => setFindId(it.id)}
-        />
-      ))}
-      {!items.length && <Card className="items-center px-4 text-sm text-muted-foreground">No labels yet. Press “Add label”.</Card>}
-
       <Card className="gap-0 py-0">
         <button type="button" onClick={() => setSettingsOpen(!settingsOpen)} aria-expanded={settingsOpen} className="flex items-center gap-3 p-3 text-left">
           <Settings2 className="size-5 text-muted-foreground" />
@@ -145,6 +130,21 @@ export default function App() {
           </div>
         )}
       </Card>
+
+      {items.map((it, i) => (
+        <LabelEditor
+          key={it.id}
+          item={it}
+          index={i}
+          open={openId === it.id}
+          onToggle={() => setOpenId(openId === it.id ? null : it.id)}
+          onChange={(patch) => change(it.id, patch)}
+          onDuplicate={() => insert({ ...it, id: newId() }, it.id)}
+          onRemove={() => setItems((list) => list.filter((x) => x.id !== it.id))}
+          onFind={() => setFindId(it.id)}
+        />
+      ))}
+      {!items.length && <Card className="items-center px-4 text-sm text-muted-foreground">No labels yet. Press “Add label”.</Card>}
     </div>
   );
 
