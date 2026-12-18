@@ -1,21 +1,22 @@
 import { STYLES } from "./label";
+import { JA_SETS, englishName, japaneseURL, loadSpecies, matchSpecies } from "./japan";
 
-const API="https://api.tcgdex.net/v2/en/";
-const getJSON=async u=>{const r=await fetch(API+u);if(!r.ok)throw new Error(r.status);return r.json()};
+const API="https://api.tcgdex.net/v2/";
+const getJSON=async(u,lang="en")=>{const r=await fetch(API+lang+"/"+u);if(!r.ok)throw new Error(r.status);return r.json()};
 export const num=id=>String(id).replace(/^0+(?=\d)/,"");
 export const setIdOf=c=>c.id.slice(0,-(String(c.localId).length+1));
 const RARITY={"common":"c","uncommon":"u","rare":"r","rare holo":"r","holo rare":"r","double rare":"rr","illustration rare":"ir","ultra rare":"ur",
   "special illustration rare":"sir","hyper rare":"hr","mega hyper rare":"mhr","shiny rare":"shr","shiny ultra rare":"shur",
   "ace spec rare":"ace","futuristic rare":"fur","black white rare":"bwr","mega attack rare":"ma","promo":"promo"};
 const PHONE=/^(A\d|B\d|P-)/;   // set ids of the phone game (A1, B1, P-A)
-// Set and rarity lists, loaded once
-let lists=null;
-export function loadLists(){
-  return lists||(lists=Promise.all([getJSON("sets"),getJSON("rarities")]).then(([sets,rarities])=>({
+// Set and rarity lists, loaded once per language. Japanese only offers the sets in JA_SETS.
+const lists={};
+export function loadLists(lang="en"){
+  return lists[lang]||(lists[lang]=Promise.all([lang==="ja"?Object.entries(JA_SETS).map(([id,[name]])=>({id,name})):getJSON("sets"),getJSON("rarities",lang)]).then(([sets,rarities])=>({
     setNames:Object.fromEntries(sets.map(s=>[s.id,s.name])),
     sets:sets.filter(s=>!PHONE.test(s.id)).reverse(),
     rarities:rarities.filter(r=>!/diamond|star$|crown|(one|two) shiny|^none$/i.test(r)),
-  })).catch(e=>{lists=null;throw e}));
+  })).catch(e=>{delete lists[lang];throw e}));
 }
 // PriceCharting's address: /game/pokemon-<set>/<card name>-<number>
 const slug=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9&'’]+/g,"-").replace(/^-+|-+$/g,"");
@@ -26,7 +27,7 @@ function chartingURL(c){
 }
 
 // Returns {list, found}. A set or a rarity on its own is enough to search.
-export async function searchCards(text,set,rarity){
+export async function searchCards(text,set,rarity,lang="en"){
   const words=text.trim().split(/\s+/).filter(Boolean);
   // a last word holding a digit ("238", "TG05", "223/197") is the card number
   const numberOf=w=>num(w.replace(/^#/,"").split("/")[0]).toLowerCase();
@@ -34,24 +35,49 @@ export async function searchCards(text,set,rarity){
   if(words.length>1&&/\d/.test(words[words.length-1]))want=numberOf(words.pop());
   else if(words.length===1&&/^#?\d/.test(words[0])&&set)want=numberOf(words.pop());
   if(!words.length&&!set&&!rarity)return null;
+  if(lang==="ja")return searchJapanese(words.join(" "),want,set,rarity);
   const query=[words.length&&"name="+encodeURIComponent(words.join(" ")),set&&"set.id=eq:"+encodeURIComponent(set),rarity&&"rarity=eq:"+encodeURIComponent(rarity)].filter(Boolean).join("&");
   const all=(await getJSON("cards?"+query)).filter(c=>!PHONE.test(c.id)&&(!want||num(c.localId).toLowerCase()===want));
   return {found:all.length,list:(set&&!words.length?all:all.reverse()).slice(0,300)};   // a whole set stays in card-number order
 }
-export async function loadCard(id){
-  const card=await getJSON("cards/"+encodeURIComponent(id));
-  const set=await getJSON("sets/"+encodeURIComponent(card.set.id)).catch(()=>({}));
-  return {card,year:(set.releaseDate||"").slice(0,4),url:chartingURL(card)};
+// English words are turned into Pokédex numbers, since Japanese cards have Japanese names.
+// Japanese typed directly is searched as it is.
+async function searchJapanese(name,want,set,rarity){
+  const filters=[set&&"set.id=eq:"+encodeURIComponent(set),rarity&&"rarity=eq:"+encodeURIComponent(rarity)];
+  const ask=first=>getJSON("cards?"+[first,...filters].filter(Boolean).join("&"),"ja");
+  let all,fits=()=>true;
+  if(!name)all=await ask();
+  else if(/[^\u0000-\u024f’]/.test(name))all=await ask("name="+encodeURIComponent(name));
+  else{
+    const match=matchSpecies(await loadSpecies(),name);
+    fits=match.fits;
+    all=(await Promise.all(match.found.map(async s=>(await ask("dexId=eq:"+s.dex)).map(c=>({...c,en:englishName(c.name,s.name)}))))).flat();
+  }
+  const order=Object.keys(JA_SETS);
+  all=all.filter(c=>JA_SETS[setIdOf(c)]&&fits(c.name)&&(!want||num(c.localId).toLowerCase()===want));
+  if(name)all.sort((a,b)=>order.indexOf(setIdOf(b))-order.indexOf(setIdOf(a)));   // newest first
+  return {found:all.length,list:all.slice(0,300)};
+}
+export async function loadCard(id,lang="en"){
+  const card=await getJSON("cards/"+encodeURIComponent(id),lang);
+  const set=await getJSON("sets/"+encodeURIComponent(card.set.id),lang).catch(()=>({}));
+  const year=(set.releaseDate||"").slice(0,4);
+  if(lang!=="ja")return {card,year,name:card.name,setName:card.set.name,language:"English",url:chartingURL(card)};
+  // Trainer and Energy cards have no Pokédex number: the name stays Japanese and there is no link
+  const pokemon=card.dexId?.length?(await loadSpecies())[card.dexId[0]-1]:"";
+  const name=pokemon?englishName(card.name,pokemon):card.name;
+  return {card,year,name,setName:JA_SETS[card.set.id]?.[0]||card.set.name,language:"Japanese",
+    url:pokemon?japaneseURL(card.set.id,name,num(card.localId)):""};
 }
 // The label fields filled from a picked card
-export function labelFields({card:c,year}){
+export function labelFields({card:c,year,name,setName,language}){
   const total=c.set.cardCount&&c.set.cardCount.official;
   const type=String((c.types||[])[0]||"").toLowerCase();
   return {
-    name:c.name, s1:c.set.name,
-    s2:[`#${c.localId}${total&&/^\d+$/.test(c.localId)?"/"+String(total).padStart(3,"0"):""}`,year,"English"].filter(Boolean).join(" · "),
+    name, s1:setName,
+    s2:[`#${c.localId}${total&&/^\d+$/.test(c.localId)?"/"+String(total).padStart(3,"0"):""}`,year,language].filter(Boolean).join(" · "),
     // never keep the previous card's rarity: no matching symbol means no rarity box
     rarity:RARITY[String(c.rarity||"").toLowerCase()]||(/promo/i.test(c.set.name)?"promo":"none"),
-    style:type==="darkness"?"dark":(type&&STYLES[type]?type:"classic"),
+    style:type==="darkness"?"dark":type==="colorless"?"normal":(STYLES[type]?type:"classic"),
   };
 }

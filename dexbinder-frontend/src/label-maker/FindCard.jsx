@@ -36,6 +36,7 @@ function PageSkeleton() {
 
 // Search TCGdex (free card list), preview on PriceCharting, then "Use this Card"
 export default function FindCard({ onUse, onClose }) {
+  const [lang, setLang] = useState("en"); // "en" English cards, "ja" Japanese cards
   const [text, setText] = useState("");
   const [set, setSet] = useState("");
   const [rarity, setRarity] = useState("");
@@ -56,10 +57,13 @@ export default function FindCard({ onUse, onClose }) {
     setLoadedUrl(null);
     setOwn("");
     try {
-      const details = await loadCard(card.id);
+      const details = await loadCard(card.id, lang);
       if (no !== pickNo.current) return;
       setPick(details);
-      setMessage("Check that the page is your card. A list of search results means the link is wrong: paste the right one below.");
+      setMessage(
+        details.url ? "Check that the page is your card. A list of search results means the link is wrong: paste the right one below."
+        : "No automatic link for this card. Paste its PriceCharting link below, or use it without a QR code."
+      );
     } catch {
       if (no === pickNo.current) setMessage("Could not load that card. Try again.");
     }
@@ -82,7 +86,7 @@ export default function FindCard({ onUse, onClose }) {
     setHits([]);
     setMessage("Searching…");
     try {
-      const result = await searchCards(q.text, q.set, q.rarity);
+      const result = await searchCards(q.text, q.set, q.rarity, lang);
       if (no !== searchNo.current) return;
       if (!result) return setMessage("Type a card name, or choose a set or rarity.");
       const { list, found } = result;
@@ -99,12 +103,28 @@ export default function FindCard({ onUse, onClose }) {
   };
 
   useEffect(() => {
-    loadLists().then(setLists).catch(() => setMessage(OFFLINE));
+    let current = true;
+    setLists(null);
+    loadLists(lang).then((l) => current && setLists(l)).catch(() => current && setMessage(OFFLINE));
     return () => {
+      current = false;
       searchNo.current++;
       pickNo.current++;
     };
-  }, []);
+  }, [lang]);
+
+  // Sets, rarities and results differ per language, so start over
+  const changeLang = (next) => {
+    if (next === lang) return;
+    setLang(next);
+    setSet("");
+    setRarity("");
+    setHits([]);
+    setChosen(null);
+    setPick(null);
+    setOwn("");
+    setMessage(next === "ja" ? "Japanese cards: type the Pokémon's English name, or choose a set." : "Type a card name, or choose a set or rarity.");
+  };
 
   // A pasted link takes over the preview, so it can be checked before using it
   const pasted = own.trim() ? cardLink(own) : {};
@@ -118,7 +138,7 @@ export default function FindCard({ onUse, onClose }) {
 
   const use = () => {
     const link = own.trim() ? pasted : { url: pick?.url };
-    if (!link.url) return setMessage(link.msg || "Pick a card first.");
+    if (own.trim() ? !link.url : !pick) return setMessage(link.msg || "Pick a card first.");
     // img is cleared when the card has no picture, so an older one does not stay
     onUse({ ...(pick ? { ...labelFields(pick), img: pick.card.image ? `${pick.card.image}/low.webp` : "" } : {}), link: link.url });
   };
@@ -133,6 +153,13 @@ export default function FindCard({ onUse, onClose }) {
         <div className="shrink-0 space-y-2 p-3">
           <DialogTitle className="pr-10 text-base font-extrabold">Find card</DialogTitle>
           <DialogDescription className="sr-only">Search for a card and use it on your label.</DialogDescription>
+          <div className={cn("grid grid-cols-2 gap-1 rounded-lg bg-muted p-1", viewing && "max-sm:hidden")} role="group" aria-label="Card language">
+            {[["en", "English"], ["ja", "Japanese"]].map(([value, name]) => (
+              <Button key={value} type="button" variant={lang === value ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={lang === value} onClick={() => changeLang(value)}>
+                {name}
+              </Button>
+            ))}
+          </div>
           <form className={cn("flex gap-2", viewing && "max-sm:hidden")} onSubmit={(e) => { e.preventDefault(); search(); }}>
             <Input type="search" className="h-11 text-base md:text-sm" value={text} onChange={(e) => setText(e.target.value)} placeholder="Name and number" aria-label="Card name and number" />
             <Button className="h-11" aria-label="Search">
@@ -196,7 +223,7 @@ export default function FindCard({ onUse, onClose }) {
                   </span>
                 )}
               </span>
-              <b className="line-clamp-1">{c.name}</b>
+              <b className="line-clamp-2">{c.en || c.name}</b>
               <span className="line-clamp-2 opacity-75">{lists?.setNames[setIdOf(c)] || setIdOf(c)} · #{c.localId}</span>
             </button>
           ))}
@@ -217,7 +244,11 @@ export default function FindCard({ onUse, onClose }) {
                 className="absolute inset-0 h-full w-full border-0"
               />
             )}
-            {(!preview || loadedUrl !== preview) && <PageSkeleton />}
+            {pick && !preview ? (
+              <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-neutral-500">No page to show for this card.</p>
+            ) : (
+              (!preview || loadedUrl !== preview) && <PageSkeleton />
+            )}
           </div>
         )}
 

@@ -9,6 +9,9 @@ export const STYLES={
   psychic:{n:"Psychic",bgc:"#fbf0fb",txt:"#3d0f3d",stripe:"#b44fb4",bd:"#b44fb4",tagbg:"#b44fb4",tagtx:"#fff"},
   fighting:{n:"Fighting",bgc:"#fbf3ec",txt:"#3a2210",stripe:"#b2622b",bd:"#b2622b",tagbg:"#b2622b",tagtx:"#fff"},
   dark:{n:"Dark",bgc:"#1c1f26",txt:"#f2f3f5",stripe:"#7d8597",bd:"#9aa1b0",tagbg:"#f2f3f5",tagtx:"#1c1f26"},
+  dragon:{n:"Dragon",bgc:"#f8f5e6",txt:"#2b2708",stripe:"#8d7b16",bd:"#8d7b16",tagbg:"#8d7b16",tagtx:"#fff"},
+  fairy:{n:"Fairy",bgc:"#fff0f6",txt:"#4a0d2c",stripe:"#e0609a",bd:"#e0609a",tagbg:"#e0609a",tagtx:"#fff"},
+  normal:{n:"Normal",bgc:"#f4f3f0",txt:"#26241f",stripe:"#8f8a80",bd:"#8f8a80",tagbg:"#8f8a80",tagtx:"#fff"},
   holo:{n:"Holo shine",bgc:"#fff",txt:"#1d1d2b",stripe:"linear-gradient(#ff7ab6,#7ab8ff,#7affc1,#ffe27a)",bd:"#8a7bd8",tagbg:"#1d1d2b",tagtx:"#fff",holo:1}
 };
 const G='';
