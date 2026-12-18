@@ -381,7 +381,7 @@ export default function Scanner({ onResult }) {
 
   const fileButton = (
     <>
-      <input ref={fileInput} type="file" accept="image/*" capture="environment" className="hidden" onChange={chosenFile} />
+      <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={chosenFile} />
       <Button type="button" variant="secondary" className="h-12 font-bold" onClick={() => fileInput.current.click()}>
         <ImageUp /> Choose a photo
       </Button>
