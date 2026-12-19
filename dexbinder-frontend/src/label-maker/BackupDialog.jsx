@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { CircleCheck, Download, FileUp, Share2 } from "lucide-react";
+import { ChevronLeft, CircleCheck, Download, FileUp, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { canSend, readBackup, saveToDevice, when } from "./backup";
@@ -23,7 +23,11 @@ function OtherDevice({ sent }) {
 
 export default function BackupDialog({ summary, info, unsaved, hasData, makeFile, onSaved, onRestore, onClose }) {
   const [done, setDone] = useState(null); // { how: "saved" | "sent", name }
+  const [sendError, setSendError] = useState("");
+  // Restoring: once a file is picked, only the restore part shows, until Cancel
+  const [restoring, setRestoring] = useState(false);
   const [backup, setBackup] = useState(null); // the backup file chosen to restore
+  const [fileName, setFileName] = useState("");
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
   const input = useRef(null);
@@ -31,7 +35,7 @@ export default function BackupDialog({ summary, info, unsaved, hasData, makeFile
   const sendable = useMemo(() => canSend(new File(["{}"], "dex-binder-backup.txt", { type: "text/plain" })), []);
 
   const save = () => {
-    setError("");
+    setSendError("");
     const file = makeFile();
     saveToDevice(file);
     onSaved(file);
@@ -40,7 +44,7 @@ export default function BackupDialog({ summary, info, unsaved, hasData, makeFile
 
   // navigator.share must run straight from the tap (no waiting before it), or the browser refuses it
   const send = async () => {
-    setError("");
+    setSendError("");
     const file = makeFile(true);
     try {
       await navigator.share({ files: [file] });
@@ -48,14 +52,19 @@ export default function BackupDialog({ summary, info, unsaved, hasData, makeFile
       setDone({ how: "sent", name: file.name });
     } catch (e) {
       if (e?.name === "AbortError") return; // closed the share menu: nothing went wrong
-      setError(`Sending didn't work on this browser (${e?.name || "error"}${e?.message ? `: ${e.message}` : ""}). Use “Save backup file” instead, then send the file yourself.`);
+      setSendError(`Sending didn't work on this browser (${e?.name || "error"}${e?.message ? `: ${e.message}` : ""}). Use “Save backup file” instead, then send the file yourself.`);
     }
   };
 
+  const pick = () => input.current?.click();
+
+  // Closing the file picker without a file changes nothing
   const choose = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = ""; // so the same file can be picked again
     if (!file) return;
+    setRestoring(true);
+    setFileName(file.name);
     setError("");
     setBackup(null);
     setReading(true);
@@ -68,15 +77,85 @@ export default function BackupDialog({ summary, info, unsaved, hasData, makeFile
     }
   };
 
+  const cancel = () => {
+    setRestoring(false);
+    setBackup(null);
+    setError("");
+    setFileName("");
+  };
+
   const incoming = backup && {
     labels: backup.labels.length,
     cards: backup.collection.cards.reduce((n, c) => n + c.qty, 0),
     binders: backup.collection.binders.length,
   };
 
+  const fileInput = <input ref={input} type="file" accept=".json,application/json,.txt,text/plain" className="hidden" onChange={choose} />;
+
+  // ---- Restore view: only the chosen file and what to do with it
+  if (restoring) {
+    return (
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent onOpenAutoFocus={(e) => e.preventDefault()} className="max-h-[92dvh] gap-4 overflow-y-auto p-4 sm:p-6">
+          {fileInput}
+          <div className="space-y-1.5 pr-6">
+            <DialogTitle className="text-lg font-extrabold">Restore from a backup</DialogTitle>
+            <DialogDescription className="break-all">{fileName}</DialogDescription>
+          </div>
+
+          {reading && <p className="text-sm text-muted-foreground" role="status">Reading the file…</p>}
+
+          {error && (
+            <div className="space-y-3">
+              <p className="rounded-lg border border-destructive/40 p-3 text-sm text-destructive" role="alert">{error}</p>
+              <Button variant="outline" className="h-12 w-full text-base font-bold" onClick={pick}>
+                <FileUp /> Choose another file
+              </Button>
+            </div>
+          )}
+
+          {backup && (
+            <div className="space-y-3">
+              <div className="rounded-lg bg-muted p-3 text-sm">
+                <p className="font-semibold">{backup.savedAt ? `Backup from ${when(backup.savedAt)}` : "Backup file"}</p>
+                <p className="text-muted-foreground">{describe(incoming)}</p>
+              </div>
+              {hasData ? (
+                <>
+                  <p className="text-sm">
+                    This device already has {describe(summary)}. What should happen to it?
+                  </p>
+                  <Button variant="destructive" className="h-auto min-h-12 w-full flex-col gap-0 py-2 font-bold whitespace-normal" onClick={() => onRestore(backup, "replace")}>
+                    Replace it with the backup
+                    <span className="text-xs font-normal opacity-90">Everything on this device is swapped for the backup</span>
+                  </Button>
+                  <Button variant="secondary" className="h-auto min-h-12 w-full flex-col gap-0 py-2 font-bold whitespace-normal" onClick={() => onRestore(backup, "merge")}>
+                    Add the backup to it
+                    <span className="text-xs font-normal text-muted-foreground">Cards on both keep the higher count. Binders with the same name are joined.</span>
+                  </Button>
+                  <p className="text-center text-xs text-muted-foreground">You can undo right after.</p>
+                </>
+              ) : (
+                <Button className="h-12 w-full text-base font-bold" onClick={() => onRestore(backup, "replace")}>
+                  Restore this backup
+                </Button>
+              )}
+            </div>
+          )}
+
+          <Button variant="outline" className="h-12 w-full text-base" onClick={cancel}>
+            <ChevronLeft /> Cancel
+          </Button>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  // ---- Start view: save or send a backup, or pick one to restore
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent onOpenAutoFocus={(e) => e.preventDefault()} className="max-h-[92dvh] gap-5 overflow-y-auto p-4 sm:p-6">
+        {fileInput}
         <div className="space-y-1.5 pr-6">
           <DialogTitle className="text-lg font-extrabold">Backup</DialogTitle>
           <DialogDescription>
@@ -125,6 +204,7 @@ export default function BackupDialog({ summary, info, unsaved, hasData, makeFile
               )}
             </div>
           )}
+          {sendError && <p className="text-sm text-destructive" role="alert">{sendError}</p>}
         </section>
 
         <section className="space-y-3 border-t pt-4">
@@ -132,38 +212,9 @@ export default function BackupDialog({ summary, info, unsaved, hasData, makeFile
             <h3 className="font-bold">Restore from a backup</h3>
             <p className="text-sm text-muted-foreground">Got a backup file from another device? Choose it here.</p>
           </div>
-          <input ref={input} type="file" accept=".json,application/json,text/plain" className="hidden" onChange={choose} />
-          <Button variant="outline" className="h-12 w-full text-base font-bold" disabled={reading} onClick={() => input.current?.click()}>
-            <FileUp /> {reading ? "Reading the file…" : "Choose backup file"}
+          <Button variant="outline" className="h-12 w-full text-base font-bold" onClick={pick}>
+            <FileUp /> Choose backup file
           </Button>
-          {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-
-          {backup && (
-            <div className="space-y-3 rounded-lg border p-3">
-              <div className="text-sm">
-                <p className="font-semibold">{backup.savedAt ? `Backup from ${when(backup.savedAt)}` : "Backup file"}</p>
-                <p className="text-muted-foreground">{describe(incoming)}</p>
-              </div>
-              {hasData ? (
-                <>
-                  <p className="text-sm">This device already has data. What should happen to it?</p>
-                  <Button variant="destructive" className="h-auto min-h-12 w-full flex-col gap-0 py-2 font-bold whitespace-normal" onClick={() => onRestore(backup, "replace")}>
-                    Replace it with the backup
-                    <span className="text-xs font-normal opacity-90">Everything on this device is swapped for the backup</span>
-                  </Button>
-                  <Button variant="secondary" className="h-auto min-h-12 w-full flex-col gap-0 py-2 font-bold whitespace-normal" onClick={() => onRestore(backup, "merge")}>
-                    Add the backup to it
-                    <span className="text-xs font-normal text-muted-foreground">Cards on both keep the higher count. Binders with the same name are joined.</span>
-                  </Button>
-                  <p className="text-xs text-muted-foreground">You can undo right after.</p>
-                </>
-              ) : (
-                <Button className="h-12 w-full text-base font-bold" onClick={() => onRestore(backup, "replace")}>
-                  Restore this backup
-                </Button>
-              )}
-            </div>
-          )}
         </section>
       </DialogContent>
     </Dialog>
