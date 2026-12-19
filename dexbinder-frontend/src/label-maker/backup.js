@@ -9,11 +9,14 @@ const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
 const pad = (n) => String(n).padStart(2, "0");
 const strip = (items) => items.map(({ id, ...rest }) => rest); // label ids change on every visit
 
-export function makeBackup({ items, sheet, collection }) {
+// forSending: phones only let a site share some kinds of files (pictures, videos, PDF, plain text), and .json is not
+// one of them. So a backup that is sent is the same content as a plain .txt file. Restore reads both.
+export function makeBackup({ items, sheet, collection }, forSending = false) {
   const data = { app: APP, version: VERSION, savedAt: new Date().toISOString(), labels: strip(items), sheet, collection };
   const d = new Date(data.savedAt);
-  const name = `dex-binder-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
-  return new File([JSON.stringify(data, null, 1)], name, { type: "application/json" });
+  const name = `dex-binder-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+  const text = JSON.stringify(data, null, 1);
+  return forSending ? new File([text], `${name}.txt`, { type: "text/plain" }) : new File([text], `${name}.json`, { type: "application/json" });
 }
 
 // Reads a chosen file. Throws an Error with a message for the user when it is not a usable backup.
@@ -23,9 +26,9 @@ export async function readBackup(file) {
   try {
     data = JSON.parse(await file.text());
   } catch {
-    throw new Error("This file can't be read. Choose a file named dex-binder-backup-….json.");
+    throw new Error("This file can't be read. Choose a file named dex-binder-backup-… (.json or .txt).");
   }
-  if (!isObj(data) || data.app !== APP) throw new Error("This file isn't a Dex-Binder backup. Choose a file named dex-binder-backup-….json.");
+  if (!isObj(data) || data.app !== APP) throw new Error("This file isn't a Dex-Binder backup. Choose a file named dex-binder-backup-… (.json or .txt).");
   if (+data.version > VERSION) throw new Error("This backup was made by a newer version of the app. Reload this page to update it, then try again.");
   const savedAt = new Date(data.savedAt);
   return {

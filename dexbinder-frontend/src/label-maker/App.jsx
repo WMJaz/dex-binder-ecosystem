@@ -440,7 +440,7 @@ export default function App() {
           info={backupInfo}
           unsaved={unsaved}
           hasData={items.length > 0 || collection.cards.length > 0 || collection.binders.length > 0}
-          makeFile={() => makeBackup({ items, sheet, collection })}
+          makeFile={(forSending) => makeBackup({ items, sheet, collection }, forSending)}
           onSaved={backedUp}
           onRestore={restore}
           onClose={() => setBackupOpen(false)}

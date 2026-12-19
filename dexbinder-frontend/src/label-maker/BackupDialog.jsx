@@ -15,7 +15,7 @@ function OtherDevice({ sent }) {
       <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
         {!sent && <li>Send this file to it: by email, Messenger, Google Drive, or a cable.</li>}
         <li>On that device, open Dex-Binder App and tap <b className="text-foreground">Backup</b> at the top.</li>
-        <li>Tap <b className="text-foreground">Choose backup file</b> and pick this file.</li>
+        <li>Tap <b className="text-foreground">Choose backup file</b> and pick this file (it may end in .json or .txt).</li>
       </ol>
     </div>
   );
@@ -27,8 +27,8 @@ export default function BackupDialog({ summary, info, unsaved, hasData, makeFile
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
   const input = useRef(null);
-  // Can this browser send a .json file with the share menu? (Checked with a small sample file)
-  const sendable = useMemo(() => canSend(new File(["{}"], "dex-binder-backup.json", { type: "application/json" })), []);
+  // Can this browser send a file with the share menu? (Checked with a small plain-text file, the kind Send uses)
+  const sendable = useMemo(() => canSend(new File(["{}"], "dex-binder-backup.txt", { type: "text/plain" })), []);
 
   const save = () => {
     setError("");
@@ -38,15 +38,17 @@ export default function BackupDialog({ summary, info, unsaved, hasData, makeFile
     setDone({ how: "saved", name: file.name });
   };
 
+  // navigator.share must run straight from the tap (no waiting before it), or the browser refuses it
   const send = async () => {
     setError("");
-    const file = makeFile();
+    const file = makeFile(true);
     try {
-      await navigator.share({ files: [file], title: "Dex-Binder backup" });
+      await navigator.share({ files: [file] });
       onSaved(file);
       setDone({ how: "sent", name: file.name });
     } catch (e) {
-      if (e?.name !== "AbortError") setError("Sending didn't work on this browser. Use “Save backup file” instead, then send the file yourself.");
+      if (e?.name === "AbortError") return; // closed the share menu: nothing went wrong
+      setError(`Sending didn't work on this browser (${e?.name || "error"}${e?.message ? `: ${e.message}` : ""}). Use “Save backup file” instead, then send the file yourself.`);
     }
   };
 
