@@ -315,8 +315,8 @@ export default function App() {
         <div className="foil h-1.5" />
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-3 py-2.5">
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg leading-tight font-extrabold sm:text-xl">Slab Label Maker</h1>
-            <p className="truncate text-xs text-muted-foreground">Dexbinder · labels, binders and your Dex</p>
+            <h1 className="truncate text-lg leading-tight font-extrabold sm:text-xl">Dex-Binder App</h1>
+            <p className="truncate text-xs text-muted-foreground">Slab labels, binders and your Dex</p>
           </div>
           <Button variant="ghost" size="icon" className="size-11" onClick={toggleTheme} aria-label={dark ? "Light mode" : "Dark mode"}>
             {dark ? <Sun /> : <Moon />}
