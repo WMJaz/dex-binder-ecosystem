@@ -29,6 +29,35 @@ const text = (v) => (v == null ? "" : String(v));
 
 // Same storage key and shape as the old page, so saved labels carry over.
 // Only a first visit (or unreadable data) gets the samples: a list you emptied stays empty.
+const VIEWS = ["labels", "preview", "dex", "binder"];
+function loadView() {
+  try {
+    const v = localStorage.getItem("dexView");
+    if (VIEWS.includes(v)) return v;
+  } catch {}
+  return "labels";
+}
+
+// The switch inside a main tab: Edit / Preview, or My Dex / My Binder
+function Views({ label, value, onChange, options }) {
+  return (
+    <div role="tablist" aria-label={label} className="mt-1 mb-3 grid grid-cols-2 gap-1 rounded-full border bg-card p-1 sm:max-w-sm">
+      {options.map(([v, name]) => (
+        <button
+          key={v}
+          type="button"
+          role="tab"
+          aria-selected={value === v}
+          onClick={() => onChange(v)}
+          className={`h-9 rounded-full text-sm font-semibold transition-colors ${value === v ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted"}`}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function loadItems() {
   let saved = null;
   try {
@@ -90,7 +119,10 @@ export default function App() {
   const [items, setItems] = useState(loadItems);
   const [openId, setOpenId] = useState(() => items[0]?.id);
   const [findId, setFindId] = useState(null);
-  const [tab, setTab] = useState("labels");
+  // The view on screen: "labels" or "preview" (Labels tab), "dex" or "binder" (My Collection tab). Kept for next time.
+  const [tab, setTab] = useState(loadView);
+  const lastLabels = useRef(tab === "preview" ? "preview" : "labels"); // each main tab reopens its last view
+  const lastCollection = useRef(tab === "binder" ? "binder" : "dex");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sheet, setSheet] = useState(loadSheet);
   const [toast, setToast] = useState(null); // { text, label, run }: a short message, often with Undo
@@ -126,6 +158,14 @@ export default function App() {
   }, [sheet]);
 
   useEffect(() => saveCollection(collection), [collection]);
+
+  useEffect(() => {
+    if (tab === "labels" || tab === "preview") lastLabels.current = tab;
+    else lastCollection.current = tab;
+    try {
+      localStorage.setItem("dexView", tab);
+    } catch {}
+  }, [tab]);
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
@@ -366,10 +406,11 @@ export default function App() {
     </Card>
   );
 
-  // On a wide screen the preview sits beside the labels, so it needs no tab of its own
-  const current = wide && tab === "preview" ? "labels" : tab;
-  const tabs = [["labels", `Labels (${items.length})`], !wide && ["preview", "Preview"], ["dex", "My Dex"], ["binder", "My Binder"]].filter(Boolean);
-  const bar = current === "labels" || current === "preview"; // Add label and Print only belong with the labels
+  // Two main tabs, each with a switch for its two views. On a wide screen the preview sits beside the labels.
+  const section = tab === "dex" || tab === "binder" ? "collection" : "labels";
+  const bar = section === "labels"; // Add label and Print only belong with the labels
+  const cardCount = collection.cards.reduce((n, c) => n + c.qty, 0);
+  const openSection = (s) => setTab(s === "labels" ? lastLabels.current : lastCollection.current);
 
   return (
     <div className={bar ? "min-h-dvh pb-24" : "min-h-dvh pb-6"}>
@@ -392,27 +433,30 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-6xl p-3">
-        <Tabs value={current} onValueChange={setTab}>
-          <TabsList className={`grid h-11! w-full ${tabs.length === 4 ? "grid-cols-4" : "grid-cols-3 lg:max-w-md"}`}>
-            {tabs.map(([value, name]) => (
-              <TabsTrigger key={value} value={value} className="px-1 text-[13px] sm:text-sm">{name}</TabsTrigger>
-            ))}
+        <Tabs value={section} onValueChange={openSection}>
+          <TabsList className="grid h-11! w-full grid-cols-2 lg:max-w-md">
+            <TabsTrigger value="labels" className="px-1 text-sm">Labels ({items.length})</TabsTrigger>
+            <TabsTrigger value="collection" className="px-1 text-sm">My Collection ({cardCount})</TabsTrigger>
           </TabsList>
           <TabsContent value="labels">
             {wide ? (
-              <div className="grid grid-cols-2 items-start gap-4">
+              <div className="mt-1 grid grid-cols-2 items-start gap-4">
                 {labels}
                 <div className="sticky top-24 max-h-[calc(100dvh-12rem)] overflow-y-auto">{preview}</div>
               </div>
-            ) : labels}
+            ) : (
+              <>
+                <Views label="Labels" value={tab} onChange={setTab} options={[["labels", "Edit"], ["preview", "Preview"]]} />
+                {tab === "preview" ? preview : labels}
+              </>
+            )}
           </TabsContent>
-          {!wide && <TabsContent value="preview">{preview}</TabsContent>}
-          <TabsContent value="dex">
+          <TabsContent value="collection">
+            <Views label="My Collection" value={tab} onChange={setTab} options={[["dex", "My Dex"], ["binder", "My Binder"]]} />
             {reminder}
-            <MyDex collection={collection} open={dexOpen} setOpen={setDexOpen} onOpenCard={(id) => setCardOpen({ id })} />
-          </TabsContent>
-          <TabsContent value="binder">
-            {reminder}
+            {tab === "dex" ? (
+              <MyDex collection={collection} open={dexOpen} setOpen={setDexOpen} onOpenCard={(id) => setCardOpen({ id })} />
+            ) : (
             <MyBinder
               collection={collection}
               open={binderOpen}
@@ -423,6 +467,7 @@ export default function App() {
               onDelete={deleteBinder}
               onAddCards={(binder, ids) => putInBinder(binder, ids)}
             />
+            )}
           </TabsContent>
         </Tabs>
       </main>
