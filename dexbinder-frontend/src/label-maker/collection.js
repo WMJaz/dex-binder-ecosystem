@@ -31,6 +31,11 @@ export function loadCollection() {
   try {
     saved = JSON.parse(localStorage.getItem(KEY));
   } catch {}
+  return cleanCollection(saved);
+}
+
+// Anything that is not a proper card or binder is dropped (also used for backup files)
+export function cleanCollection(saved) {
   const obj = isObj(saved) ? saved : {};
   const seen = new Set();
   const cards = (Array.isArray(obj.cards) ? obj.cards : []).filter(isObj).map(cleanCard).filter((c) => !seen.has(c.id) && seen.add(c.id));
@@ -93,4 +98,30 @@ export function dexSets(cards) {
     if (!g.name || g.name === "No set") g.name = c.set || "No set";
   }
   return [...groups.values()].map((g) => ({ ...g, cards: g.cards.sort(byNumber) })).sort((a, b) => b.last - a.last);
+}
+
+// A backup's collection added to this one: cards on both keep the higher count, binders with the same name are joined
+export function mergeCollection(mine, theirs) {
+  const cards = [...mine.cards];
+  const ids = new Map(); // backup card id -> id on this device
+  for (const card of theirs.cards) {
+    const at = cards.findIndex((c) => sameCard(c, card));
+    if (at >= 0) {
+      const c = cards[at];
+      cards[at] = { ...c, qty: Math.max(c.qty, card.qty), img: c.img || card.img, link: c.link || card.link, cardId: c.cardId || card.cardId, setId: c.setId || card.setId, setCount: c.setCount || card.setCount };
+      ids.set(card.id, c.id);
+    } else {
+      const id = cards.some((c) => c.id === card.id) ? newId() : card.id;
+      cards.push({ ...card, id });
+      ids.set(card.id, id);
+    }
+  }
+  const binders = mine.binders.map((b) => ({ ...b }));
+  for (const b of theirs.binders) {
+    const list = b.cards.map((id) => ids.get(id)).filter(Boolean);
+    const same = binders.find((x) => norm(x.name) === norm(b.name));
+    if (same) same.cards = [...new Set([...same.cards, ...list])];
+    else binders.push({ ...b, id: binders.some((x) => x.id === b.id) ? newId() : b.id, cards: list });
+  }
+  return { cards, binders };
 }

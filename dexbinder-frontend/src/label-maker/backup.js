@@ -1,0 +1,86 @@
+// Backup files: everything saved in this browser (labels, sheet settings, collection, binders) in one .json file,
+// so it can be kept safe and moved to another device.
+import { cleanCollection } from "./collection";
+
+const APP = "dex-binder";
+const VERSION = 1;
+const INFO = "dexBackup"; // { at, print }: when the last backup was made, and what the data looked like then
+const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
+const pad = (n) => String(n).padStart(2, "0");
+const strip = (items) => items.map(({ id, ...rest }) => rest); // label ids change on every visit
+
+export function makeBackup({ items, sheet, collection }) {
+  const data = { app: APP, version: VERSION, savedAt: new Date().toISOString(), labels: strip(items), sheet, collection };
+  const d = new Date(data.savedAt);
+  const name = `dex-binder-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+  return new File([JSON.stringify(data, null, 1)], name, { type: "application/json" });
+}
+
+// Reads a chosen file. Throws an Error with a message for the user when it is not a usable backup.
+export async function readBackup(file) {
+  if (file.size > 20 * 1024 * 1024) throw new Error("This file is too big to be a Dex-Binder backup.");
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch {
+    throw new Error("This file can't be read. Choose a file named dex-binder-backup-….json.");
+  }
+  if (!isObj(data) || data.app !== APP) throw new Error("This file isn't a Dex-Binder backup. Choose a file named dex-binder-backup-….json.");
+  if (+data.version > VERSION) throw new Error("This backup was made by a newer version of the app. Reload this page to update it, then try again.");
+  const savedAt = new Date(data.savedAt);
+  return {
+    savedAt: Number.isNaN(+savedAt) ? null : savedAt,
+    labels: Array.isArray(data.labels) ? data.labels : [],
+    sheet: isObj(data.sheet) ? data.sheet : null,
+    collection: cleanCollection(data.collection),
+  };
+}
+
+// Sends the file with the phone's share menu (Messenger, email, Drive…). Not every browser can share this kind of file.
+export function canSend(file) {
+  try {
+    return Boolean(navigator.canShare?.({ files: [file] }));
+  } catch {
+    return false;
+  }
+}
+
+export function saveToDevice(file) {
+  const url = URL.createObjectURL(file);
+  const a = Object.assign(document.createElement("a"), { href: url, download: file.name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+// A short fingerprint of the data, to tell whether anything changed since the last backup
+export function fingerprint({ items, collection }) {
+  const text = JSON.stringify([strip(items), collection]);
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  return `${text.length}:${h}`;
+}
+
+export function loadBackupInfo() {
+  try {
+    const info = JSON.parse(localStorage.getItem(INFO));
+    if (isObj(info) && +info.at) return { at: +info.at, print: String(info.print || ""), name: String(info.name || "") };
+  } catch {}
+  return null;
+}
+
+export function saveBackupInfo(info) {
+  try {
+    localStorage.setItem(INFO, JSON.stringify(info));
+  } catch {}
+}
+
+// Asks the browser not to clear this site's data on its own (it may say no; nothing is shown to the user)
+export function keepData() {
+  try {
+    navigator.storage?.persist?.().catch(() => {});
+  } catch {}
+}
+
+export const when = (d) => new Date(d).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });

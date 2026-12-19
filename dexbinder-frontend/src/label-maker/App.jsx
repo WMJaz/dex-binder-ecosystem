@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Moon, Plus, Printer, Settings2, Sun } from "lucide-react";
+import { DatabaseBackup, Moon, Plus, Printer, Settings2, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -11,7 +11,9 @@ import MyBinder from "./MyBinder";
 import MyDex from "./MyDex";
 import Preview from "./Preview";
 import { CardSheet } from "./Collection";
-import { ALL, addCard, cardFromLabel, loadCollection, newId as entryId, sameCard, saveCollection } from "./collection";
+import { ALL, addCard, cardFromLabel, loadCollection, mergeCollection, newId as entryId, sameCard, saveCollection } from "./collection";
+import BackupDialog from "./BackupDialog";
+import { fingerprint, keepData, loadBackupInfo, makeBackup, saveBackupInfo, when } from "./backup";
 import { Field, SelectField } from "./fields";
 import { labelHTML } from "./label";
 
@@ -31,8 +33,11 @@ function loadItems() {
   try {
     saved = JSON.parse(localStorage.getItem("slabLabels"));
   } catch {}
-  const list = Array.isArray(saved) ? saved.filter((x) => x && typeof x === "object" && !Array.isArray(x)) : SAMPLES;
-  return list.map((x) => ({
+  return cleanItems(Array.isArray(saved) ? saved : SAMPLES);
+}
+// Also used for labels from a backup file
+function cleanItems(list) {
+  return list.filter((x) => x && typeof x === "object" && !Array.isArray(x)).map((x) => ({
     ...x,
     name: text(x.name), link: text(x.link), s1: text(x.s1), s2: text(x.s2), big: text(x.big), small: text(x.small),
     img: typeof x.img === "string" ? x.img : "",
@@ -49,13 +54,14 @@ const SHEET = { w: "70", h: "20", mx: "0.8", my: "0.8", paper: "A4", cut: true }
 const RANGE = { w: [30, 200], h: [10, 60], mx: [0, 10], my: [0, 10] };
 function loadSheet() {
   try {
-    const s = JSON.parse(localStorage.getItem("slabSheet"));
-    if (s && typeof s === "object") {
-      const ok = (k) => (k === "cut" ? typeof s.cut === "boolean" : k === "paper" ? ["A4", "Letter"].includes(s.paper) : typeof s[k] === "string");
-      return { ...SHEET, ...Object.fromEntries(Object.keys(SHEET).filter(ok).map((k) => [k, s[k]])) };
-    }
+    return cleanSheet(JSON.parse(localStorage.getItem("slabSheet")));
   } catch {}
   return SHEET;
+}
+function cleanSheet(s) {
+  if (!s || typeof s !== "object") return SHEET;
+  const ok = (k) => (k === "cut" ? typeof s.cut === "boolean" : k === "paper" ? ["A4", "Letter"].includes(s.paper) : typeof s[k] === "string");
+  return { ...SHEET, ...Object.fromEntries(Object.keys(SHEET).filter(ok).map((k) => [k, s[k]])) };
 }
 const measure = (value, key, fallback) => {
   const n = parseFloat(value);
@@ -92,6 +98,8 @@ export default function App() {
   const [binderOpen, setBinderOpen] = useState(null); // the binder open in My Binder
   const [dexOpen, setDexOpen] = useState(null); // the set open in My Dex
   const [cardOpen, setCardOpen] = useState(null); // { id, binder }: the card whose details are showing
+  const [backupOpen, setBackupOpen] = useState(false);
+  const [backupInfo, setBackupInfo] = useState(loadBackupInfo); // when the last backup was made
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
   const wide = useWide();
 
@@ -175,6 +183,7 @@ export default function App() {
   const collect = (it) => {
     const card = cardFromLabel(it);
     if (!card.name) return;
+    keepData();
     const { collection: next, entry, again } = addCard(collection, card);
     setCollection(next);
     showToast({
@@ -229,6 +238,54 @@ export default function App() {
     setTab("labels");
   };
   const openCard = cardOpen && collection.cards.find((c) => c.id === cardOpen.id);
+
+  // ---- Backup. A reminder shows once you have a collection and it changed since the last backup.
+  const print = useMemo(() => fingerprint({ items, collection }), [items, collection]);
+  const unsaved = !backupInfo || backupInfo.print !== print;
+  const remind = unsaved && (collection.cards.length > 0 || collection.binders.length > 0);
+  const backedUp = (file) => {
+    const info = { at: Date.now(), print, name: file.name };
+    saveBackupInfo(info);
+    setBackupInfo(info);
+    keepData();
+  };
+  const restore = (backup, mode) => {
+    const before = { items, sheet, collection };
+    const labels = cleanItems(backup.labels);
+    if (mode === "replace") {
+      setItems(labels);
+      setOpenId(labels[0]?.id);
+      if (backup.sheet) setSheet(cleanSheet(backup.sheet));
+      setCollection(backup.collection);
+    } else {
+      const have = new Set(items.map(({ id, ...rest }) => JSON.stringify(rest)));
+      setItems([...items, ...labels.filter(({ id, ...rest }) => !have.has(JSON.stringify(rest)))]);
+      setCollection(mergeCollection(collection, backup.collection));
+    }
+    setBinderOpen(null);
+    setDexOpen(null);
+    setCardOpen(null);
+    setBackupOpen(false);
+    keepData();
+    showToast({
+      text: mode === "replace" ? "Backup restored" : "Backup added to this device",
+      label: "Undo",
+      run: () => {
+        setItems(before.items);
+        setSheet(before.sheet);
+        setCollection(before.collection);
+      },
+    });
+  };
+  const reminder = remind && (
+    <Card className="mb-3 flex-row items-center gap-3 border-primary/30 bg-accent/40 px-3 py-2.5">
+      <DatabaseBackup className="size-5 shrink-0 text-primary" />
+      <p className="min-w-0 flex-1 text-xs">
+        {backupInfo ? `Your collection changed since your last backup (${when(backupInfo.at)}).` : "Your collection is only saved in this browser. Back it up so you don't lose it."}
+      </p>
+      <Button size="sm" className="h-9 shrink-0 font-bold" onClick={() => setBackupOpen(true)}>Back up</Button>
+    </Card>
+  );
   const add = () => {
     insert(blank());
     setTab("labels");
@@ -318,6 +375,10 @@ export default function App() {
             <h1 className="truncate text-lg leading-tight font-extrabold sm:text-xl">Dex-Binder App</h1>
             <p className="truncate text-xs text-muted-foreground">Slab labels, binders and your Dex</p>
           </div>
+          <Button variant="outline" className="relative h-11 font-bold" onClick={() => setBackupOpen(true)}>
+            <DatabaseBackup /> Backup
+            {remind && <span className="absolute -top-1 -right-1 size-3 rounded-full border-2 border-background bg-destructive" aria-label="Not backed up" />}
+          </Button>
           <Button variant="ghost" size="icon" className="size-11" onClick={toggleTheme} aria-label={dark ? "Light mode" : "Dark mode"}>
             {dark ? <Sun /> : <Moon />}
           </Button>
@@ -341,9 +402,11 @@ export default function App() {
           </TabsContent>
           {!wide && <TabsContent value="preview">{preview}</TabsContent>}
           <TabsContent value="dex">
+            {reminder}
             <MyDex collection={collection} open={dexOpen} setOpen={setDexOpen} onOpenCard={(id) => setCardOpen({ id })} />
           </TabsContent>
           <TabsContent value="binder">
+            {reminder}
             <MyBinder
               collection={collection}
               open={binderOpen}
@@ -369,6 +432,19 @@ export default function App() {
             {toast.label && <Button size="sm" variant="secondary" className="h-9 font-bold" onClick={pressToast}>{toast.label}</Button>}
           </div>
         </div>
+      )}
+
+      {backupOpen && (
+        <BackupDialog
+          summary={{ labels: items.length, cards: collection.cards.reduce((n, c) => n + c.qty, 0), binders: collection.binders.length }}
+          info={backupInfo}
+          unsaved={unsaved}
+          hasData={items.length > 0 || collection.cards.length > 0 || collection.binders.length > 0}
+          makeFile={() => makeBackup({ items, sheet, collection })}
+          onSaved={backedUp}
+          onRestore={restore}
+          onClose={() => setBackupOpen(false)}
+        />
       )}
 
       {openCard && (

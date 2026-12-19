@@ -1,0 +1,169 @@
+import { useMemo, useRef, useState } from "react";
+import { CircleCheck, Download, FileUp, Share2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { canSend, readBackup, saveToDevice, when } from "./backup";
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const describe = ({ labels, cards, binders }) => [plural(labels, "label"), plural(cards, "card"), plural(binders, "binder")].join(" · ");
+
+// The steps for using the backup on another device
+function OtherDevice({ sent }) {
+  return (
+    <div className="space-y-1.5 text-sm">
+      <p className="font-semibold">To use your collection on another device:</p>
+      <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
+        {!sent && <li>Send this file to it: by email, Messenger, Google Drive, or a cable.</li>}
+        <li>On that device, open Dex-Binder App and tap <b className="text-foreground">Backup</b> at the top.</li>
+        <li>Tap <b className="text-foreground">Choose backup file</b> and pick this file.</li>
+      </ol>
+    </div>
+  );
+}
+
+export default function BackupDialog({ summary, info, unsaved, hasData, makeFile, onSaved, onRestore, onClose }) {
+  const [done, setDone] = useState(null); // { how: "saved" | "sent", name }
+  const [backup, setBackup] = useState(null); // the backup file chosen to restore
+  const [error, setError] = useState("");
+  const [reading, setReading] = useState(false);
+  const input = useRef(null);
+  // Can this browser send a .json file with the share menu? (Checked with a small sample file)
+  const sendable = useMemo(() => canSend(new File(["{}"], "dex-binder-backup.json", { type: "application/json" })), []);
+
+  const save = () => {
+    setError("");
+    const file = makeFile();
+    saveToDevice(file);
+    onSaved(file);
+    setDone({ how: "saved", name: file.name });
+  };
+
+  const send = async () => {
+    setError("");
+    const file = makeFile();
+    try {
+      await navigator.share({ files: [file], title: "Dex-Binder backup" });
+      onSaved(file);
+      setDone({ how: "sent", name: file.name });
+    } catch (e) {
+      if (e?.name !== "AbortError") setError("Sending didn't work on this browser. Use “Save backup file” instead, then send the file yourself.");
+    }
+  };
+
+  const choose = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // so the same file can be picked again
+    if (!file) return;
+    setError("");
+    setBackup(null);
+    setReading(true);
+    try {
+      setBackup(await readBackup(file));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setReading(false);
+    }
+  };
+
+  const incoming = backup && {
+    labels: backup.labels.length,
+    cards: backup.collection.cards.reduce((n, c) => n + c.qty, 0),
+    binders: backup.collection.binders.length,
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent onOpenAutoFocus={(e) => e.preventDefault()} className="max-h-[92dvh] gap-5 overflow-y-auto p-4 sm:p-6">
+        <div className="space-y-1.5 pr-6">
+          <DialogTitle className="text-lg font-extrabold">Backup</DialogTitle>
+          <DialogDescription>
+            Your labels and collection are saved only in this browser. A backup file keeps them safe, and lets you move them to another device.
+          </DialogDescription>
+        </div>
+
+        <section className="space-y-3">
+          <div className="rounded-lg bg-muted p-3 text-sm">
+            <p className="font-semibold">On this device: {describe(summary)}</p>
+            <p className="text-muted-foreground">
+              {info ? `Last backup: ${when(info.at)}${unsaved ? " · changed since then" : " · up to date"}` : "Never backed up"}
+            </p>
+          </div>
+
+          {done ? (
+            <div className="space-y-3 rounded-lg border border-primary/40 p-3">
+              <p className="flex items-start gap-2 font-bold">
+                <CircleCheck className="mt-0.5 size-5 shrink-0 text-primary" />
+                {done.how === "saved" ? "Backup saved on this device" : "Backup sent"}
+              </p>
+              <p className="text-sm break-all text-muted-foreground">
+                File: <b className="text-foreground">{done.name}</b>
+              </p>
+              {done.how === "saved" && (
+                <p className="text-sm text-muted-foreground">
+                  Look for it in your <b className="text-foreground">Downloads</b> folder. On iPhone: <b className="text-foreground">Files app › Downloads</b>. Keep it somewhere safe, like Google Drive.
+                </p>
+              )}
+              <OtherDevice sent={done.how === "sent"} />
+              {done.how === "saved" && sendable && (
+                <Button variant="secondary" className="h-11 w-full font-bold" onClick={send}>
+                  <Share2 /> Send it to another device now
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="grid gap-2">
+              <Button className="h-12 text-base font-bold" onClick={save}>
+                <Download /> Save backup file
+              </Button>
+              {sendable && (
+                <Button variant="secondary" className="h-12 text-base font-bold" onClick={send}>
+                  <Share2 /> Send to another device
+                </Button>
+              )}
+            </div>
+          )}
+        </section>
+
+        <section className="space-y-3 border-t pt-4">
+          <div>
+            <h3 className="font-bold">Restore from a backup</h3>
+            <p className="text-sm text-muted-foreground">Got a backup file from another device? Choose it here.</p>
+          </div>
+          <input ref={input} type="file" accept=".json,application/json,text/plain" className="hidden" onChange={choose} />
+          <Button variant="outline" className="h-12 w-full text-base font-bold" disabled={reading} onClick={() => input.current?.click()}>
+            <FileUp /> {reading ? "Reading the file…" : "Choose backup file"}
+          </Button>
+          {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+
+          {backup && (
+            <div className="space-y-3 rounded-lg border p-3">
+              <div className="text-sm">
+                <p className="font-semibold">{backup.savedAt ? `Backup from ${when(backup.savedAt)}` : "Backup file"}</p>
+                <p className="text-muted-foreground">{describe(incoming)}</p>
+              </div>
+              {hasData ? (
+                <>
+                  <p className="text-sm">This device already has data. What should happen to it?</p>
+                  <Button variant="destructive" className="h-auto min-h-12 w-full flex-col gap-0 py-2 font-bold whitespace-normal" onClick={() => onRestore(backup, "replace")}>
+                    Replace it with the backup
+                    <span className="text-xs font-normal opacity-90">Everything on this device is swapped for the backup</span>
+                  </Button>
+                  <Button variant="secondary" className="h-auto min-h-12 w-full flex-col gap-0 py-2 font-bold whitespace-normal" onClick={() => onRestore(backup, "merge")}>
+                    Add the backup to it
+                    <span className="text-xs font-normal text-muted-foreground">Cards on both keep the higher count. Binders with the same name are joined.</span>
+                  </Button>
+                  <p className="text-xs text-muted-foreground">You can undo right after.</p>
+                </>
+              ) : (
+                <Button className="h-12 w-full text-base font-bold" onClick={() => onRestore(backup, "replace")}>
+                  Restore this backup
+                </Button>
+              )}
+            </div>
+          )}
+        </section>
+      </DialogContent>
+    </Dialog>
+  );
+}
