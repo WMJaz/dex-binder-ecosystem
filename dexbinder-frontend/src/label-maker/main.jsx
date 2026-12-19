@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./theme.css";
 import "./label.css";
+import { registerOffline } from "./update";
 
 // If something goes wrong, show a way out instead of a blank page
 class Safety extends Component {
@@ -33,3 +34,4 @@ class Safety extends Component {
 }
 
 createRoot(document.getElementById("root")).render(<Safety><App /></Safety>);
+registerOffline();

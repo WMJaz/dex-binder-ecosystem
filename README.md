@@ -8,6 +8,8 @@ A personal cert-lookup style app for ungraded Pokémon cards.
 - `docs/index.html` the slab label maker, a single page served by GitHub Pages. It is built from
   `dexbinder-frontend/src/label-maker/`, so do not edit it by hand:
   `npm run dev:labels` to work on it, `npm run build:labels` to rebuild it
+- `docs/sw.js`, `docs/manifest.webmanifest` and the icons make it work offline and installable. They are copied
+  from `dexbinder-frontend/label-maker/public/` by the same build
 
 ## Run it
 

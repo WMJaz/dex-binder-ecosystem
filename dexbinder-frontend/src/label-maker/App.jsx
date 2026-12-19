@@ -13,6 +13,7 @@ import Preview from "./Preview";
 import { CardSheet } from "./Collection";
 import { ALL, addCard, cardFromLabel, loadCollection, mergeCollection, newId as entryId, sameCard, saveCollection } from "./collection";
 import BackupDialog from "./BackupDialog";
+import { OfflineInfo, StatusBar, useOnline, useUpdate } from "./OfflineInfo";
 import { fingerprint, keepData, loadBackupInfo, makeBackup, saveBackupInfo, when } from "./backup";
 import { Field, SelectField } from "./fields";
 import { labelHTML } from "./label";
@@ -102,6 +103,9 @@ export default function App() {
   const [backupInfo, setBackupInfo] = useState(loadBackupInfo); // when the last backup was made
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
   const wide = useWide();
+  const online = useOnline();
+  const update = useUpdate(online); // a newer version of the app is ready
+  const [offlineInfo, setOfflineInfo] = useState(false);
 
   const width = measure(sheet.w, "w", 70);
   const height = measure(sheet.h, "h", 20);
@@ -332,6 +336,7 @@ export default function App() {
           index={i}
           open={openId === it.id}
           owned={owned(it)}
+          online={online}
           onCollect={() => collect(it)}
           onToggle={() => setOpenId(openId === it.id ? null : it.id)}
           onChange={(patch) => change(it.id, patch)}
@@ -369,6 +374,7 @@ export default function App() {
   return (
     <div className={bar ? "min-h-dvh pb-24" : "min-h-dvh pb-6"}>
       <header className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
+        <StatusBar online={online} update={update} onInfo={() => setOfflineInfo(true)} />
         <div className="foil h-1.5" />
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-3 py-2.5">
           <div className="min-w-0 flex-1">
@@ -433,6 +439,8 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {offlineInfo && <OfflineInfo online={online} onClose={() => setOfflineInfo(false)} />}
 
       {backupOpen && (
         <BackupDialog

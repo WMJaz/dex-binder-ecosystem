@@ -1,4 +1,5 @@
-// The slab label maker (GitHub Pages): built into ONE file, docs/index.html, so it also opens by double-click.
+// Dex-Binder App (GitHub Pages): built into ONE file, docs/index.html, so it also opens by double-click.
+// The files in label-maker/public (offline support, icons) are copied next to it.
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
@@ -7,10 +8,18 @@ import { viteSingleFile } from "vite-plugin-singlefile";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 
+// Every build gets its own number, so the app can tell when a newer version is online (see src/label-maker/update.js)
+const buildNumber = {
+  name: "dex-build-number",
+  apply: "build",
+  transformIndexHtml: (html) => html.replace("<head>", `<head>\n  <meta name="dex-build" content="${Date.now()}">`),
+};
+
 export default defineConfig({
   root: here("./label-maker"),
-  publicDir: false,
-  plugins: [react(), tailwindcss(), viteSingleFile()],
+  base: "./", // GitHub Pages serves the app from a folder, so links to the icons and manifest stay relative
+  publicDir: here("./label-maker/public"), // sw.js, manifest and icons, copied next to index.html
+  plugins: [react(), tailwindcss(), viteSingleFile(), buildNumber],
   resolve: { alias: { "@": here("./src") } },
   server: { port: 5174 },
   build: { outDir: here("../docs"), emptyOutDir: false },

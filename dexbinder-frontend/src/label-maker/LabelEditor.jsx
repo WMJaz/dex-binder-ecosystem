@@ -5,7 +5,7 @@ import { cn } from "cn";
 import { Field, SelectField } from "./fields";
 import { RAR, STYLES, cardLink } from "./label";
 
-export default function LabelEditor({ item, index, open, owned, onToggle, onChange, onDuplicate, onRemove, onFind, onCollect }) {
+export default function LabelEditor({ item, index, open, owned, online = true, onToggle, onChange, onDuplicate, onRemove, onFind, onCollect }) {
   const style = STYLES[item.style] || STYLES.classic;
   const set = (key) => (e) => onChange({ [key]: e.target.value });
   const warning = cardLink(item.link).msg;
@@ -35,9 +35,12 @@ export default function LabelEditor({ item, index, open, owned, onToggle, onChan
 
       {open && (
         <div className="grid grid-cols-2 gap-3 border-t p-3">
-          <Button className="col-span-2 h-11 font-bold" onClick={onFind}>
-            <Search /> Find card
-          </Button>
+          <div className="col-span-2">
+            <Button className="h-11 w-full font-bold" onClick={onFind} disabled={!online}>
+              <Search /> Find card
+            </Button>
+            {!online && <p className="mt-1 text-center text-xs text-muted-foreground">Find card needs internet. You can still type the card in yourself.</p>}
+          </div>
           <div className="col-span-2">
             <Button variant="secondary" className="h-11 w-full font-bold" onClick={onCollect} disabled={!item.name.trim()}>
               <BookmarkPlus /> Add to my collection
