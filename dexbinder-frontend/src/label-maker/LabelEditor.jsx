@@ -1,22 +1,32 @@
+import { useState } from "react";
 import { BookmarkPlus, ChevronDown, Copy, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "cn";
 import { Field, SelectField } from "./fields";
 import { RAR, STYLES, cardLink } from "./label";
+import Lightbox from "./Lightbox";
 
 export default function LabelEditor({ item, index, open, owned, online = true, onToggle, onChange, onDuplicate, onRemove, onFind, onCollect }) {
   const style = STYLES[item.style] || STYLES.classic;
   const set = (key) => (e) => onChange({ [key]: e.target.value });
   const warning = cardLink(item.link).msg;
+  const [zoom, setZoom] = useState(false);
+  const [noPicture, setNoPicture] = useState(""); // the picture that failed to load, so it is hidden
+  const picture = item.img && item.img !== noPicture;
 
   return (
     <Card className="gap-0 overflow-hidden py-0">
       <div className="flex items-center gap-1 pr-2">
-        <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left">
-          <span className="h-11 w-1.5 shrink-0 rounded-full" style={{ background: style.stripe }} />
-          {/* The card's picture, saved by Find card. Only shown on screen, never printed */}
-          {item.img && <img src={item.img} alt="" onError={(e) => (e.currentTarget.style.display = "none")} className="h-11 w-8 shrink-0 rounded-sm object-cover" />}
+        {/* The card's picture, saved by Find card. Only shown on screen, never printed. Tap it to see it big */}
+        {picture && (
+          <button type="button" onClick={() => setZoom(true)} className="-my-1 ml-1.5 flex shrink-0 items-center gap-2 rounded-md p-1.5 hover:bg-muted" aria-label={`View the picture of ${item.name || "this card"}`}>
+            <span className="h-11 w-1.5 rounded-full" style={{ background: style.stripe }} />
+            <img src={item.img} alt="" onError={() => setNoPicture(item.img)} className="h-11 w-8 rounded-sm object-cover" />
+          </button>
+        )}
+        <button type="button" onClick={onToggle} aria-expanded={open} className={cn("flex min-w-0 flex-1 items-center gap-3 py-3 text-left", picture ? "pl-1.5" : "pl-3")}>
+          {!picture && <span className="h-11 w-1.5 shrink-0 rounded-full" style={{ background: style.stripe }} />}
           <span className="min-w-0 flex-1">
             <span className="block truncate font-bold">{item.name || `Label ${index + 1}`}</span>
             <span className="block truncate text-xs text-muted-foreground">
@@ -32,6 +42,8 @@ export default function LabelEditor({ item, index, open, owned, online = true, o
           <Trash2 />
         </Button>
       </div>
+
+      {zoom && <Lightbox src={item.img} name={item.name} caption={[item.s1, item.s2].filter(Boolean).join(" · ")} onClose={() => setZoom(false)} />}
 
       {open && (
         <div className="grid grid-cols-2 gap-3 border-t p-3">

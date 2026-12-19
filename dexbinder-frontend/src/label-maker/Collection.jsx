@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Minus, Plus, Tag, Trash2 } from "lucide-react";
+import { ExternalLink, Minus, Plus, Tag, Trash2, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "cn";
 import { Field } from "./fields";
 import { ALL_NAME } from "./collection";
+import Lightbox from "./Lightbox";
 
 // A card's picture with a loading shimmer. No picture (or a broken one) shows the name instead.
 export function CardImage({ src, name, number, plain }) {
@@ -66,14 +67,29 @@ export function CardGrid({ children }) {
 // The details of one card you own: copies, binders, make a label, remove
 export function CardSheet({ card, binders, binderId, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder }) {
   const [confirm, setConfirm] = useState(false);
+  const [zoom, setZoom] = useState(false);
   const inside = binders.find((b) => b.id === binderId);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent onOpenAutoFocus={(e) => e.preventDefault()} className="max-h-[92dvh] gap-4 overflow-y-auto p-4 sm:p-6">
         <div className="flex gap-4 pr-6">
-          <span className="relative block aspect-[63/88] w-28 shrink-0 overflow-hidden rounded-md border bg-muted sm:w-36">
-            <CardImage key={card.img} src={card.img} name={card.name} number={card.number} />
-          </span>
+          {card.img ? (
+            <button
+              type="button"
+              onClick={() => setZoom(true)}
+              className="group relative block aspect-[63/88] w-28 shrink-0 cursor-zoom-in overflow-hidden rounded-md border bg-muted sm:w-36"
+              aria-label={`View the picture of ${card.name} bigger`}
+            >
+              <CardImage key={card.img} src={card.img} name={card.name} number={card.number} />
+              <span className="absolute right-1 bottom-1 rounded-full bg-black/60 p-1 text-white">
+                <ZoomIn className="size-3.5" />
+              </span>
+            </button>
+          ) : (
+            <span className="relative block aspect-[63/88] w-28 shrink-0 overflow-hidden rounded-md border bg-muted sm:w-36">
+              <CardImage src="" name={card.name} number={card.number} />
+            </span>
+          )}
           <div className="min-w-0 space-y-1">
             <DialogTitle className="text-lg leading-tight font-extrabold">{card.name}</DialogTitle>
             <DialogDescription className="text-sm">{card.set || "No set"}</DialogDescription>
@@ -112,6 +128,8 @@ export function CardSheet({ card, binders, binderId, onClose, onQty, onBinder, o
           ))}
           {!binders.length && <p className="text-xs text-muted-foreground">Make a binder in My Binder to sort your cards.</p>}
         </div>
+
+        {zoom && <Lightbox src={card.img} name={card.name} caption={[card.set, card.s2].filter(Boolean).join(" · ")} onClose={() => setZoom(false)} />}
 
         <div className="grid gap-2">
           <Button className="h-11 font-bold" onClick={onLabel}>
