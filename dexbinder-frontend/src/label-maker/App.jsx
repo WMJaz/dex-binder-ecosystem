@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import FindCard from "./FindCard";
 import LabelEditor from "./LabelEditor";
+import SortableLabels from "./SortableLabels";
 import MyBinder from "./MyBinder";
 import MyDex from "./MyDex";
 import Preview from "./Preview";
@@ -218,6 +219,27 @@ export default function App() {
     });
   };
 
+  // Drag and drop: the label goes to where the other one was. Undo puts it back where it came from.
+  const move = (id, overId) => {
+    const from = items.findIndex((x) => x.id === id);
+    const to = items.findIndex((x) => x.id === overId);
+    if (from < 0 || to < 0) return;
+    const shift = (list, a, b) => {
+      const next = [...list];
+      next.splice(b, 0, next.splice(a, 1)[0]);
+      return next;
+    };
+    setItems((list) => shift(list, from, to));
+    showToast({
+      text: `Moved “${items[from].name || `Label ${from + 1}`}” to place ${to + 1}`,
+      label: "Undo",
+      run: () => setItems((list) => {
+        const at = list.findIndex((x) => x.id === id);
+        return at < 0 ? list : shift(list, at, Math.min(from, list.length - 1));
+      }),
+    });
+  };
+
   // ---- My collection (My Binder and My Dex). Saved in this browser only.
   const owned = (it) => {
     const card = cardFromLabel(it);
@@ -369,11 +391,15 @@ export default function App() {
         )}
       </Card>
 
-      {items.map((it, i) => (
+      <SortableLabels
+        items={items}
+        onMove={move}
+        render={(it, i, drag) => (
         <LabelEditor
           key={it.id}
           item={it}
           index={i}
+          drag={items.length > 1 ? drag : {}}
           open={openId === it.id}
           owned={owned(it)}
           online={online}
@@ -384,7 +410,8 @@ export default function App() {
           onRemove={() => remove(it)}
           onFind={() => setFindId(it.id)}
         />
-      ))}
+        )}
+      />
       {!items.length && (
         <Card className="items-center gap-1 px-4 text-sm text-muted-foreground">
           <p>No labels yet. Press “Add label”, or</p>

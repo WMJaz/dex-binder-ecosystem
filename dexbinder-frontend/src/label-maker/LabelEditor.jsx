@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookmarkPlus, ChevronDown, Copy, Search, Trash2 } from "lucide-react";
+import { BookmarkPlus, ChevronDown, Copy, GripVertical, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "cn";
@@ -7,7 +7,10 @@ import { Field, SelectField } from "./fields";
 import { RAR, STYLES, cardLink } from "./label";
 import Lightbox from "./Lightbox";
 
-export default function LabelEditor({ item, index, open, owned, online = true, onToggle, onChange, onDuplicate, onRemove, onFind, onCollect }) {
+// drag (from SortableLabels): ref, style, grip and hold handlers, and how to look:
+// compact = folded while any label is dragged, placeholder = the empty slot, overlay = the lifted copy under the finger
+export default function LabelEditor({ item, index, open: isOpen, owned, online = true, drag = {}, onToggle, onChange, onDuplicate, onRemove, onFind, onCollect }) {
+  const open = isOpen && !drag.compact;
   const style = STYLES[item.style] || STYLES.classic;
   const set = (key) => (e) => onChange({ [key]: e.target.value });
   const warning = cardLink(item.link).msg;
@@ -16,8 +19,30 @@ export default function LabelEditor({ item, index, open, owned, online = true, o
   const picture = item.img && item.img !== noPicture;
 
   return (
-    <Card className="gap-0 overflow-hidden py-0">
-      <div className="flex items-center gap-1 pr-2">
+    <Card
+      ref={drag.ref}
+      style={drag.style}
+      className={cn(
+        "gap-0 overflow-hidden py-0",
+        drag.placeholder && "border-2 border-dashed border-primary/50 bg-transparent shadow-none",
+        drag.overlay && "scale-[1.03] cursor-grabbing shadow-xl ring-2 ring-primary"
+      )}
+    >
+      <div className={cn("flex items-center gap-1 pr-2", drag.placeholder && "invisible")}>
+        {(drag.grip || drag.overlay) && (
+          <button
+            type="button"
+            {...drag.grip}
+            className={cn(
+              "-mr-1 ml-1 flex h-11 w-7 shrink-0 cursor-grab touch-manipulation items-center justify-center rounded-md select-none [-webkit-touch-callout:none] hover:bg-muted active:cursor-grabbing",
+              drag.overlay ? "text-primary" : "text-muted-foreground"
+            )}
+            aria-label={`Move ${item.name || `label ${index + 1}`}`}
+            title="Drag to move (on a phone: hold, then drag)"
+          >
+            <GripVertical className="size-5" />
+          </button>
+        )}
         {/* The card's picture, saved by Find card. Only shown on screen, never printed. Tap it to see it big */}
         {picture && (
           <button type="button" onClick={() => setZoom(true)} className="-my-1 ml-1.5 flex shrink-0 items-center gap-2 rounded-md p-1.5 hover:bg-muted" aria-label={`View the picture of ${item.name || "this card"}`}>
@@ -25,7 +50,17 @@ export default function LabelEditor({ item, index, open, owned, online = true, o
             <img src={item.img} alt="" onError={() => setNoPicture(item.img)} className="h-11 w-8 rounded-sm object-cover" />
           </button>
         )}
-        <button type="button" onClick={onToggle} aria-expanded={open} className={cn("flex min-w-0 flex-1 items-center gap-3 py-3 text-left", picture ? "pl-1.5" : "pl-3")}>
+        {/* On a phone, holding this row for half a second picks the label up; it slowly darkens while held */}
+        <button
+          type="button"
+          {...drag.hold}
+          onClick={() => !drag.justDropped?.() && onToggle()}
+          aria-expanded={open}
+          className={cn(
+            "flex min-w-0 flex-1 touch-manipulation items-center gap-3 rounded-md py-3 text-left transition-colors duration-500 select-none [-webkit-touch-callout:none] active:bg-muted",
+            picture || drag.grip || drag.overlay ? "pl-1.5" : "pl-3"
+          )}
+        >
           {!picture && <span className="h-11 w-1.5 shrink-0 rounded-full" style={{ background: style.stripe }} />}
           <span className="min-w-0 flex-1">
             <span className="block truncate font-bold">{item.name || `Label ${index + 1}`}</span>
