@@ -60,9 +60,10 @@ export default function Lightbox({ src, name, caption, onClose }) {
       <DialogContent
         showCloseButton={false}
         onOpenAutoFocus={(e) => e.preventDefault()}
-        className="top-0 left-0 flex h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-black/[.97] p-0 text-white shadow-none data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:max-w-full"
+        className="top-0 left-0 flex h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-black/60 p-0 text-white shadow-none data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:max-w-full"
       >
-        <div className="flex shrink-0 items-center gap-2 p-2 pt-[max(.5rem,env(safe-area-inset-top))] pl-4">
+        {/* The page shows faintly through the dim (about 80%), so the title gets its own darker band to stay readable */}
+        <div className="flex shrink-0 items-center gap-2 bg-gradient-to-b from-black/85 via-black/60 to-black/0 p-2 pt-[max(.5rem,env(safe-area-inset-top))] pl-4">
           <div className="min-w-0 flex-1">
             <DialogTitle className="truncate text-base font-bold text-white">{name || "Card"}</DialogTitle>
             <DialogDescription className={caption ? "truncate text-xs text-white/70" : "sr-only"}>{caption || "Card picture"}</DialogDescription>
@@ -100,7 +101,7 @@ export default function Lightbox({ src, name, caption, onClose }) {
         </div>
 
         {!broken && (
-          <p className="shrink-0 pb-[max(.75rem,env(safe-area-inset-bottom))] text-center text-xs text-white/60" onClick={onClose}>
+          <p className="shrink-0 bg-gradient-to-t from-black/85 via-black/60 to-black/0 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] text-center text-xs text-white/75" onClick={onClose}>
             {zoom ? "Drag to look around · tap to zoom out" : "Tap the picture to zoom"}
           </p>
         )}
