@@ -1,0 +1,96 @@
+// My collection: every card you own, and the binders you make. Saved only in this browser (localStorage).
+//
+// { cards:   [{ id, cardId, setId, lang, name, set, number, setCount, s2, img, link, rarity, style, qty, added }],
+//   binders: [{ id, name, cards: [card entry ids], created }] }
+//
+// "All collection" is not stored: it is simply every card. My Dex is worked out from the cards, grouped by set.
+
+const KEY = "dexCollection";
+export const ALL = "all";
+export const ALL_NAME = "All collection";
+
+export const newId = () => Math.random().toString(36).slice(2, 10);
+const text = (v) => (v == null ? "" : String(v));
+const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
+const norm = (s) => text(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+function cleanCard(c) {
+  return {
+    id: text(c.id) || newId(),
+    cardId: text(c.cardId), setId: text(c.setId), lang: c.lang === "ja" ? "ja" : "en",
+    name: text(c.name), set: text(c.set), number: text(c.number), setCount: Math.max(0, Math.floor(+c.setCount) || 0),
+    s2: text(c.s2), img: text(c.img), link: text(c.link), rarity: text(c.rarity), style: text(c.style),
+    qty: Math.max(1, Math.min(999, Math.floor(+c.qty) || 1)),
+    added: +c.added || Date.now(),
+  };
+}
+
+// Damaged or missing data starts an empty collection instead of breaking the page
+export function loadCollection() {
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(KEY));
+  } catch {}
+  const obj = isObj(saved) ? saved : {};
+  const seen = new Set();
+  const cards = (Array.isArray(obj.cards) ? obj.cards : []).filter(isObj).map(cleanCard).filter((c) => !seen.has(c.id) && seen.add(c.id));
+  const binders = (Array.isArray(obj.binders) ? obj.binders : []).filter(isObj).map((b) => ({
+    id: text(b.id) || newId(),
+    name: text(b.name).trim() || "Binder",
+    cards: [...new Set((Array.isArray(b.cards) ? b.cards : []).map(text))].filter((id) => seen.has(id)),
+    created: +b.created || Date.now(),
+  }));
+  return { cards, binders };
+}
+
+export function saveCollection(collection) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(collection));
+  } catch {}
+}
+
+// The card a label shows. Labels filled by Find card also carry the card's database id and set.
+export function cardFromLabel(it) {
+  const s2 = text(it.s2).trim();
+  return {
+    cardId: text(it.cardId), setId: text(it.setId), lang: it.lang === "ja" ? "ja" : "en",
+    name: text(it.name).trim(), set: text(it.s1).trim(), s2,
+    number: text(it.number) || (s2.match(/#\s*([^\s/·]+)/) || [])[1] || "",
+    setCount: +it.setCount || 0,
+    img: text(it.img), link: text(it.link), rarity: text(it.rarity), style: text(it.style),
+  };
+}
+
+// Same card: the database id when both have one, otherwise the name, set and number typed on the label
+export function sameCard(a, b) {
+  if (a.cardId && b.cardId) return a.cardId === b.cardId && a.lang === b.lang;
+  return norm(a.name) === norm(b.name) && norm(a.set) === norm(b.set) && norm(a.number) === norm(b.number);
+}
+
+// Adding a card you already have counts one more copy
+export function addCard(collection, card) {
+  const found = collection.cards.find((c) => sameCard(c, card));
+  if (found) {
+    const entry = { ...found, qty: Math.min(999, found.qty + 1), img: found.img || card.img, link: found.link || card.link };
+    return { collection: { ...collection, cards: collection.cards.map((c) => (c.id === found.id ? entry : c)) }, entry, again: true };
+  }
+  const entry = cleanCard({ ...card, id: newId(), qty: 1, added: Date.now() });
+  return { collection: { ...collection, cards: [...collection.cards, entry] }, entry, again: false };
+}
+
+export const byNumber = (a, b) => (a.number || "~").localeCompare(b.number || "~", undefined, { numeric: true }) || a.name.localeCompare(b.name);
+
+// My Dex: the cards grouped by set, the set added to most recently first
+export function dexSets(cards) {
+  const groups = new Map();
+  for (const c of cards) {
+    const key = c.setId ? `${c.lang}:${c.setId}` : `name:${norm(c.set)}`;
+    if (!groups.has(key)) groups.set(key, { key, name: c.set || "No set", setId: c.setId, lang: c.lang, total: 0, cards: [], last: 0 });
+    const g = groups.get(key);
+    g.cards.push(c);
+    g.total = Math.max(g.total, c.setCount);
+    g.last = Math.max(g.last, c.added);
+    if (!g.name || g.name === "No set") g.name = c.set || "No set";
+  }
+  return [...groups.values()].map((g) => ({ ...g, cards: g.cards.sort(byNumber) })).sort((a, b) => b.last - a.last);
+}

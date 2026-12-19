@@ -7,7 +7,11 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import FindCard from "./FindCard";
 import LabelEditor from "./LabelEditor";
+import MyBinder from "./MyBinder";
+import MyDex from "./MyDex";
 import Preview from "./Preview";
+import { CardSheet } from "./Collection";
+import { ALL, addCard, cardFromLabel, loadCollection, newId as entryId, sameCard, saveCollection } from "./collection";
 import { Field, SelectField } from "./fields";
 import { labelHTML } from "./label";
 
@@ -82,8 +86,12 @@ export default function App() {
   const [tab, setTab] = useState("labels");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sheet, setSheet] = useState(loadSheet);
-  const [removed, setRemoved] = useState(null); // the last removed label, so it can be brought back
-  const undoTimer = useRef(null);
+  const [toast, setToast] = useState(null); // { text, label, run }: a short message, often with Undo
+  const toastTimer = useRef(null);
+  const [collection, setCollection] = useState(loadCollection);
+  const [binderOpen, setBinderOpen] = useState(null); // the binder open in My Binder
+  const [dexOpen, setDexOpen] = useState(null); // the set open in My Dex
+  const [cardOpen, setCardOpen] = useState(null); // { id, binder }: the card whose details are showing
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
   const wide = useWide();
 
@@ -105,7 +113,21 @@ export default function App() {
     } catch {}
   }, [sheet]);
 
-  useEffect(() => () => clearTimeout(undoTimer.current), []);
+  useEffect(() => saveCollection(collection), [collection]);
+
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  const showToast = (t) => {
+    clearTimeout(toastTimer.current);
+    setToast(t);
+    toastTimer.current = setTimeout(() => setToast(null), 8000);
+  };
+  const pressToast = () => {
+    clearTimeout(toastTimer.current);
+    const run = toast?.run;
+    setToast(null);
+    run?.();
+  };
 
   useEffect(() => {
     const root = document.documentElement.style;
@@ -134,18 +156,79 @@ export default function App() {
   const remove = (it) => {
     const at = items.findIndex((x) => x.id === it.id);
     setItems((list) => list.filter((x) => x.id !== it.id));
-    setRemoved({ item: it, at });
-    clearTimeout(undoTimer.current);
-    undoTimer.current = setTimeout(() => setRemoved(null), 8000);
+    showToast({
+      text: `Removed “${it.name || "label"}”`,
+      label: "Undo",
+      run: () => {
+        setItems((list) => [...list.slice(0, at), it, ...list.slice(at)]);
+        setOpenId(it.id);
+      },
+    });
   };
-  const undo = () => {
-    if (!removed) return;
-    clearTimeout(undoTimer.current);
-    const { item, at } = removed;
-    setItems((list) => [...list.slice(0, at), item, ...list.slice(at)]);
-    setOpenId(item.id);
-    setRemoved(null);
+
+  // ---- My collection (My Binder and My Dex). Saved in this browser only.
+  const owned = (it) => {
+    const card = cardFromLabel(it);
+    return card.name ? collection.cards.find((c) => sameCard(c, card))?.qty || 0 : 0;
   };
+  // A label's card goes into All collection, and My Dex sorts it into its set
+  const collect = (it) => {
+    const card = cardFromLabel(it);
+    if (!card.name) return;
+    const { collection: next, entry, again } = addCard(collection, card);
+    setCollection(next);
+    showToast({
+      text: again ? `You now have ${entry.qty} × “${entry.name}”` : `Added “${entry.name}” to your collection`,
+      ...(collection.binders.length
+        ? { label: "Put in binder", run: () => setCardOpen({ id: entry.id }) }
+        : { label: "View", run: () => { setBinderOpen(ALL); setTab("binder"); } }),
+    });
+  };
+  const updateCard = (id, patch) => setCollection((c) => ({ ...c, cards: c.cards.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
+  const putInBinder = (binderId, cardIds, on = true) =>
+    setCollection((c) => ({
+      ...c,
+      binders: c.binders.map((b) =>
+        b.id !== binderId ? b : { ...b, cards: on ? [...b.cards, ...cardIds.filter((id) => !b.cards.includes(id))] : b.cards.filter((id) => !cardIds.includes(id)) }
+      ),
+    }));
+  const removeCard = (id) => {
+    const at = collection.cards.findIndex((x) => x.id === id);
+    const card = collection.cards[at];
+    if (!card) return;
+    const places = collection.binders.filter((b) => b.cards.includes(id)).map((b) => [b.id, b.cards.indexOf(id)]);
+    setCollection((c) => ({ cards: c.cards.filter((x) => x.id !== id), binders: c.binders.map((b) => ({ ...b, cards: b.cards.filter((x) => x !== id) })) }));
+    setCardOpen(null);
+    showToast({
+      text: `Removed “${card.name}” from your collection`,
+      label: "Undo",
+      run: () =>
+        setCollection((c) =>
+          c.cards.some((x) => x.id === id) ? c : {
+            cards: [...c.cards.slice(0, at), card, ...c.cards.slice(at)],
+            binders: c.binders.map((b) => {
+              const place = places.find(([bid]) => bid === b.id);
+              return place ? { ...b, cards: [...b.cards.slice(0, place[1]), id, ...b.cards.slice(place[1])] } : b;
+            }),
+          }
+        ),
+    });
+  };
+  const createBinder = (name) => {
+    const id = entryId();
+    setCollection((c) => ({ ...c, binders: [...c.binders, { id, name, cards: [], created: Date.now() }] }));
+    return id;
+  };
+  const renameBinder = (id, name) => setCollection((c) => ({ ...c, binders: c.binders.map((b) => (b.id === id ? { ...b, name } : b)) }));
+  const deleteBinder = (id) => setCollection((c) => ({ ...c, binders: c.binders.filter((b) => b.id !== id) }));
+  // A new label filled from a card you own
+  const makeLabel = (card) => {
+    const { name, s2, img, link, cardId, setId, lang, number, setCount } = card;
+    insert({ ...blank(), name, s1: card.set, s2, img, link, cardId, setId, lang, number, setCount, ...(card.rarity && { rarity: card.rarity }), ...(card.style && { style: card.style }) });
+    setCardOpen(null);
+    setTab("labels");
+  };
+  const openCard = cardOpen && collection.cards.find((c) => c.id === cardOpen.id);
   const add = () => {
     insert(blank());
     setTab("labels");
@@ -191,6 +274,8 @@ export default function App() {
           item={it}
           index={i}
           open={openId === it.id}
+          owned={owned(it)}
+          onCollect={() => collect(it)}
           onToggle={() => setOpenId(openId === it.id ? null : it.id)}
           onChange={(patch) => change(it.id, patch)}
           onDuplicate={() => insert({ ...it, id: newId() }, it.id)}
@@ -219,14 +304,19 @@ export default function App() {
     </Card>
   );
 
+  // On a wide screen the preview sits beside the labels, so it needs no tab of its own
+  const current = wide && tab === "preview" ? "labels" : tab;
+  const tabs = [["labels", `Labels (${items.length})`], !wide && ["preview", "Preview"], ["dex", "My Dex"], ["binder", "My Binder"]].filter(Boolean);
+  const bar = current === "labels" || current === "preview"; // Add label and Print only belong with the labels
+
   return (
-    <div className="min-h-dvh pb-24">
+    <div className={bar ? "min-h-dvh pb-24" : "min-h-dvh pb-6"}>
       <header className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
         <div className="foil h-1.5" />
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-3 py-2.5">
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-lg leading-tight font-extrabold sm:text-xl">Slab Label Maker</h1>
-            <p className="truncate text-xs text-muted-foreground">Dexbinder · labels for your ungraded cards</p>
+            <p className="truncate text-xs text-muted-foreground">Dexbinder · labels, binders and your Dex</p>
           </div>
           <Button variant="ghost" size="icon" className="size-11" onClick={toggleTheme} aria-label={dark ? "Light mode" : "Dark mode"}>
             {dark ? <Sun /> : <Moon />}
@@ -235,33 +325,71 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-6xl p-3">
-        {wide ? (
-          <div className="grid grid-cols-2 items-start gap-4">
-            {labels}
-            <div className="sticky top-24 max-h-[calc(100dvh-12rem)] overflow-y-auto">{preview}</div>
-          </div>
-        ) : (
-          <Tabs value={tab} onValueChange={setTab}>
-            <TabsList className="grid h-11! w-full grid-cols-2">
-              <TabsTrigger value="labels">Labels ({items.length})</TabsTrigger>
-              <TabsTrigger value="preview">Preview</TabsTrigger>
-            </TabsList>
-            <TabsContent value="labels">{labels}</TabsContent>
-            <TabsContent value="preview">{preview}</TabsContent>
-          </Tabs>
-        )}
+        <Tabs value={current} onValueChange={setTab}>
+          <TabsList className={`grid h-11! w-full ${tabs.length === 4 ? "grid-cols-4" : "grid-cols-3 lg:max-w-md"}`}>
+            {tabs.map(([value, name]) => (
+              <TabsTrigger key={value} value={value} className="px-1 text-[13px] sm:text-sm">{name}</TabsTrigger>
+            ))}
+          </TabsList>
+          <TabsContent value="labels">
+            {wide ? (
+              <div className="grid grid-cols-2 items-start gap-4">
+                {labels}
+                <div className="sticky top-24 max-h-[calc(100dvh-12rem)] overflow-y-auto">{preview}</div>
+              </div>
+            ) : labels}
+          </TabsContent>
+          {!wide && <TabsContent value="preview">{preview}</TabsContent>}
+          <TabsContent value="dex">
+            <MyDex collection={collection} open={dexOpen} setOpen={setDexOpen} onOpenCard={(id) => setCardOpen({ id })} />
+          </TabsContent>
+          <TabsContent value="binder">
+            <MyBinder
+              collection={collection}
+              open={binderOpen}
+              setOpen={setBinderOpen}
+              onOpenCard={(id, binder) => setCardOpen({ id, binder })}
+              onCreate={createBinder}
+              onRename={renameBinder}
+              onDelete={deleteBinder}
+              onAddCards={(binder, ids) => putInBinder(binder, ids)}
+            />
+          </TabsContent>
+        </Tabs>
       </main>
 
-      {removed && (
-        <div className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-6xl justify-center px-3" role="status" aria-live="polite">
+      {toast && (
+        <div
+          className={`fixed inset-x-0 z-30 mx-auto flex max-w-6xl justify-center px-3 ${bar ? "bottom-[calc(5.5rem+env(safe-area-inset-bottom))]" : "bottom-[calc(1rem+env(safe-area-inset-bottom))]"}`}
+          role="status"
+          aria-live="polite"
+        >
           <div className="flex w-full max-w-md items-center gap-3 rounded-lg bg-foreground py-1.5 pr-1.5 pl-4 text-sm text-background shadow-lg">
-            <span className="min-w-0 flex-1 truncate">Removed “{removed.item.name || "label"}”</span>
-            <Button size="sm" variant="secondary" className="h-9 font-bold" onClick={undo}>Undo</Button>
+            <span className="min-w-0 flex-1 truncate">{toast.text}</span>
+            {toast.label && <Button size="sm" variant="secondary" className="h-9 font-bold" onClick={pressToast}>{toast.label}</Button>}
           </div>
         </div>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur">
+      {openCard && (
+        <CardSheet
+          key={openCard.id}
+          card={openCard}
+          binders={collection.binders}
+          binderId={cardOpen.binder}
+          onClose={() => setCardOpen(null)}
+          onQty={(qty) => updateCard(openCard.id, { qty })}
+          onBinder={(binder, on) => putInBinder(binder, [openCard.id], on)}
+          onLabel={() => makeLabel(openCard)}
+          onRemove={() => removeCard(openCard.id)}
+          onLeaveBinder={() => {
+            putInBinder(cardOpen.binder, [openCard.id], false);
+            setCardOpen(null);
+          }}
+        />
+      )}
+
+      <div hidden={!bar} className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur">
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
           <Button variant="secondary" className="h-12 text-base font-bold" onClick={add}>
             <Plus /> Add label

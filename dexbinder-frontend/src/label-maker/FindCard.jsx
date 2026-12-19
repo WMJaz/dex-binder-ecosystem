@@ -214,7 +214,15 @@ export default function FindCard({ onUse, onClose }) {
     const link = own.trim() ? pasted : { url: pickUrl };
     if (own.trim() ? !link.url : !pick) return setMessage(link.msg || "Pick a card first.");
     // img is cleared when there is no picture, so an older card's picture does not stay
-    const details = pick ? { ...labelFields(pick), name: pick.needsName && typedName ? typedName : pick.name, img: pick.card.image ? `${pick.card.image}/low.webp` : "" } : { img: "" };
+    // cardId, setId, number and setCount let My Dex group the card by its set and count what is missing
+    const c = pick?.card;
+    const details = pick
+      ? {
+          ...labelFields(pick), name: pick.needsName && typedName ? typedName : pick.name, img: c.image ? `${c.image}/low.webp` : "",
+          cardId: c.id, setId: c.set.id, lang: pick.language === "Japanese" ? "ja" : "en", number: String(c.localId),
+          setCount: c.set.cardCount?.total || c.set.cardCount?.official || 0,
+        }
+      : { img: "" };
     onUse({ ...details, link: link.url || "" });
   };
 

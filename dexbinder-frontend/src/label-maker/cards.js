@@ -73,6 +73,15 @@ export async function loadCard(id,lang="en"){
   return {card,year,name,needsName:!pokemon,setName:JA_SETS[card.set.id]?.[0]||card.set.name,language:"Japanese",
     url:pokemon?japaneseURL(card.set.id,name,num(card.localId)):""};
 }
+// Every card of one set, for My Dex (to show the ones you are missing)
+const sets={};
+export function loadSet(setId,lang="en"){
+  const key=lang+":"+setId;
+  return sets[key]||(sets[key]=getJSON("sets/"+encodeURIComponent(setId),lang).then(s=>(s.cards||[]).map(c=>{
+    const image=lang==="ja"?jaPicture(c):c.image;
+    return {cardId:c.id,number:String(c.localId),name:c.name,img:image?`${image}/low.webp`:""};
+  })).catch(e=>{delete sets[key];throw e}));
+}
 // The label fields filled from a picked card
 export function labelFields({card:c,year,name,setName,language}){
   const total=c.set.cardCount&&c.set.cardCount.official;

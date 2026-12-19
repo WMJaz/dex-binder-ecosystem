@@ -1,11 +1,11 @@
-import { ChevronDown, Copy, Search, Trash2 } from "lucide-react";
+import { BookmarkPlus, ChevronDown, Copy, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "cn";
 import { Field, SelectField } from "./fields";
 import { RAR, STYLES, cardLink } from "./label";
 
-export default function LabelEditor({ item, index, open, onToggle, onChange, onDuplicate, onRemove, onFind }) {
+export default function LabelEditor({ item, index, open, owned, onToggle, onChange, onDuplicate, onRemove, onFind, onCollect }) {
   const style = STYLES[item.style] || STYLES.classic;
   const set = (key) => (e) => onChange({ [key]: e.target.value });
   const warning = cardLink(item.link).msg;
@@ -38,6 +38,14 @@ export default function LabelEditor({ item, index, open, onToggle, onChange, onD
           <Button className="col-span-2 h-11 font-bold" onClick={onFind}>
             <Search /> Find card
           </Button>
+          <div className="col-span-2">
+            <Button variant="secondary" className="h-11 w-full font-bold" onClick={onCollect} disabled={!item.name.trim()}>
+              <BookmarkPlus /> Add to my collection
+            </Button>
+            <p className="mt-1 text-center text-xs text-muted-foreground">
+              {!item.name.trim() ? "Fill in the card name first." : owned ? `You have ${owned} in your collection.` : "Goes to My Binder (All collection) and My Dex."}
+            </p>
+          </div>
           <Field className="col-span-2" label="Card name" value={item.name} onChange={set("name")} placeholder="e.g. Umbreon VMAX" />
           <Field className="col-span-2 sm:col-span-1" label="Line 2" value={item.s1} onChange={set("s1")} placeholder="Set name" />
           <Field className="col-span-2 sm:col-span-1" label="Line 3" value={item.s2} onChange={set("s2")} placeholder="Number · year · language" />
