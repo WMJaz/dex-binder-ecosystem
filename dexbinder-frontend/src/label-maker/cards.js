@@ -75,11 +75,13 @@ export async function loadCard(id,lang="en"){
 }
 // Every card of one set, for My Dex (to show the ones you are missing)
 const sets={};
-// Set logos, shown in My Dex: one list for all English sets, asked once. TCGdex has none for Japanese sets.
-// The pictures are kept for offline use like card pictures (sw.js).
+// Set logos and symbols, shown in My Dex: one list for all English sets, asked once: { setId: {logo, symbol} }.
+// TCGdex has no Japanese logos, and new sets can lack one for a while. The pictures are kept for offline use
+// like card pictures (sw.js).
 let logos=null;
 export function loadSetLogos(){
-  return logos||(logos=getJSON("sets").then(list=>Object.fromEntries(list.filter(s=>s.logo).map(s=>[s.id,`${s.logo}.webp`]))).catch(e=>{logos=null;throw e}));
+  return logos||(logos=getJSON("sets").then(list=>Object.fromEntries(list.filter(s=>s.logo||s.symbol)
+    .map(s=>[s.id,{logo:s.logo?`${s.logo}.webp`:"",symbol:s.symbol?`${s.symbol}.webp`:""}]))).catch(e=>{logos=null;throw e}));
 }
 export function loadSet(setId,lang="en"){
   const key=lang+":"+setId;

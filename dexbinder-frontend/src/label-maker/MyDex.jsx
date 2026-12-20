@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -24,16 +24,65 @@ function useSetLogos() {
   }, []);
   return logos;
 }
-const logoOf = (logos, g) => (g.setId && g.lang !== "ja" ? logos[g.setId] || "" : "");
+const artOf = (logos, g) => (g.setId && g.lang !== "ja" ? logos[g.setId] || {} : {});
 
-function SetLogo({ src, className, fallback = null }) {
-  const [bad, setBad] = useState("");
-  if (!src || bad === src) return fallback;
-  return <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBad(src)} className={cn("object-contain", className)} />;
+// The series a set belongs to, from its id (English and Japanese ids), for the name badge
+const SERIES = [
+  [/^(me\d|m\d|m-p$|mbg$|mc$|mep$|mee$)/i, "Mega Evolution"],
+  [/^sv/i, "Scarlet & Violet"],
+  [/^(swsh|s\d|cel25|fut20)/i, "Sword & Shield"],
+  [/^(sm|det1$)/i, "Sun & Moon"],
+  [/^(xy|g1$|dc1$|cp\d)/i, "XY"],
+  [/^(bw|dv1$|ebb$)/i, "Black & White"],
+  [/^(hgss|col1$|l\d|ll$)/i, "HeartGold & SoulSilver"],
+  [/^(pl\d|ru1$)/i, "Platinum"],
+  [/^dp/i, "Diamond & Pearl"],
+  [/^(ex\d|pcg|adv|pop\d|np$)/i, "EX"],
+  [/^(ecard|e\d$)/i, "e-Card"],
+  [/^(neo|si1$)/i, "Neo"],
+  [/^gym/i, "Gym"],
+  [/^(base|pmcg)/i, "Original series"],
+];
+const seriesOf = (setId) => (setId ? SERIES.find(([re]) => re.test(setId))?.[1] || "" : "");
+// Two letters for the badge: a number in the name if it has one (151), else the first letters of two words
+function initials(name) {
+  const words = String(name || "").split(/[\s\-–:&]+/).filter(Boolean);
+  const number = words.find((w) => /^\d+$/.test(w));
+  if (number) return number.slice(0, 3);
+  const letters = words.length > 1 ? words[0][0] + words[1][0] : Array.from(words[0] || "?").slice(0, 2).join("");
+  return letters.toUpperCase();
+}
+
+// The app's own badge for a set with no logo (new sets, Japanese sets, cards typed by hand): never an imitation
+// of an official logo, just the set's name in the app's colors
+function SetBadge({ name, series, big }) {
+  if (!big)
+    return (
+      <span className="flex h-9 w-14 items-center justify-center rounded-lg border-2 border-gold bg-primary text-sm font-extrabold tracking-wide text-primary-foreground">
+        {initials(name)}
+      </span>
+    );
+  return (
+    <span className="mx-auto block w-full max-w-60 rounded-xl border-[3px] border-gold bg-primary px-3 py-2.5 text-center text-primary-foreground">
+      {series && <span className="block text-[10px] font-bold tracking-[0.14em] uppercase opacity-90">{series}</span>}
+      <span className="block text-xl leading-tight font-extrabold break-words">{name}</span>
+    </span>
+  );
+}
+
+// A set's picture: its logo; else its symbol (list only); else the app's badge. A picture that fails to load
+// moves on to the next one.
+function SetArt({ art, name, setId, big }) {
+  const [bad, setBad] = useState({});
+  const fail = (src) => () => setBad((b) => ({ ...b, [src]: true }));
+  const img = (src, className) => <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onError={fail(src)} className={cn("object-contain", className)} />;
+  if (art.logo && !bad[art.logo]) return img(art.logo, big ? "mx-auto h-20 w-full max-w-60" : "h-10 w-16");
+  if (!big && art.symbol && !bad[art.symbol]) return img(art.symbol, "size-8");
+  return <SetBadge name={name} series={seriesOf(setId)} big={big} />;
 }
 
 // One set: the cards you have, and (when the set is known to the card database) the ones you are missing
-function SetPage({ group, logo, query, onBack, onOpenCard, onOpenMissing }) {
+function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
   const [missing, setMissing] = useState(false);
   const [full, setFull] = useState({ state: "idle", list: [] });
   const have = group.cards.length;
@@ -74,7 +123,7 @@ function SetPage({ group, logo, query, onBack, onOpenCard, onOpenMissing }) {
         <ChevronLeft className="size-5" /> All sets
       </Button>
       <Card className="gap-3 px-4 py-4 sm:max-w-xl">
-        <SetLogo src={logo} className="mx-auto h-20 w-full max-w-60" />
+        <SetArt key={group.key} art={art} name={group.name} setId={group.setId} big />
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="min-w-0 truncate text-lg leading-tight font-extrabold">
             {group.name} {group.lang === "ja" && <span className="align-middle text-xs font-bold text-muted-foreground">JP</span>}
@@ -112,8 +161,15 @@ export default function MyDex({ collection, query = "", open, setOpen, onOpenCar
   const group = sets.find((g) => g.key === open);
   const copies = collection.cards.reduce((n, c) => n + c.qty, 0);
   const logos = useSetLogos();
+  // A set opens at its top; "All sets" comes back to where you were in the list
+  const listY = useRef(0);
+  const opened = Boolean(group);
+  useLayoutEffect(() => {
+    if (opened) window.scrollTo(0, 0);
+    else if (listY.current) window.scrollTo(0, listY.current);
+  }, [opened]);
 
-  if (group) return <SetPage key={group.key} group={group} logo={logoOf(logos, group)} query={query} onBack={() => setOpen(null)} onOpenCard={onOpenCard} onOpenMissing={onOpenMissing} />;
+  if (group) return <SetPage key={group.key} group={group} art={artOf(logos, group)} query={query} onBack={() => setOpen(null)} onOpenCard={onOpenCard} onOpenMissing={onOpenMissing} />;
   if (query.trim()) return <SearchResults cards={collection.cards} query={query} onOpenCard={onOpenCard} />;
 
   return (
@@ -132,10 +188,10 @@ export default function MyDex({ collection, query = "", open, setOpen, onOpenCar
       <div className="grid gap-2 sm:grid-cols-2">
         {sets.map((g) => (
           <Card key={g.key} className="gap-0 py-0">
-            <button type="button" className="flex items-center gap-3 p-3 text-left" onClick={() => setOpen(g.key)}>
-              {/* The set's logo; a set without one (Japanese, typed by hand) shows a book */}
+            <button type="button" className="flex items-center gap-3 p-3 text-left" onClick={() => ((listY.current = window.scrollY), setOpen(g.key))}>
+              {/* The set's logo; else its symbol; else the app's badge with its initials */}
               <span className="flex h-10 w-16 shrink-0 items-center justify-center" aria-hidden="true">
-                <SetLogo src={logoOf(logos, g)} className="h-10 w-16" fallback={<BookOpen className="size-6 text-muted-foreground/60" />} />
+                <SetArt art={artOf(logos, g)} name={g.name} setId={g.setId} />
               </span>
               <span className="min-w-0 flex-1 space-y-1.5">
                 <span className="flex items-baseline gap-2">
