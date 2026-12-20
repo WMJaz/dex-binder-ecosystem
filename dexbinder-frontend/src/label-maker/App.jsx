@@ -15,7 +15,7 @@ import { ALL, addCard, cardFromLabel, loadCollection, mergeCollection, newId as 
 import BackupDialog from "./BackupDialog";
 import { OfflineInfo, StatusBar, useOnline, useUpdate } from "./OfflineInfo";
 import { NavList, SideMenu } from "./SideMenu";
-import { InstallDialog, useInstalled } from "./Install";
+import { InstallDialog, useInstallState } from "./Install";
 import { fingerprint, keepData, loadBackupInfo, makeBackup, saveBackupInfo, saveToDevice } from "./backup";
 import { Field, SelectField } from "./fields";
 import { labelHTML } from "./label";
@@ -122,7 +122,7 @@ export default function App() {
   const [findId, setFindId] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false); // the phone's slide-out menu
   const [installOpen, setInstallOpen] = useState(false);
-  const installed = useInstalled();
+  const install = useInstallState(); // "app" | "installed" | "no"
   const [finding2, setFinding2] = useState(false); // Find card opened from My Collection
   // The view on screen: "labels" or "preview" (Labels tab), "dex" or "binder" (My Collection tab). Kept for next time.
   const [tab, setTab] = useState(loadView);
@@ -545,7 +545,8 @@ export default function App() {
       onBackup={() => setBackupOpen(true)}
       onTheme={toggleTheme}
       onOffline={() => setOfflineInfo(true)}
-      onInstall={installed ? null : () => setInstallOpen(true)}
+      onInstall={() => setInstallOpen(true)}
+      installed={install !== "no"}
     />
   );
 
@@ -630,6 +631,7 @@ export default function App() {
 
       {installOpen && (
         <InstallDialog
+          state={install}
           onClose={() => setInstallOpen(false)}
           onSaveBackup={() => {
             const file = makeBackup({ items, sheet, collection });
@@ -760,15 +762,12 @@ export default function App() {
             if (history.state?.dexMenu) history.back();
             setOfflineInfo(true);
           }}
-          onInstall={
-            installed
-              ? null
-              : () => {
-                  setMenuOpen(false);
-                  if (history.state?.dexMenu) history.back();
-                  setInstallOpen(true);
-                }
-          }
+          installed={install !== "no"}
+          onInstall={() => {
+            setMenuOpen(false);
+            if (history.state?.dexMenu) history.back();
+            setInstallOpen(true);
+          }}
         />
       </SideMenu>
     )}

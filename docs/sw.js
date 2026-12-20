@@ -42,8 +42,9 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate" && req.url.startsWith(self.registration.scope) && /\/(index\.html)?$/.test(url.pathname)) {
     event.respondWith(openPage(req));
   } else if (FILES.filter((f) => f !== "index.html").map(at).includes(url.origin + url.pathname)) {
-    // icons and manifest. index.html fetched by the page itself (the update check) always goes to the internet
-    event.respondWith(cacheFirst(req, SHELL, 20, false));
+    // icons and manifest: the internet first (so a changed icon or manifest arrives), the saved copy offline.
+    // index.html fetched by the page itself (the update check) always goes to the internet
+    event.respondWith(networkFirst(req, SHELL, 20));
   } else if (host === "assets.tcgdex.net") {
     event.respondWith(cacheFirst(req, PICTURES, 600, true));
   } else if (host === "fonts.googleapis.com" || host === "fonts.gstatic.com") {

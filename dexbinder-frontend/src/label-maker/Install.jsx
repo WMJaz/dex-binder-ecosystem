@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Download, MonitorSmartphone, Share } from "lucide-react";
+import { Check, CircleCheck, Download, MonitorSmartphone, Share } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
@@ -7,38 +7,76 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 // Chrome and Edge (Android and computers) offer their own install prompt: it is caught here as soon as the page
 // loads, so the Install button can open it later. iPhone has no prompt: it is Share › Add to Home Screen.
 
+// Is the app installed? Three ways to know, because a browser tab can't simply ask:
+// - running as the installed app (its own window, no browser bars)
+// - a note the installed app leaves in the storage it shares with the browser (Android and computers; not iPhone)
+// - Chrome answering navigator.getInstalledRelatedApps() (the manifest names the app for this)
+// The browser offering its install prompt means it is NOT installed (any more), so the note is removed then.
+const NOTE = "dexInstalled";
 let prompt = null; // the browser's install prompt, when it has offered one
+let related = false;
 const listeners = new Set();
 const tell = () => listeners.forEach((fn) => fn());
+const note = (on) => {
+  try {
+    if (on) localStorage.setItem(NOTE, String(Date.now()));
+    else localStorage.removeItem(NOTE);
+  } catch {}
+};
+const noted = () => {
+  try {
+    return Boolean(localStorage.getItem(NOTE));
+  } catch {
+    return false;
+  }
+};
+const MODES = ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"];
+const standalone = () => MODES.some((m) => window.matchMedia(`(display-mode: ${m})`).matches) || window.navigator.standalone === true;
+
 if (typeof window !== "undefined") {
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault(); // keep it for the Install button instead of the browser's own banner
     prompt = e;
+    related = false;
+    note(false);
     tell();
   });
   window.addEventListener("appinstalled", () => {
     prompt = null;
+    note(true);
     tell();
   });
+  if (standalone()) note(true);
+  navigator.getInstalledRelatedApps?.()
+    .then((apps) => {
+      if (apps?.length) {
+        related = true;
+        note(true);
+        tell();
+      }
+    })
+    .catch(() => {});
 }
 
-const standalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+// "app": you are in the installed app · "installed": installed, opened in the browser · "no": not installed
+export const installState = () => (standalone() ? "app" : related || noted() ? "installed" : "no");
 const iPhone = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
-// Already running as the installed app? Then the menu doesn't offer to install it.
-export function useInstalled() {
-  const [installed, setInstalled] = useState(standalone);
+export function useInstallState() {
+  const [state, setState] = useState(installState);
   useEffect(() => {
-    const list = window.matchMedia("(display-mode: standalone)");
-    const update = () => setInstalled(standalone());
-    list.addEventListener("change", update);
+    const update = () => setState(installState());
+    const lists = MODES.map((m) => window.matchMedia(`(display-mode: ${m})`));
+    lists.forEach((l) => l.addEventListener("change", update));
     listeners.add(update);
+    window.addEventListener("storage", update); // the installed app's note, written in another window
     return () => {
-      list.removeEventListener("change", update);
+      lists.forEach((l) => l.removeEventListener("change", update));
       listeners.delete(update);
+      window.removeEventListener("storage", update);
     };
   }, []);
-  return installed;
+  return state;
 }
 
 const Point = ({ children }) => (
@@ -55,7 +93,8 @@ const Step = ({ n, children }) => (
 );
 
 // The window: what happens when you install, then the way to do it on this device
-export function InstallDialog({ onClose, onSaveBackup }) {
+export function InstallDialog({ state = "no", onClose, onSaveBackup }) {
+  const [again, setAgain] = useState(false); // "Install again", after removing the app
   const [, rerender] = useState(0);
   const [steps, setSteps] = useState(false); // no prompt from the browser: show the menu steps instead
   const [saved, setSaved] = useState(false);
@@ -76,6 +115,44 @@ export function InstallDialog({ onClose, onSaveBackup }) {
     if (outcome === "accepted") setDone(true);
     else rerender((n) => n + 1);
   };
+
+  // Already installed: say so, and how to open it
+  if (state !== "no" && !again && !done) {
+    const inApp = state === "app";
+    return (
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent onOpenAutoFocus={(e) => e.preventDefault()} className="max-h-[92dvh] gap-4 overflow-y-auto p-4 sm:p-6">
+          <div className="space-y-1.5 pr-6">
+            <DialogTitle className="flex items-center gap-2 text-lg font-extrabold">
+              <CircleCheck className="size-5 text-primary" /> Dex-Binder is installed
+            </DialogTitle>
+            <DialogDescription>{inApp ? "You're using the installed app right now." : "It's already installed on this device."}</DialogDescription>
+          </div>
+          <ul className="space-y-1.5">
+            {inApp ? (
+              <>
+                <Point>It works offline and updates itself</Point>
+                <Point>To remove it: long-press its icon (phone), or use the app's menu at the top (computer)</Point>
+              </>
+            ) : (
+              <>
+                <Point>Open it from its icon on your home screen or desktop</Point>
+                <Point>It shares your labels and collection with this browser</Point>
+              </>
+            )}
+          </ul>
+          <div className="grid gap-2">
+            <Button className="h-11 font-bold" onClick={onClose}>Got it</Button>
+            {!inApp && (
+              <Button variant="ghost" className="h-10 text-sm" onClick={() => setAgain(true)}>
+                Removed it? Install again
+              </Button>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -99,6 +176,7 @@ export function InstallDialog({ onClose, onSaveBackup }) {
               <Point>Works offline after you open it once</Point>
               <Point>Your data is safer: Safari's 7-day clean-up doesn't apply to it</Point>
             </ul>
+            <p className="text-sm text-muted-foreground">Already added it? Open Dex-Binder from your home screen. Safari can't tell that it's installed.</p>
             <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
               <p>
                 <b>On iPhone, your data doesn't come with it.</b> The installed app starts empty. Save a backup here first, then restore it in the installed app.
