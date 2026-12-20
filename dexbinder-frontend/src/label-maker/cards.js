@@ -83,9 +83,34 @@ export function loadSetLogos(){
   return logos||(logos=getJSON("sets").then(list=>Object.fromEntries(list.filter(s=>s.logo||s.symbol)
     .map(s=>[s.id,{logo:s.logo?`${s.logo}.webp`:"",symbol:s.symbol?`${s.symbol}.webp`:""}]))).catch(e=>{logos=null;throw e}));
 }
+// One set's full answer from TCGdex, asked once: its card list (loadSet) and its release date (loadSetDates)
+const setAnswers={};
+function getSet(setId,lang){
+  const key=lang+":"+setId;
+  return setAnswers[key]||(setAnswers[key]=getJSON("sets/"+encodeURIComponent(setId),lang).catch(e=>{delete setAnswers[key];throw e}));
+}
+// Release dates of sets, for My Dex's order (newest first): { "en:me06": "2026-11-06" }. A release date never
+// changes, so each is asked once and kept in this browser; after that the order is instant, offline too.
+const DATES="dexSetDates";
+export function savedSetDates(){
+  try{const x=JSON.parse(localStorage.getItem(DATES)||"{}");return x&&typeof x==="object"&&!Array.isArray(x)?x:{}}catch{return {}}
+}
+export async function loadSetDates(groups){
+  const want=groups.filter(g=>g.setId&&!savedSetDates()[g.lang+":"+g.setId]);
+  if(!want.length)return savedSetDates();
+  const found={};
+  for(let i=0;i<want.length;i+=4){ // a few at a time
+    await Promise.all(want.slice(i,i+4).map(g=>getSet(g.setId,g.lang).then(s=>{
+      if(/^\d{4}-\d{2}-\d{2}/.test(s.releaseDate||""))found[g.lang+":"+g.setId]=s.releaseDate.slice(0,10);
+    }).catch(()=>{})));
+  }
+  const all={...savedSetDates(),...found};
+  try{localStorage.setItem(DATES,JSON.stringify(all))}catch{}
+  return all;
+}
 export function loadSet(setId,lang="en"){
   const key=lang+":"+setId;
-  return sets[key]||(sets[key]=getJSON("sets/"+encodeURIComponent(setId),lang).then(s=>(s.cards||[]).map(c=>{
+  return sets[key]||(sets[key]=getSet(setId,lang).then(s=>(s.cards||[]).map(c=>{
     const image=lang==="ja"?jaPicture(c):c.image;
     return {cardId:c.id,number:String(c.localId),name:c.name,img:image?`${image}/low.webp`:""};
   })).catch(e=>{delete sets[key];throw e}));

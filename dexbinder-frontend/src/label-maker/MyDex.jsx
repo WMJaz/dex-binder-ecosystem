@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
-import { loadSet, loadSetLogos } from "./cards";
+import { loadSet, loadSetDates, loadSetLogos, savedSetDates } from "./cards";
 import { dexSets, matchCard } from "./collection";
 import { CardTile, GrowingGrid, Progress, SearchCount, SearchResults } from "./Collection";
 
@@ -24,6 +24,29 @@ function useSetLogos() {
   }, []);
   return logos;
 }
+// ---- Order of the sets: newest release first. Dates come from TCGdex once per set (cards.js); until a set's date
+// is known, and for cards typed by hand, sets go after the dated ones, the most recently added first.
+function useSetOrder(sets) {
+  const [dates, setDates] = useState(savedSetDates);
+  const want = sets.filter((g) => g.setId && !dates[`${g.lang}:${g.setId}`]).map((g) => g.key).join("|");
+  useEffect(() => {
+    if (!want) return;
+    let live = true;
+    loadSetDates(sets).then((all) => live && setDates(all));
+    return () => {
+      live = false;
+    };
+  }, [want]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dateOf = (g) => (g.setId ? dates[`${g.lang}:${g.setId}`] || "" : "");
+  return [...sets].sort((a, b) => {
+    const da = dateOf(a);
+    const db = dateOf(b);
+    if (da && db) return da === db ? a.name.localeCompare(b.name) : db.localeCompare(da);
+    if (da || db) return da ? -1 : 1;
+    return b.last - a.last;
+  });
+}
+
 const artOf = (logos, g) => (g.setId && g.lang !== "ja" ? logos[g.setId] || {} : {});
 
 // The series a set belongs to, from its id (English and Japanese ids), for the name badge
@@ -157,7 +180,7 @@ function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
 }
 
 export default function MyDex({ collection, query = "", open, setOpen, onOpenCard, onOpenMissing }) {
-  const sets = dexSets(collection.cards);
+  const sets = useSetOrder(dexSets(collection.cards));
   const group = sets.find((g) => g.key === open);
   const copies = collection.cards.reduce((n, c) => n + c.qty, 0);
   const logos = useSetLogos();
