@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, ChevronLeft, Eye, Loader2, Search } from "lucide-react";
+import { BookmarkPlus, Camera, ChevronLeft, CircleCheck, Eye, Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -69,7 +69,11 @@ function PageSkeleton() {
 }
 
 // Search TCGdex (free card list), preview on PriceCharting, then "Use this Card"
-export default function FindCard({ onUse, onClose }) {
+// collect (from My Collection): the final button is "Add to My Collection" instead of "Use this Card".
+//   { add(details) -> the card entry (with qty), binder: the binder's name if you are inside one of yours }
+//   The window stays open after adding, so the next card can be searched or scanned straight away.
+export default function FindCard({ onUse, onClose, collect }) {
+  const [added, setAdded] = useState(null); // the last card added to the collection: { name, qty }
   const [lang, setLang] = useState("en"); // "en" English cards, "ja" Japanese cards
   const [scan, setScan] = useState(false); // the Scan tab (works for every language)
   const [text, setText] = useState("");
@@ -223,8 +227,14 @@ export default function FindCard({ onUse, onClose }) {
           setCount: c.set.cardCount?.total || c.set.cardCount?.official || 0,
         }
       : { img: "" };
-    onUse({ ...details, link: link.url || "" });
+    if (!collect) return onUse({ ...details, link: link.url || "" });
+    // My Collection: add it, say so, and get ready for the next card
+    const entry = collect.add({ ...details, link: link.url || "" });
+    setAdded({ name: entry.name, qty: entry.qty });
+    if (scan) scanAgain();
+    else back();
   };
+  const action = collect ? "Add to My Collection" : "Use this Card";
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -235,7 +245,16 @@ export default function FindCard({ onUse, onClose }) {
         <div className="foil h-1.5 shrink-0" />
         <div className="shrink-0 space-y-2 p-3">
           <DialogTitle className="pr-10 text-base font-extrabold">Find card</DialogTitle>
-          <DialogDescription className="sr-only">Search for a card and use it on your label.</DialogDescription>
+          <DialogDescription className="sr-only">{collect ? "Search for a card, or scan it, and add it to your collection." : "Search for a card and use it on your label."}</DialogDescription>
+          {added && (
+            <p className="flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-sm font-semibold text-primary" role="status">
+              <CircleCheck className="size-4 shrink-0" />
+              <span className="min-w-0 truncate">
+                Added {added.name}
+                {collect?.binder ? ` to ${collect.binder}` : ""} · you have {added.qty}
+              </span>
+            </p>
+          )}
           <div className={cn("grid grid-cols-3 gap-1 rounded-lg bg-muted p-1", viewing && "max-sm:hidden")} role="group" aria-label="Find a card by">
             {[["en", "English"], ["ja", "Japanese"]].map(([value, name]) => (
               <Button key={value} type="button" variant={!scan && lang === value ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={!scan && lang === value} onClick={() => changeLang(value)}>
@@ -274,7 +293,7 @@ export default function FindCard({ onUse, onClose }) {
             </Button>
           )}
           <p className="text-xs text-muted-foreground" role="status">
-            {pasted.msg || (pasted.url ? (pick ? "Showing your link. If this is your card, press Use this Card." : "Showing your link. Only the QR link changes; the card details stay as they are.") : message)}
+            {pasted.msg || (pasted.url ? (pick ? `Showing your link. If this is your card, press ${action}.` : "Showing your link. Only the QR link changes; the card details stay as they are.") : message)}
           </p>
         </div>
 
@@ -355,7 +374,18 @@ export default function FindCard({ onUse, onClose }) {
 
         <div hidden={scan && !hits.length && !chosen} className="mt-auto flex shrink-0 flex-col gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:flex-row">
           <Input type="url" className="h-11 text-base md:text-sm" value={own} onChange={(e) => setOwn(e.target.value)} placeholder="Wrong page? Paste the card's link" aria-label="PriceCharting link" />
-          <Button className="h-11 shrink-0 font-bold" disabled={!pick && !own.trim()} onClick={use}>Use this Card</Button>
+          {collect ? (
+            <>
+              {/* The collection needs the card's details, so a pasted link alone is not enough */}
+              <Button className="h-auto min-h-11 shrink-0 flex-col gap-0 py-1.5 font-bold" disabled={!pick} onClick={use}>
+                <span className="flex items-center gap-2"><BookmarkPlus /> {action}</span>
+                {collect.binder && <span className="text-xs font-normal opacity-90">+ {collect.binder}</span>}
+              </Button>
+              {added && <Button variant="secondary" className="h-11 shrink-0 font-bold" onClick={onClose}>Done</Button>}
+            </>
+          ) : (
+            <Button className="h-11 shrink-0 font-bold" disabled={!pick && !own.trim()} onClick={use}>{action}</Button>
+          )}
         </div>
       </DialogContent>
     </Dialog>

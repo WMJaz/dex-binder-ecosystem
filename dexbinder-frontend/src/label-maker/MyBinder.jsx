@@ -60,7 +60,7 @@ function AddCards({ binder, cards, onAdd, onClose }) {
           )}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-          {!cards.length && <p className="text-sm text-muted-foreground">Open a label in the Labels tab and press “Add to my collection” first.</p>}
+          {!cards.length && <p className="text-sm text-muted-foreground">Tap “Find card” at the bottom to add cards to your collection first.</p>}
           {left.length > 0 && !shown.length && <p className="text-sm text-muted-foreground">No card matches “{q}”.</p>}
           <CardGrid>
             {shown.map((c) => <CardTile key={c.id} card={c} selected={chosen.includes(c.id)} onClick={() => toggle(c.id)} />)}
@@ -187,7 +187,7 @@ export default function MyBinder({ collection, open, setOpen, onOpenCard, onCrea
 
       {!list.length && (
         <Card className="items-center gap-1 px-4 text-center text-sm text-muted-foreground">
-          {own ? <p>This binder is empty. Press “Add cards” to fill it from your collection.</p> : <p>No cards yet. Open a label in the Labels tab and press “Add to my collection”.</p>}
+          {own ? <p>This binder is empty. Press “Add cards” to fill it from your collection, or “Find card” below to add a new one.</p> : <p>No cards yet. Tap “Find card” below to add your first one.</p>}
         </Card>
       )}
       {list.length > 0 && !shown.length && <p className="text-sm text-muted-foreground">No card matches “{q}”.</p>}

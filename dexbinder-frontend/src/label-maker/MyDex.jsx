@@ -92,7 +92,7 @@ export default function MyDex({ collection, open, setOpen, onOpenCard }) {
       {!sets.length && (
         <Card className="items-center gap-2 px-4 text-center text-sm text-muted-foreground">
           <BookOpen className="size-8" />
-          <p>Your Dex fills itself. Open a label in the Labels tab and press “Add to my collection”: the card shows up here under its set.</p>
+          <p>Your Dex fills itself. Tap “Find card” below (or “Add to my collection” on a label): each card shows up here under its set.</p>
         </Card>
       )}
       <div className="grid gap-2 sm:grid-cols-2">

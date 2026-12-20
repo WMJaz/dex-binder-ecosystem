@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { DatabaseBackup, Moon, Plus, Printer, Settings2, Sun } from "lucide-react";
+import { DatabaseBackup, Moon, Plus, Printer, Search, Settings2, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -120,6 +120,7 @@ export default function App() {
   const [items, setItems] = useState(loadItems);
   const [openId, setOpenId] = useState(() => items[0]?.id);
   const [findId, setFindId] = useState(null);
+  const [finding2, setFinding2] = useState(false); // Find card opened from My Collection
   // The view on screen: "labels" or "preview" (Labels tab), "dex" or "binder" (My Collection tab). Kept for next time.
   const [tab, setTab] = useState(loadView);
   const lastLabels = useRef(tab === "preview" ? "preview" : "labels"); // each main tab reopens its last view
@@ -305,6 +306,23 @@ export default function App() {
   };
   const openCard = cardOpen && collection.cards.find((c) => c.id === cardOpen.id);
 
+  // Find card from My Collection: the card goes to All collection and My Dex, and into the binder you are in (if it is
+  // one of yours). The window stays open, so cards can be added quickly one after another: colRef always holds the
+  // latest collection, so a quick second add never counts from an old copy.
+  const colRef = useRef(collection);
+  colRef.current = collection;
+  const intoBinder = tab === "binder" && binderOpen && binderOpen !== ALL ? collection.binders.find((b) => b.id === binderOpen) : null;
+  const addFound = (details) => {
+    const { collection: next, entry } = addCard(colRef.current, cardFromLabel(details));
+    const result = intoBinder
+      ? { ...next, binders: next.binders.map((b) => (b.id === intoBinder.id && !b.cards.includes(entry.id) ? { ...b, cards: [...b.cards, entry.id] } : b)) }
+      : next;
+    colRef.current = result;
+    setCollection(result);
+    keepData();
+    return entry;
+  };
+
   // ---- Backup. A reminder shows once you have a collection and it changed since the last backup.
   const print = useMemo(() => fingerprint({ items, collection }), [items, collection]);
   const unsaved = !backupInfo || backupInfo.print !== print;
@@ -435,12 +453,11 @@ export default function App() {
 
   // Two main tabs, each with a switch for its two views. On a wide screen the preview sits beside the labels.
   const section = tab === "dex" || tab === "binder" ? "collection" : "labels";
-  const bar = section === "labels"; // Add label and Print only belong with the labels
   const cardCount = collection.cards.reduce((n, c) => n + c.qty, 0);
   const openSection = (s) => setTab(s === "labels" ? lastLabels.current : lastCollection.current);
 
   return (
-    <div className={bar ? "min-h-dvh pb-24" : "min-h-dvh pb-6"}>
+    <div className="min-h-dvh pb-24">
       <header className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
         <StatusBar online={online} update={update} onInfo={() => setOfflineInfo(true)} />
         <div className="foil h-1.5" />
@@ -501,7 +518,7 @@ export default function App() {
 
       {toast && (
         <div
-          className={`fixed inset-x-0 z-30 mx-auto flex max-w-6xl justify-center px-3 ${bar ? "bottom-[calc(5.5rem+env(safe-area-inset-bottom))]" : "bottom-[calc(1rem+env(safe-area-inset-bottom))]"}`}
+          className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-6xl justify-center px-3"
           role="status"
           aria-live="polite"
         >
@@ -545,16 +562,33 @@ export default function App() {
         />
       )}
 
-      <div hidden={!bar} className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur">
-        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
-          <Button variant="secondary" className="h-12 text-base font-bold" onClick={add}>
-            <Plus /> Add label
-          </Button>
-          <Button className="h-12 text-base font-bold" disabled={!items.length} onClick={() => window.print()}>
-            <Printer /> Print ({count})
-          </Button>
-        </div>
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur">
+        {section === "labels" ? (
+          <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+            <Button variant="secondary" className="h-12 text-base font-bold" onClick={add}>
+              <Plus /> Add label
+            </Button>
+            <Button className="h-12 text-base font-bold" disabled={!items.length} onClick={() => window.print()}>
+              <Printer /> Print ({count})
+            </Button>
+          </div>
+        ) : (
+          // My Collection: the same Find card window (Scan is inside it), ending with "Add to My Collection"
+          <div className="mx-auto max-w-6xl p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+            <Button className="h-12 w-full text-base font-bold sm:mx-auto sm:flex sm:max-w-md" disabled={!online} onClick={() => setFinding2(true)}>
+              <Search /> Find card
+            </Button>
+            {!online && <p className="mt-1 text-center text-xs text-muted-foreground">Find card needs internet.</p>}
+          </div>
+        )}
       </div>
+
+      {finding2 && (
+        <FindCard
+          onClose={() => setFinding2(false)}
+          collect={{ add: addFound, binder: intoBinder?.name }}
+        />
+      )}
 
       {finding && (
         <FindCard
