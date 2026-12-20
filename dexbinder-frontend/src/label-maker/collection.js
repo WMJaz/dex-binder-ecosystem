@@ -20,6 +20,8 @@ function cleanCard(c) {
     cardId: text(c.cardId), setId: text(c.setId), lang: c.lang === "ja" ? "ja" : "en",
     name: text(c.name), set: text(c.set), number: text(c.number), setCount: Math.max(0, Math.floor(+c.setCount) || 0),
     s2: text(c.s2), img: text(c.img), link: text(c.link), rarity: text(c.rarity), style: text(c.style),
+    // Card info shown in the card window (older cards fill these in the first time they are opened online)
+    rarityName: text(c.rarityName), year: text(c.year), illustrator: text(c.illustrator),
     qty: Math.max(1, Math.min(999, Math.floor(+c.qty) || 1)),
     added: +c.added || Date.now(),
   };
@@ -83,6 +85,7 @@ export function cardFromLabel(it) {
     number: text(it.number) || (s2.match(/#\s*([^\s/·]+)/) || [])[1] || "",
     setCount: +it.setCount || 0,
     img: text(it.img), link: text(it.link), rarity: text(it.rarity), style: text(it.style),
+    rarityName: text(it.rarityName), year: text(it.year), illustrator: text(it.illustrator),
   };
 }
 
@@ -96,7 +99,10 @@ export function sameCard(a, b) {
 export function addCard(collection, card) {
   const found = collection.cards.find((c) => sameCard(c, card));
   if (found) {
-    const entry = { ...found, qty: Math.min(999, found.qty + 1), img: found.img || card.img, link: found.link || card.link };
+    const entry = {
+      ...found, qty: Math.min(999, found.qty + 1), img: found.img || card.img, link: found.link || card.link,
+      rarityName: found.rarityName || card.rarityName || "", year: found.year || card.year || "", illustrator: found.illustrator || card.illustrator || "",
+    };
     return { collection: { ...collection, cards: collection.cards.map((c) => (c.id === found.id ? entry : c)) }, entry, again: true };
   }
   const entry = cleanCard({ ...card, id: newId(), qty: 1, added: Date.now() });

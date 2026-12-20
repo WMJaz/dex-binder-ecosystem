@@ -96,8 +96,14 @@ export function cardDetails(pick,typedName=""){
   const c=pick.card;
   return {...labelFields(pick),name:pick.needsName&&typedName?typedName:pick.name,img:c.image?`${c.image}/low.webp`:"",
     cardId:c.id,setId:c.set.id,lang:pick.language==="Japanese"?"ja":"en",number:String(c.localId),
-    setCount:c.set.cardCount?.total||c.set.cardCount?.official||0,link:pick.url||""};
+    setCount:c.set.cardCount?.total||c.set.cardCount?.official||0,link:pick.url||"",
+    rarityName:rarityName(c.rarity),year:String(pick.year||""),illustrator:String(c.illustrator||"")};
 }
+// "special illustration rare" → "Special Illustration Rare"
+export const rarityName=r=>String(r||"").replace(/(^|\s)\p{Ll}/gu,m=>m.toUpperCase());
+// The rarity's name from the label's short code (cards saved before rarity names were kept)
+const CODE_NAME=Object.fromEntries(Object.entries(RARITY).reverse().map(([n,c])=>[c,n]));
+export const rarityFromCode=code=>CODE_NAME[code]?rarityName(CODE_NAME[code]):"";
 // The label fields filled from a picked card
 function labelFields({card:c,year,name,setName,language}){
   const total=c.set.cardCount&&c.set.cardCount.official;

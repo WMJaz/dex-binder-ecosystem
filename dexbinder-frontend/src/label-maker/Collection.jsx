@@ -9,7 +9,8 @@ import { Input } from "@/components/ui/input";
 import Lightbox from "./Lightbox";
 import { PricePage } from "./PricePage";
 import { TabLoading } from "./LoadingScreen";
-import { MarketPrices } from "./MarketPrices";
+import { MarketPrices, loadPricing } from "./MarketPrices";
+import { rarityFromCode } from "./cards";
 
 // A card's picture with a loading shimmer. No picture (or a broken one) shows the name instead.
 // faded: a card you don't own (My Dex). Only the picture is faded, so its loading spinner still shows clearly
@@ -164,9 +165,59 @@ function CardGrid({ children }) {
 // missing: the card is not in your collection yet (from My Dex's missing cards). Then there are no copies or binders,
 //   and the main button adds it: { place, have, ready (its details have loaded), error, onAdd }.
 // note: a short message on top, e.g. right after a missing card was added.
-export function CardSheet({ card, binders = [], binderId, online = true, missing, note, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder }) {
+// When a card came into your collection: "Dec 21, 2026, 5:36 AM"
+const addedAt = (t) => (t ? new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "");
+
+// The card's info: set, number, year, rarity, language, illustrator and (cards you own) when you added it.
+// Cards saved before these were kept get them from the short line ("#238/191 · 2024 · English") and the
+// rarity code; rows with nothing to say are left out.
+function CardFacts({ card, owned }) {
+  const parts = String(card.s2 || "").split("·").map((p) => p.trim()).filter(Boolean);
+  const facts = [
+    ["Set", card.set],
+    ["Number", parts.find((p) => p.startsWith("#")) || (card.number ? `#${card.number}` : "")],
+    ["Year", card.year || parts.find((p) => /^\d{4}$/.test(p))],
+    ["Rarity", card.rarityName || rarityFromCode(card.rarity)],
+    ["Language", parts.find((p) => /^(English|Japanese)$/i.test(p)) || (card.cardId ? (card.lang === "ja" ? "Japanese" : "English") : "")],
+    ["Illustrator", card.illustrator],
+    ["Added", owned ? addedAt(card.added) : ""],
+  ].filter(([, v]) => v);
+  if (!facts.length) return null;
+  return (
+    <div className="space-y-1.5">
+      <p className="text-xs font-semibold text-muted-foreground">Card info</p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg border bg-card px-3 py-2.5 text-sm">
+        {facts.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-muted-foreground">{k}</dt>
+            <dd className="min-w-0 font-semibold break-words">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+export function CardSheet({ card, binders = [], binderId, online = true, missing, note, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo }) {
   const [confirm, setConfirm] = useState(false);
   const [zoom, setZoom] = useState(false);
+  // A card saved before rarity names and illustrators were kept: look them up once (the same answer the
+  // TCGplayer and Cardmarket tabs use) and save them with the card
+  useEffect(() => {
+    if (missing || !onInfo || !online || !card.cardId || (card.illustrator && card.rarityName)) return;
+    let live = true;
+    loadPricing(card.cardId, card.lang)
+      .then(({ info = {} }) => {
+        const patch = {};
+        if (!card.illustrator && info.illustrator) patch.illustrator = info.illustrator;
+        if (!card.rarityName && info.rarityName) patch.rarityName = info.rarityName;
+        if (live && Object.keys(patch).length) onInfo(patch);
+      })
+      .catch(() => {}); // offline or not found: the info shows what is already known
+    return () => {
+      live = false;
+    };
+  }, [card.id, online]); // eslint-disable-line react-hooks/exhaustive-deps
   const [view, setView] = useState("details"); // phone: which tab is on screen
   const [market, setMarket] = useState("price"); // the price page on screen: price (PriceCharting) | tcg | cm
   // A page only loads once it is on screen: on a computer the right side always shows one, on a phone after its tab
@@ -268,6 +319,7 @@ export function CardSheet({ card, binders = [], binderId, online = true, missing
                   <CircleCheck className="size-4 shrink-0" /> {note}
                 </p>
               )}
+              <CardFacts card={card} owned={!missing} />
               {missing ? (
                 <div className="space-y-3">
                   <div className="space-y-0.5 text-sm">

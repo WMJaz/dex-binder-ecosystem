@@ -3,6 +3,7 @@ import { ExternalLink, RefreshCw, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { TabLoading } from "./LoadingScreen";
+import { rarityName } from "./cards";
 
 // TCGplayer and Cardmarket prices of a card, drawn by the app.
 // Neither site lets other apps show its pages inside them (they send "frame-ancestors 'self'" / "X-Frame-Options:
@@ -41,14 +42,15 @@ function readPricing(pricing) {
   return { tcgplayer, cardmarket };
 }
 
-function loadPricing(cardId, lang = "en") {
+export function loadPricing(cardId, lang = "en") {
   const key = `${lang}/${cardId}`;
   if (asked[key] && Date.now() - asked[key].at < FRESH) return asked[key].answer;
   const answer = fetch(`${API}${lang}/cards/${encodeURIComponent(cardId)}`)
     .then((r) => {
-      if (r.status === 404) return { tcgplayer: null, cardmarket: null };
+      if (r.status === 404) return { tcgplayer: null, cardmarket: null, info: {} };
       if (!r.ok) throw new Error(r.status);
-      return r.json().then((c) => readPricing(c.pricing));
+      // the same answer also has the card's rarity and illustrator (the card window fills in older cards with them)
+      return r.json().then((c) => ({ ...readPricing(c.pricing), info: { rarityName: rarityName(c.rarity), illustrator: String(c.illustrator || "") } }));
     })
     .catch((e) => {
       delete asked[key]; // try again next time
