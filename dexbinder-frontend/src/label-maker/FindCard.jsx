@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { BookmarkPlus, Camera, ChevronLeft, CircleCheck, Eye, Loader2, Search } from "lucide-react";
+import { BookmarkPlus, Camera, ChevronLeft, CircleCheck, Eye, Loader2, Search, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import { Select } from "./fields";
-import { cardLink } from "./label";
+import { cardLink, qrSVG } from "./label";
 import { cardDetails, loadCard, loadLists, num, searchCards, setIdOf } from "./cards";
 import { japaneseURL } from "./japan";
 import Scanner from "./Scanner";
 import { TabLoading } from "./LoadingScreen";
+import { MarketPrices } from "./MarketPrices";
+import Lightbox from "./Lightbox";
 
 const OFFLINE = "The card search did not answer. Check your internet, or paste the link below.";
 
@@ -46,11 +48,15 @@ function CardPicture({ src }) {
 }
 
 
-// Search TCGdex (free card list), preview on PriceCharting, then "Use this Card"
+// Search TCGdex (free card list), check the card, then "Use this Card".
+// A picked card has tabs: Details (first) | PriceCharting | TCGplayer | Cardmarket. On a computer the details stay
+// on the left and the three price tabs are on the right. PriceCharting always loads in the background: a label's
+// QR code is always its PriceCharting page (or a link pasted under it), whichever tab is on screen.
+// owned(details): how many of this card you have and in which binders, or null (shown on Details).
 // collect (from My Collection): the final button is "Add to My Collection" instead of "Use this Card".
 //   { add(details) -> the card entry (with qty), binder: the binder's name if you are inside one of yours }
 //   The window stays open after adding, so the next card can be searched or scanned straight away.
-export default function FindCard({ onUse, onClose, collect }) {
+export default function FindCard({ onUse, onClose, collect, owned }) {
   const [added, setAdded] = useState(null); // the last card added to the collection: { name, qty }
   const [lang, setLang] = useState("en"); // "en" English cards, "ja" Japanese cards
   const [scan, setScan] = useState(false); // the Scan tab (works for every language)
@@ -67,10 +73,22 @@ export default function FindCard({ onUse, onClose, collect }) {
   const [message, setMessage] = useState("Type a card name, or choose a set or rarity.");
   const searchNo = useRef(0);
   const pickNo = useRef(0);
+  const [view, setView] = useState("details"); // phone: the tab on screen
+  const [market, setMarket] = useState("price"); // the price page on screen: price (PriceCharting) | tcg | cm
+  const [chosenLang, setChosenLang] = useState("en");
+  const [zoom, setZoom] = useState(false);
+  const [wide] = useState(() => window.matchMedia("(min-width: 640px)").matches);
+  const show = (v) => {
+    setView(v);
+    if (v !== "details") setMarket(v);
+  };
 
   const choose = async (card, language = lang) => {
     const no = ++pickNo.current;
     setChosen(card.id);
+    setChosenLang(language);
+    setView("details");
+    setMarket("price");
     setPick(null);
     setLoadedUrl(null);
     setOwn("");
@@ -81,7 +99,8 @@ export default function FindCard({ onUse, onClose, collect }) {
       setPick(details);
       setMessage(
         details.needsName ? "This card has no Pokédex number, so type its English name below to get the PriceCharting page."
-        : "Check that the page is your card. A list of search results means the link is wrong: paste the right one below."
+        : collect ? "Check that this is your card, then add it."
+        : "Check that this is your card. Its label's QR code opens the PriceCharting page."
       );
     } catch {
       if (no === pickNo.current) setMessage("Could not load that card. Try again.");
@@ -90,6 +109,7 @@ export default function FindCard({ onUse, onClose, collect }) {
 
   const back = () => {
     pickNo.current++;
+    setMarket("price");
     setChosen(null);
     setPick(null);
     setOwn("");
@@ -206,6 +226,93 @@ export default function FindCard({ onUse, onClose, collect }) {
   };
   const action = collect ? "Add to My Collection" : "Use this Card";
 
+  // ---- The tabs of a picked card. A pasted link alone (no card picked) shows only its PriceCharting page.
+  const tabs = Boolean(chosen);
+  const pane = tabs ? view : "price"; // phone
+  const right = tabs ? market : "price"; // computer, and the phone's price tabs
+  const hit = hits.find((c) => c.id === chosen);
+  const details = pick ? cardDetails(pick, typedName) : null;
+  const priceCard = { cardId: chosen, lang: chosenLang, name: details?.name || hit?.en || hit?.name || "", number: pick ? String(pick.card.localId) : hit?.localId };
+  const have = details && owned ? owned(details) : null;
+  const tabClass = (on) => cn("h-9 rounded-full px-1 text-[13px] font-semibold tracking-tight transition-colors", on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted");
+  const MARKETS = [["price", "PriceCharting"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
+
+  const facts = pick && [
+    ["Set", pick.setName],
+    ["Number", `#${pick.card.localId}${pick.card.set?.cardCount?.official && /^\d+$/.test(pick.card.localId) ? `/${pick.card.set.cardCount.official}` : ""}`],
+    ["Year", pick.year],
+    ["Rarity", pick.card.rarity],
+    ["Language", pick.language],
+    ["Illustrator", pick.card.illustrator],
+  ].filter(([, v]) => v);
+
+  const detailsPanel = !pick ? (
+    <div className="relative h-full min-h-72">
+      <TabLoading />
+    </div>
+  ) : (
+    <div className="space-y-3 p-3 sm:p-4">
+      <div className="flex gap-3">
+        {pick.card.image ? (
+          <button
+            type="button"
+            onClick={() => setZoom(true)}
+            className="relative block w-28 shrink-0 cursor-zoom-in self-start overflow-hidden rounded-md border bg-muted"
+            aria-label={`View the picture of ${details.name} bigger`}
+          >
+            <CardPicture key={pick.card.image} src={pick.card.image} />
+            <span className="absolute right-1 bottom-1 rounded-full bg-black/60 p-1 text-white">
+              <ZoomIn className="size-3.5" />
+            </span>
+          </button>
+        ) : (
+          <span className="block w-28 shrink-0 self-start"><CardPicture src="" /></span>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="text-lg leading-tight font-extrabold">{details.name}</p>
+          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+            {facts.map(([k, v]) => (
+              <div key={k} className="contents">
+                <dt className="text-muted-foreground">{k}</dt>
+                <dd className="min-w-0 font-semibold break-words">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+      {have && (
+        <p className="flex items-start gap-2 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground" role="status">
+          <CircleCheck className="mt-0.5 size-4 shrink-0" />
+          You have {have.qty} {have.qty === 1 ? "copy" : "copies"}
+          {have.binders.length ? ` · in ${have.binders.map((b) => `“${b}”`).join(", ")}` : ""}
+        </p>
+      )}
+      {!collect && (
+        <div className="space-y-2 rounded-lg border border-dashed border-input p-3">
+          <p className="text-xs font-semibold text-muted-foreground">Your label will say</p>
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1 text-sm">
+              <p className="font-bold">{details.name || "—"}</p>
+              {details.s1 && <p className="text-muted-foreground">{details.s1}</p>}
+              {details.s2 && <p className="text-muted-foreground">{details.s2}</p>}
+            </div>
+            {preview && <div className="size-20 shrink-0 rounded bg-white p-0.5" aria-label="QR code of the label" role="img" dangerouslySetInnerHTML={{ __html: qrSVG(preview) }} />}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {preview
+              ? `The QR code opens ${pasted.url ? "the PriceCharting link you pasted" : "this card's PriceCharting page"}.`
+              : "No QR code yet: type the card's English name above to get its PriceCharting page."}{" "}
+            {preview && (
+              <button type="button" onClick={() => show("price")} className="font-semibold text-primary underline-offset-2 hover:underline">
+                Check it
+              </button>
+            )}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -317,32 +424,66 @@ export default function FindCard({ onUse, onClose, collect }) {
         )}
 
         {viewing && (
-          <div className="relative min-h-40 flex-1 border-t bg-white">
-            {/* Added only once the address is known, so it loads at its final size */}
-            {preview && (
-              <iframe
-                key={preview}
-                title="PriceCharting page of the card"
-                src={preview}
-                sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                referrerPolicy="no-referrer"
-                // the page reports "loaded" a moment before it draws, so hold the skeleton briefly
-                onLoad={() => setTimeout(setLoadedUrl, 2000, preview)}
-                className="absolute inset-0 h-full w-full border-0"
-              />
+          <div className="flex min-h-0 flex-1 flex-col border-t sm:grid sm:grid-cols-[340px_minmax(0,1fr)]">
+            {/* Phone: Details | PriceCharting | TCGplayer | Cardmarket */}
+            {tabs && (
+              <div role="tablist" aria-label="Show" className="mx-3 mt-2 mb-1 grid shrink-0 grid-cols-[0.8fr_1.25fr_1fr_1.05fr] gap-0.5 rounded-full border bg-card p-1 sm:hidden">
+                {[["details", "Details"], ...MARKETS].map(([v, name]) => (
+                  <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => show(v)} className={tabClass(view === v)}>
+                    {name}
+                  </button>
+                ))}
+              </div>
             )}
-            {pick && !preview ? (
-              <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-neutral-500">
-                {pick.needsName ? "Type the card's English name above to see its PriceCharting page." : "No page to show for this card."}
-              </p>
-            ) : (
-              (!preview || loadedUrl !== preview) && <TabLoading />
-            )}
+            {/* Details: the phone's first tab; on a computer always on the left */}
+            {tabs && <div className={cn("min-h-0 overflow-y-auto sm:border-r", pane === "details" ? "flex-1" : "max-sm:hidden")}>{detailsPanel}</div>}
+            {/* The price pages. PriceCharting stays loaded behind the other tabs: the label's QR code is its page */}
+            <div className={cn("flex min-h-0 flex-1 flex-col", pane === "details" && "max-sm:hidden", !tabs && "sm:col-span-2")}>
+              {tabs && (
+                <div className="hidden shrink-0 border-b p-2 sm:block">
+                  <div role="tablist" aria-label="Prices" className="grid max-w-md grid-cols-3 gap-1 rounded-full border bg-card p-1">
+                    {MARKETS.map(([v, name]) => (
+                      <button key={v} type="button" role="tab" aria-selected={market === v} onClick={() => show(v)} className={tabClass(market === v)}>
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {right !== "price" && (
+                <div className="min-h-0 flex-1">
+                  <MarketPrices key={`${right}-${chosenLang}-${chosen}`} site={right} card={priceCard} active={wide || pane !== "details"} />
+                </div>
+              )}
+              <div className={cn("relative min-h-40 flex-1 bg-white", right !== "price" && "hidden")}>
+                {/* Added only once the address is known, so it loads at its final size */}
+                {preview && (
+                  <iframe
+                    key={preview}
+                    title="PriceCharting page of the card"
+                    src={preview}
+                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                    referrerPolicy="no-referrer"
+                    // the page reports "loaded" a moment before it draws, so hold the loading screen briefly
+                    onLoad={() => setTimeout(setLoadedUrl, 2000, preview)}
+                    className="absolute inset-0 h-full w-full border-0"
+                  />
+                )}
+                {pick && !preview ? (
+                  <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-neutral-500">
+                    {pick.needsName ? "Type the card's English name above to see its PriceCharting page." : "No page to show for this card."}
+                  </p>
+                ) : (
+                  (!preview || loadedUrl !== preview) && <TabLoading />
+                )}
+              </div>
+            </div>
           </div>
         )}
 
         <div hidden={scan && !hits.length && !chosen} className="mt-auto flex shrink-0 flex-col gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:flex-row">
-          <Input type="url" className="h-11 text-base md:text-sm" value={own} onChange={(e) => setOwn(e.target.value)} placeholder="Wrong page? Paste the card's link" aria-label="PriceCharting link" />
+          {/* Fixes the PriceCharting page (and the label's QR code): shown with the PriceCharting tab */}
+          <Input type="url" className={cn("h-11 text-base md:text-sm", tabs && pane !== "price" && "max-sm:hidden", tabs && market !== "price" && "sm:hidden")} value={own} onChange={(e) => setOwn(e.target.value)} placeholder="Wrong page? Paste the card's link" aria-label="PriceCharting link" />
           {collect ? (
             <>
               {/* The collection needs the card's details, so a pasted link alone is not enough */}
@@ -356,6 +497,7 @@ export default function FindCard({ onUse, onClose, collect }) {
             <Button className="h-11 shrink-0 font-bold" disabled={!pick && !own.trim()} onClick={use}>{action}</Button>
           )}
         </div>
+        {zoom && pick && <Lightbox src={`${pick.card.image}/low.webp`} name={details.name} caption={[details.s1, details.s2].filter(Boolean).join(" · ")} onClose={() => setZoom(false)} />}
       </DialogContent>
     </Dialog>
   );

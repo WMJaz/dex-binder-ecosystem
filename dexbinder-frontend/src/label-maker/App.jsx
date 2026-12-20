@@ -414,6 +414,12 @@ export default function App() {
     return entry;
   };
 
+  // Find card's Details: how many of a card you have, and in which of your binders
+  const ownedOf = (details) => {
+    const c = collection.cards.find((x) => sameCard(x, details));
+    return c ? { qty: c.qty, binders: collection.binders.filter((b) => b.cards.includes(c.id)).map((b) => b.name) } : null;
+  };
+
   // ---- Backup. Once you have a collection that changed since the last backup, the Backup button gets a red dot
   // and the Backup window says so at the top.
   const print = useMemo(() => fingerprint({ items, collection }), [items, collection]);
@@ -766,6 +772,7 @@ export default function App() {
       {finding2 && (
         <FindCard
           onClose={() => setFinding2(false)}
+          owned={ownedOf}
           collect={{ add: addFound, binder: intoBinder?.name }}
         />
       )}
@@ -773,6 +780,7 @@ export default function App() {
       {finding && (
         <FindCard
           key={finding.id}
+          owned={ownedOf}
           onClose={() => setFindId(null)}
           onUse={(patch) => {
             change(finding.id, patch);
