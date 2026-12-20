@@ -27,7 +27,12 @@ export function CardImage({ src, name, number, plain }) {
   }
   return (
     <>
-      {state === "loading" && <span className="absolute inset-0 animate-pulse bg-foreground/10" />}
+      {/* Loading: the same spinner as in Find card. The tiny pictures on binder covers only get the shimmer */}
+      {state === "loading" && (
+        <span className="absolute inset-0 flex animate-pulse items-center justify-center bg-foreground/10" role={plain ? undefined : "status"} aria-label={plain ? undefined : "Loading the card picture"}>
+          {!plain && <Loader2 className="size-6 animate-spin text-muted-foreground" />}
+        </span>
+      )}
       <img
         ref={img}
         src={src}
