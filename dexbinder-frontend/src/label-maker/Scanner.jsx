@@ -3,7 +3,7 @@ import { Camera, CheckCircle2, ImageUp, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { cropToCanvas, getScanner, isClear, makeVoter, numbersIn, scannerStatus } from "./scan";
-import { Binder } from "./LoadingScreen";
+import { Binder, TabLoading } from "./LoadingScreen";
 
 const CARD = 63 / 88; // a card is 63 mm wide and 88 mm tall
 const MESSAGE = {
@@ -468,10 +468,8 @@ export default function Scanner({ onResult }) {
         <CheckCircle2 className="size-4 text-green-600" /> Scanner ready ({scanner.current?.cards.toLocaleString()} cards). Works with English and Japanese cards.
       </p>
       {photo ? (
-        <div className="flex h-[min(50dvh,30rem)] w-full flex-col items-center justify-center gap-3 rounded-xl border bg-card p-6 text-center" role="status">
-          <Loader2 className="size-10 animate-spin text-primary" />
-          <p className="text-sm font-bold">Reading your photo…</p>
-          <p className="text-xs text-muted-foreground">Finding the card and looking it up. This takes a few seconds.</p>
+        <div className="relative h-[min(50dvh,30rem)] w-full overflow-hidden rounded-xl border">
+          <TabLoading kind="card" label="Reading your photo" note="Finding the card and looking it up. This takes a few seconds." />
         </div>
       ) : (
         <>

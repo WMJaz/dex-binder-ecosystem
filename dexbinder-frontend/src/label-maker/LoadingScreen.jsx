@@ -143,15 +143,27 @@ function PriceBones() {
     </div>
   );
 }
-export function TabLoading({ kind = "page" }) {
+// A card being read (Scan): a card-shaped bar with a few lines under it
+function CardBones() {
   return (
-    <div role="status" aria-label="Fetching data…" className="absolute inset-0 z-10 overflow-hidden bg-card">
-      {kind === "prices" ? <PriceBones /> : <PageBones />}
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/60">
+    <div className="flex h-full flex-col items-center justify-center gap-3 p-4">
+      <Bar className="aspect-[63/88] h-3/5 max-h-80" />
+      <Bar className="h-4 w-40" />
+      <Bar className="h-3 w-28" />
+    </div>
+  );
+}
+// kind: "page", "prices" or "card". label: the words under the binder. note: a smaller line under them.
+export function TabLoading({ kind = "page", label = "Fetching data", note }) {
+  return (
+    <div role="status" aria-label={`${label}…`} className="absolute inset-0 z-10 overflow-hidden bg-card">
+      {kind === "prices" ? <PriceBones /> : kind === "card" ? <CardBones /> : <PageBones />}
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/60 px-6 text-center">
         <Binder />
-        <p className="dex-dots text-sm font-bold text-white" aria-hidden="true">
-          Fetching data
-        </p>
+        <div className="space-y-1" aria-hidden="true">
+          <p className="dex-dots text-sm font-bold text-white">{label}</p>
+          {note && <p className="text-xs text-white/80">{note}</p>}
+        </div>
       </div>
     </div>
   );
