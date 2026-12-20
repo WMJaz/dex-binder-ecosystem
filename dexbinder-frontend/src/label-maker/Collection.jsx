@@ -175,6 +175,7 @@ function CardFacts({ card, owned }) {
   const parts = String(card.s2 || "").split("·").map((p) => p.trim()).filter(Boolean);
   const facts = [
     ["Set", card.set],
+    ["Name", card.name],
     ["Number", parts.find((p) => p.startsWith("#")) || (card.number ? `#${card.number}` : "")],
     ["Year", card.year || parts.find((p) => /^\d{4}$/.test(p))],
     ["Rarity", card.rarityName || rarityFromCode(card.rarity)],
