@@ -9,6 +9,7 @@ import { cardLink } from "./label";
 import { labelFields, loadCard, loadLists, num, searchCards, setIdOf } from "./cards";
 import { japaneseURL } from "./japan";
 import Scanner from "./Scanner";
+import { PageSkeleton } from "./PricePage";
 
 const OFFLINE = "The card search did not answer. Check your internet, or paste the link below.";
 
@@ -44,29 +45,6 @@ function CardPicture({ src }) {
   );
 }
 
-// Stands in for the PriceCharting page while it loads
-function PageSkeleton() {
-  const bar = "animate-pulse rounded-md bg-muted";
-  return (
-    <div className="absolute inset-0 space-y-3 overflow-hidden bg-card p-3" role="status" aria-label="Loading the card page">
-      <div className={cn(bar, "h-8 w-40")} />
-      <div className={cn(bar, "h-10 w-full")} />
-      <div className={cn(bar, "h-5 w-2/3")} />
-      <div className="flex gap-4">
-        <div className={cn(bar, "aspect-[63/88] w-32 shrink-0")} />
-        <div className="flex-1 space-y-3">
-          <div className={cn(bar, "h-8 w-full max-w-56")} />
-          <div className={cn(bar, "h-8 w-full max-w-44")} />
-          <div className={cn(bar, "h-8 w-full max-w-32")} />
-        </div>
-      </div>
-      <div className="grid grid-cols-3 gap-2">
-        {[1, 2, 3, 4, 5, 6].map((n) => <div key={n} className={cn(bar, "h-14")} />)}
-      </div>
-      <p className="text-center text-xs text-muted-foreground">Loading PriceCharting…</p>
-    </div>
-  );
-}
 
 // Search TCGdex (free card list), preview on PriceCharting, then "Use this Card"
 // collect (from My Collection): the final button is "Add to My Collection" instead of "Use this Card".

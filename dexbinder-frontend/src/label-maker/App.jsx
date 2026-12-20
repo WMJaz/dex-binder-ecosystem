@@ -542,6 +542,7 @@ export default function App() {
           card={openCard}
           binders={collection.binders}
           binderId={cardOpen.binder}
+          online={online}
           onClose={() => setCardOpen(null)}
           onQty={(qty) => updateCard(openCard.id, { qty })}
           onBinder={(binder, on) => putInBinder(binder, [openCard.id], on)}

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Minus, Plus, Tag, Trash2, ZoomIn } from "lucide-react";
+import { ExternalLink, Minus, Plus, Tag, Trash2, WifiOff, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "cn";
 import { Field } from "./fields";
 import { ALL_NAME } from "./collection";
 import Lightbox from "./Lightbox";
+import { PricePage } from "./PricePage";
 
 // A card's picture with a loading shimmer. No picture (or a broken one) shows the name instead.
 export function CardImage({ src, name, number, plain }) {
@@ -64,96 +65,162 @@ export function CardGrid({ children }) {
   return <div className="grid grid-cols-3 gap-x-2.5 gap-y-3 sm:grid-cols-4 lg:grid-cols-6">{children}</div>;
 }
 
-// The details of one card you own: copies, binders, make a label, remove
-export function CardSheet({ card, binders, binderId, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder }) {
+// The details of one card you own, full screen on a phone (like Find card), a big two-column window on a computer.
+// Phone: a strip on top (picture, set, copies), a switch Details | PriceCharting (Details first), and the
+// "Make a label" button at the bottom. Computer: the details on the left, the PriceCharting page on the right.
+export function CardSheet({ card, binders, binderId, online = true, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder }) {
   const [confirm, setConfirm] = useState(false);
   const [zoom, setZoom] = useState(false);
+  const [view, setView] = useState("details");
+  // The page only loads once it is on screen: always on a computer, on a phone after tapping PriceCharting
+  const [wide] = useState(() => window.matchMedia("(min-width: 640px)").matches);
+  const [seen, setSeen] = useState(wide);
   const inside = binders.find((b) => b.id === binderId);
+  const show = (v) => {
+    setView(v);
+    if (v === "price") setSeen(true);
+  };
+
+  const copies = (
+    <div className="flex items-center gap-1">
+      <Button variant="outline" size="icon" className="size-10" disabled={card.qty <= 1} onClick={() => onQty(card.qty - 1)} aria-label="One copy less">
+        <Minus />
+      </Button>
+      <span className="w-9 text-center text-lg font-bold tabular-nums" aria-live="polite">{card.qty}</span>
+      <Button variant="outline" size="icon" className="size-10" disabled={card.qty >= 999} onClick={() => onQty(card.qty + 1)} aria-label="One copy more">
+        <Plus />
+      </Button>
+    </div>
+  );
+  const label = (
+    <Button className="h-12 w-full text-base font-bold" onClick={onLabel}>
+      <Tag /> Make a label for this card
+    </Button>
+  );
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent onOpenAutoFocus={(e) => e.preventDefault()} className="max-h-[92dvh] gap-4 overflow-y-auto p-4 sm:p-6">
-        <div className="flex gap-4 pr-6">
-          {card.img ? (
-            <button
-              type="button"
-              onClick={() => setZoom(true)}
-              className="group relative block aspect-[63/88] w-28 shrink-0 cursor-zoom-in overflow-hidden rounded-md border bg-muted sm:w-36"
-              aria-label={`View the picture of ${card.name} bigger`}
-            >
-              <CardImage key={card.img} src={card.img} name={card.name} number={card.number} />
-              <span className="absolute right-1 bottom-1 rounded-full bg-black/60 p-1 text-white">
-                <ZoomIn className="size-3.5" />
-              </span>
-            </button>
-          ) : (
-            <span className="relative block aspect-[63/88] w-28 shrink-0 overflow-hidden rounded-md border bg-muted sm:w-36">
-              <CardImage src="" name={card.name} number={card.number} />
-            </span>
-          )}
-          <div className="min-w-0 space-y-1">
-            <DialogTitle className="text-lg leading-tight font-extrabold">{card.name}</DialogTitle>
-            <DialogDescription className="text-sm">{card.set || "No set"}</DialogDescription>
-            {card.s2 && <p className="text-xs text-muted-foreground">{card.s2}</p>}
-            {card.link && (
-              <a href={card.link} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-primary underline-offset-4 hover:underline">
-                PriceCharting <ExternalLink className="size-3.5" />
-              </a>
+      <DialogContent
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        className="inset-0 m-auto flex h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:h-[92vh] sm:max-w-5xl sm:rounded-xl"
+      >
+        <div className="foil h-1.5 shrink-0" />
+        <div className="shrink-0 px-4 pt-3 pb-2 pr-12">
+          <DialogTitle className="truncate text-lg leading-tight font-extrabold">{card.name}</DialogTitle>
+          <DialogDescription className="truncate text-sm">{[card.set || "No set", card.s2].filter(Boolean).join(" · ")}</DialogDescription>
+        </div>
+
+        <div className="flex min-h-0 flex-1 flex-col sm:grid sm:grid-cols-[300px_minmax(0,1fr)] sm:border-t">
+          {/* Left: the card and what you do with it */}
+          <div className={cn("flex min-h-0 flex-col gap-3 px-4 pb-3 sm:overflow-y-auto sm:border-r sm:pt-4", view === "price" ? "shrink-0" : "flex-1 overflow-y-auto")}>
+            <div className="flex items-center gap-3 sm:flex-col sm:items-stretch">
+              {card.img ? (
+                <button
+                  type="button"
+                  onClick={() => setZoom(true)}
+                  className="relative block aspect-[63/88] w-20 shrink-0 cursor-zoom-in overflow-hidden rounded-md border bg-muted sm:mx-auto sm:w-full sm:max-w-[220px]"
+                  aria-label={`View the picture of ${card.name} bigger`}
+                >
+                  <CardImage key={card.img} src={card.img} name={card.name} number={card.number} />
+                  <span className="absolute right-1 bottom-1 rounded-full bg-black/60 p-1 text-white">
+                    <ZoomIn className="size-3.5" />
+                  </span>
+                </button>
+              ) : (
+                <span className="relative block aspect-[63/88] w-20 shrink-0 overflow-hidden rounded-md border bg-muted sm:mx-auto sm:w-full sm:max-w-[220px]">
+                  <CardImage src="" name={card.name} number={card.number} />
+                </span>
+              )}
+              <div className="flex min-w-0 flex-1 items-center justify-between gap-2 sm:rounded-lg sm:border sm:p-2 sm:pl-3">
+                <span className="text-sm font-semibold">Copies</span>
+                {copies}
+              </div>
+            </div>
+
+            {/* Phone only: switch between the details and the PriceCharting page */}
+            <div role="tablist" aria-label="Show" className="grid shrink-0 grid-cols-2 gap-1 rounded-full border bg-card p-1 sm:hidden">
+              {[["details", "Details"], ["price", "PriceCharting"]].map(([v, name]) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === v}
+                  onClick={() => show(v)}
+                  className={cn("h-9 rounded-full text-sm font-semibold transition-colors", view === v ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted")}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+
+            <div className={cn("space-y-4", view === "price" && "max-sm:hidden")}>
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-muted-foreground">Binders</p>
+                <label className="flex min-h-10 items-center gap-3 text-sm text-muted-foreground">
+                  <input type="checkbox" checked disabled className="size-5 accent-primary" /> {ALL_NAME} (always)
+                </label>
+                {binders.map((b) => (
+                  <label key={b.id} className="flex min-h-10 items-center gap-3 text-sm">
+                    <input type="checkbox" className="size-5 accent-primary" checked={b.cards.includes(card.id)} onChange={(e) => onBinder(b.id, e.target.checked)} />
+                    <span className="truncate">{b.name}</span>
+                  </label>
+                ))}
+                {!binders.length && <p className="text-xs text-muted-foreground">Make a binder in My Binder to sort your cards.</p>}
+              </div>
+
+              <div className="grid gap-2">
+                <div className="max-sm:hidden">{label}</div>
+                {inside && (
+                  <Button variant="secondary" className="h-11" onClick={onLeaveBinder}>
+                    Take out of “{inside.name}”
+                  </Button>
+                )}
+                {confirm ? (
+                  <div className="space-y-2 rounded-lg border border-destructive/40 p-3">
+                    <p className="text-sm">Remove this card from your collection? It also leaves every binder and My Dex.</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button variant="outline" className="h-11" onClick={() => setConfirm(false)}>Keep it</Button>
+                      <Button variant="destructive" className="h-11 font-bold" onClick={onRemove}>Remove</Button>
+                    </div>
+                  </div>
+                ) : (
+                  <Button variant="ghost" className="h-11 text-destructive" onClick={() => setConfirm(true)}>
+                    <Trash2 /> Remove from collection
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Right (phone: the PriceCharting view): the card's page, only with internet */}
+          <div className={cn("min-h-0 flex-1 flex-col border-t sm:flex sm:border-t-0", view === "price" ? "flex" : "max-sm:hidden")}>
+            {!card.link ? (
+              <p className="m-auto max-w-xs p-6 text-center text-sm text-muted-foreground">No PriceCharting page for this card. Cards found with Find card get one.</p>
+            ) : !online ? (
+              <p className="m-auto max-w-xs p-6 text-center text-sm text-muted-foreground">
+                <WifiOff className="mx-auto mb-2 size-6" />
+                PriceCharting needs internet. It shows here again when you're back online.
+              </p>
+            ) : (
+              <>
+                <div className="min-h-0 flex-1">{seen && <PricePage url={card.link} />}</div>
+                <a
+                  href={card.link}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex min-h-10 shrink-0 items-center justify-end gap-1 border-t px-4 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+                >
+                  Open in browser <ExternalLink className="size-3.5" />
+                </a>
+              </>
             )}
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3 rounded-lg border p-2 pl-3">
-          <span className="text-sm font-semibold">Copies you have</span>
-          <div className="flex items-center gap-1">
-            <Button variant="outline" size="icon" className="size-10" disabled={card.qty <= 1} onClick={() => onQty(card.qty - 1)} aria-label="One copy less">
-              <Minus />
-            </Button>
-            <span className="w-9 text-center text-lg font-bold tabular-nums" aria-live="polite">{card.qty}</span>
-            <Button variant="outline" size="icon" className="size-10" disabled={card.qty >= 999} onClick={() => onQty(card.qty + 1)} aria-label="One copy more">
-              <Plus />
-            </Button>
-          </div>
-        </div>
-
-        <div className="space-y-1">
-          <p className="text-xs font-semibold text-muted-foreground">Binders</p>
-          <label className="flex min-h-10 items-center gap-3 text-sm text-muted-foreground">
-            <input type="checkbox" checked disabled className="size-5 accent-primary" /> {ALL_NAME} (always)
-          </label>
-          {binders.map((b) => (
-            <label key={b.id} className="flex min-h-10 items-center gap-3 text-sm">
-              <input type="checkbox" className="size-5 accent-primary" checked={b.cards.includes(card.id)} onChange={(e) => onBinder(b.id, e.target.checked)} />
-              <span className="truncate">{b.name}</span>
-            </label>
-          ))}
-          {!binders.length && <p className="text-xs text-muted-foreground">Make a binder in My Binder to sort your cards.</p>}
-        </div>
+        {/* Phone: the main action stays at the bottom */}
+        <div className="shrink-0 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:hidden">{label}</div>
 
         {zoom && <Lightbox src={card.img} name={card.name} caption={[card.set, card.s2].filter(Boolean).join(" · ")} onClose={() => setZoom(false)} />}
-
-        <div className="grid gap-2">
-          <Button className="h-11 font-bold" onClick={onLabel}>
-            <Tag /> Make a label for this card
-          </Button>
-          {inside && (
-            <Button variant="secondary" className="h-11" onClick={onLeaveBinder}>
-              Take out of “{inside.name}”
-            </Button>
-          )}
-          {confirm ? (
-            <div className="space-y-2 rounded-lg border border-destructive/40 p-3">
-              <p className="text-sm">Remove this card from your collection? It also leaves every binder and My Dex.</p>
-              <div className="grid grid-cols-2 gap-2">
-                <Button variant="outline" className="h-11" onClick={() => setConfirm(false)}>Keep it</Button>
-                <Button variant="destructive" className="h-11 font-bold" onClick={onRemove}>Remove</Button>
-              </div>
-            </div>
-          ) : (
-            <Button variant="ghost" className="h-11 text-destructive" onClick={() => setConfirm(true)}>
-              <Trash2 /> Remove from collection
-            </Button>
-          )}
-        </div>
       </DialogContent>
     </Dialog>
   );
