@@ -632,6 +632,7 @@ export default function App() {
       {installOpen && (
         <InstallDialog
           state={install}
+          online={online}
           onClose={() => setInstallOpen(false)}
           onSaveBackup={() => {
             const file = makeBackup({ items, sheet, collection });

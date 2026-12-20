@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, CircleCheck, Download, MonitorSmartphone, Share } from "lucide-react";
+import { Check, CircleCheck, Download, MonitorSmartphone, Share, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
@@ -79,6 +79,12 @@ export function useInstallState() {
   return state;
 }
 
+const Offline = ({ children }) => (
+  <p className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="status">
+    <WifiOff className="mt-0.5 size-4 shrink-0" />
+    <span>{children}</span>
+  </p>
+);
 const Point = ({ children }) => (
   <li className="flex gap-2.5 text-sm">
     <Check className="mt-0.5 size-4 shrink-0 text-primary" />
@@ -93,7 +99,9 @@ const Step = ({ n, children }) => (
 );
 
 // The window: what happens when you install, then the way to do it on this device
-export function InstallDialog({ state = "no", onClose, onSaveBackup }) {
+// online: installing needs internet. Offline, Android's Chrome can't build the app and only adds a shortcut
+// (its icon has a small Chrome logo), and on iPhone the new app can't load the first time.
+export function InstallDialog({ state = "no", online = true, onClose, onSaveBackup }) {
   const [again, setAgain] = useState(false); // "Install again", after removing the app
   const [, rerender] = useState(0);
   const [steps, setSteps] = useState(false); // no prompt from the browser: show the menu steps instead
@@ -177,6 +185,7 @@ export function InstallDialog({ state = "no", onClose, onSaveBackup }) {
               <Point>Your data is safer: Safari's 7-day clean-up doesn't apply to it</Point>
             </ul>
             <p className="text-sm text-muted-foreground">Already added it? Open Dex-Binder from your home screen. Safari can't tell that it's installed.</p>
+            {!online && <Offline>Do this with internet: the new app needs it the first time it opens.</Offline>}
             <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
               <p>
                 <b>On iPhone, your data doesn't come with it.</b> The installed app starts empty. Save a backup here first, then restore it in the installed app.
@@ -216,6 +225,7 @@ export function InstallDialog({ state = "no", onClose, onSaveBackup }) {
               <Point>Your labels and collection come with it</Point>
               <Point>Updates itself, and you can uninstall it like any app</Point>
             </ul>
+            {!online && <Offline>Installing needs internet. Offline, your phone only adds a shortcut (its icon has a small Chrome logo), not the app.</Offline>}
             {steps && (
               <div className="space-y-2 rounded-lg border p-3">
                 <p className="text-sm">Your browser isn't offering its install window right now. You can install from its menu:</p>
@@ -233,7 +243,7 @@ export function InstallDialog({ state = "no", onClose, onSaveBackup }) {
 
         <div className="grid gap-2">
           {!apple && !done && !steps && (
-            <Button className="h-12 text-base font-bold" onClick={install}>
+            <Button className="h-12 text-base font-bold" disabled={!online} onClick={install}>
               <Download /> Install
             </Button>
           )}
