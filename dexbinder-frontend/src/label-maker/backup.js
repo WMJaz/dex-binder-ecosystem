@@ -75,7 +75,8 @@ export function loadBackupInfo() {
 
 export function saveBackupInfo(info) {
   try {
-    localStorage.setItem(INFO, JSON.stringify(info));
+    if (info) localStorage.setItem(INFO, JSON.stringify(info));
+    else localStorage.removeItem(INFO);
   } catch {}
 }
 

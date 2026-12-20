@@ -45,7 +45,7 @@ self.addEventListener("fetch", (event) => {
     // icons and manifest. index.html fetched by the page itself (the update check) always goes to the internet
     event.respondWith(cacheFirst(req, SHELL, 20, false));
   } else if (host === "assets.tcgdex.net") {
-    event.respondWith(cacheFirst(req, PICTURES, 1500, true));
+    event.respondWith(cacheFirst(req, PICTURES, 600, true));
   } else if (host === "fonts.googleapis.com" || host === "fonts.gstatic.com") {
     event.respondWith(cacheFirst(req, FONTS, 40, true));
   } else if (host === "api.tcgdex.net" || host === "pokeapi.co") {
@@ -58,7 +58,7 @@ async function openPage(req) {
   if (kept) return kept;
   try {
     const res = await fetch(req);
-    if (res.ok && !res.redirected) (await caches.open(SHELL)).put(PAGE, res.clone());
+    if (res.ok && !res.redirected) keep(SHELL, PAGE, res.clone());
     return res;
   } catch {
     return new Response(
@@ -82,10 +82,7 @@ async function cacheFirst(req, name, max, cors) {
   } catch {
     return fetch(req); // the site refused a readable copy, or there is no internet
   }
-  if (res.ok) {
-    await cache.put(req.url, res.clone());
-    trim(cache, max);
-  }
+  if (res.ok) keep(name, req.url, res.clone(), max);
   return res;
 }
 
@@ -93,16 +90,21 @@ async function networkFirst(req, name, max) {
   const cache = await caches.open(name);
   try {
     const res = await fetch(req);
-    if (res.ok) {
-      await cache.put(req, res.clone());
-      trim(cache, max);
-    }
+    if (res.ok) keep(name, req, res.clone(), max);
     return res;
   } catch (err) {
     const kept = await cache.match(req);
     if (kept) return kept;
     throw err;
   }
+}
+
+// Keeps a copy for offline use. Never waited for: if the device is full, the page still gets its picture or data.
+function keep(name, key, res, max) {
+  caches
+    .open(name)
+    .then((cache) => cache.put(key, res).then(() => max && trim(cache, max)))
+    .catch(() => {});
 }
 
 // The oldest entries go first once a cache holds more than max

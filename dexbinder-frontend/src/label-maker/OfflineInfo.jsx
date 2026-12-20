@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, RefreshCw, Wifi, WifiOff } from "lucide-react";
+import { AlertTriangle, Check, RefreshCw, Wifi, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { checkForUpdate } from "./update";
@@ -89,7 +89,7 @@ export function useUpdate(online) {
 }
 
 // The bar at the very top: offline mode, back online, or a new version
-export function StatusBar({ online, update, onInfo }) {
+export function StatusBar({ online, update, saveError, onInfo, onBackup }) {
   const [back, setBack] = useState(false); // "Back online" shows for a few seconds
   const [wasOffline, setWasOffline] = useState(!online);
   useEffect(() => {
@@ -101,6 +101,19 @@ export function StatusBar({ online, update, onInfo }) {
     return () => clearTimeout(t);
   }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (saveError) {
+    return (
+      <div className="flex items-center gap-2 bg-destructive px-3 py-1.5 text-white" role="alert">
+        <AlertTriangle className="size-4 shrink-0" />
+        <p className="min-w-0 flex-1 text-xs leading-tight">
+          <b>Your latest changes couldn't be saved</b> (this device's storage is full). Save a backup file now.
+        </p>
+        <Button size="sm" variant="secondary" className="h-8 shrink-0 px-3 text-xs font-bold" onClick={onBackup}>
+          Backup
+        </Button>
+      </div>
+    );
+  }
   if (!online) {
     return (
       <div className="flex items-center gap-2 bg-accent px-3 py-1.5 text-accent-foreground" role="status">

@@ -12,7 +12,7 @@ import MyBinder from "./MyBinder";
 import MyDex from "./MyDex";
 import Preview from "./Preview";
 import { CardSheet } from "./Collection";
-import { ALL, addCard, cardFromLabel, loadCollection, mergeCollection, newId as entryId, sameCard, saveCollection } from "./collection";
+import { ALL, addCard, cardFromLabel, loadCollection, mergeCollection, newId as entryId, readSaved, sameCard, saveCollection } from "./collection";
 import BackupDialog from "./BackupDialog";
 import { OfflineInfo, StatusBar, useOnline, useUpdate } from "./OfflineInfo";
 import { fingerprint, keepData, loadBackupInfo, makeBackup, saveBackupInfo } from "./backup";
@@ -60,11 +60,12 @@ function Views({ label, value, onChange, options }) {
 }
 
 function loadItems() {
-  let saved = null;
+  const saved = readSaved("slabLabels", Array.isArray);
+  let first = false; // the very first visit gets two sample labels
   try {
-    saved = JSON.parse(localStorage.getItem("slabLabels"));
+    first = localStorage.getItem("slabLabels") == null && localStorage.getItem("slabLabels-damaged") == null;
   } catch {}
-  return cleanItems(Array.isArray(saved) ? saved : SAMPLES);
+  return cleanItems(saved || (first ? SAMPLES : []));
 }
 // Also used for labels from a backup file
 function cleanItems(list) {
@@ -84,10 +85,7 @@ function cleanItems(list) {
 const SHEET = { w: "70", h: "20", mx: "0.8", my: "0.8", paper: "A4", cut: true };
 const RANGE = { w: [30, 200], h: [10, 60], mx: [0, 10], my: [0, 10] };
 function loadSheet() {
-  try {
-    return cleanSheet(JSON.parse(localStorage.getItem("slabSheet")));
-  } catch {}
-  return SHEET;
+  return cleanSheet(readSaved("slabSheet", (s) => s && typeof s === "object"));
 }
 function cleanSheet(s) {
   if (!s || typeof s !== "object") return SHEET;
@@ -147,19 +145,41 @@ export default function App() {
   const my = measure(sheet.my, "my", 0);
   const round = (x) => Math.round((x + 1e-9) * 10) / 10;
 
-  useEffect(() => {
+  // ---- Saving. Every change is written to this browser at once. If the browser refuses (storage full),
+  // a red bar says so and offers a backup, instead of the change being lost without a word.
+  const failed = useRef({});
+  const [saveError, setSaveError] = useState(false);
+  const saved = (key, ok) => {
+    failed.current[key] = !ok;
+    setSaveError(Object.values(failed.current).some(Boolean));
+  };
+  const store = (key, value) => {
     try {
-      localStorage.setItem("slabLabels", JSON.stringify(items.map(({ id, ...rest }) => rest)));
-    } catch {}
-  }, [items]);
+      localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  useEffect(() => saved("labels", store("slabLabels", items.map(({ id, ...rest }) => rest))), [items]);
+  useEffect(() => saved("sheet", store("slabSheet", sheet)), [sheet]);
+  useEffect(() => saved("collection", saveCollection(collection)), [collection]);
 
+  // The app open twice (the installed app and a browser tab): a change in one shows up in the other,
+  // so the one used last never writes over the other's changes
   useEffect(() => {
-    try {
-      localStorage.setItem("slabSheet", JSON.stringify(sheet));
-    } catch {}
-  }, [sheet]);
-
-  useEffect(() => saveCollection(collection), [collection]);
+    const strip = (list) => JSON.stringify(list.map(({ id, ...rest }) => rest));
+    const onStorage = (e) => {
+      if (e.storageArea !== localStorage) return;
+      const all = e.key === null; // everything was cleared
+      if (all || e.key === "slabLabels") setItems((prev) => { const next = loadItems(); return strip(next) === strip(prev) ? prev : next; });
+      if (all || e.key === "slabSheet") setSheet((prev) => { const next = loadSheet(); return JSON.stringify(next) === JSON.stringify(prev) ? prev : next; });
+      if (all || e.key === "dexCollection") setCollection((prev) => { const next = loadCollection(); return JSON.stringify(next) === JSON.stringify(prev) ? prev : next; });
+      if (all || e.key === "dexBackup") setBackupInfo(loadBackupInfo());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   useEffect(() => {
     if (tab === "labels" || tab === "preview") lastLabels.current = tab;
@@ -335,13 +355,17 @@ export default function App() {
     keepData();
   };
   const restore = (backup, mode) => {
-    const before = { items, sheet, collection };
+    const before = { items, sheet, collection, info: backupInfo };
     const labels = cleanItems(backup.labels);
     if (mode === "replace") {
       setItems(labels);
       setOpenId(labels[0]?.id);
       if (backup.sheet) setSheet(cleanSheet(backup.sheet));
       setCollection(backup.collection);
+      // This device now holds exactly what the backup file holds, so it counts as backed up
+      const info = { at: backup.savedAt ? +backup.savedAt : Date.now(), print: fingerprint({ items: labels, collection: backup.collection }), name: "" };
+      saveBackupInfo(info);
+      setBackupInfo(info);
     } else {
       const have = new Set(items.map(({ id, ...rest }) => JSON.stringify(rest)));
       setItems([...items, ...labels.filter(({ id, ...rest }) => !have.has(JSON.stringify(rest)))]);
@@ -359,6 +383,8 @@ export default function App() {
         setItems(before.items);
         setSheet(before.sheet);
         setCollection(before.collection);
+        setBackupInfo(before.info);
+        saveBackupInfo(before.info);
       },
     });
   };
@@ -451,7 +477,7 @@ export default function App() {
   return (
     <div className="min-h-dvh pb-24">
       <header className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
-        <StatusBar online={online} update={update} onInfo={() => setOfflineInfo(true)} />
+        <StatusBar online={online} update={update} saveError={saveError} onInfo={() => setOfflineInfo(true)} onBackup={() => setBackupOpen(true)} />
         <div className="foil h-1.5" />
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-3 py-2.5">
           <div className="min-w-0 flex-1">

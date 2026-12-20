@@ -27,11 +27,27 @@ function cleanCard(c) {
 
 // Damaged or missing data starts an empty collection instead of breaking the page
 export function loadCollection() {
-  let saved = null;
+  return cleanCollection(readSaved(KEY, (x) => isObj(x)));
+}
+
+// Reads saved data. Data that can't be read is copied to "<key>-damaged" first, so starting fresh never
+// writes over the only copy (it can still be rescued from there).
+export function readSaved(key, ok) {
+  let raw = null;
   try {
-    saved = JSON.parse(localStorage.getItem(KEY));
+    raw = localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+  if (raw == null) return null;
+  try {
+    const value = JSON.parse(raw);
+    if (ok(value)) return value;
   } catch {}
-  return cleanCollection(saved);
+  try {
+    if (localStorage.getItem(`${key}-damaged`) == null) localStorage.setItem(`${key}-damaged`, raw);
+  } catch {}
+  return null;
 }
 
 // Anything that is not a proper card or binder is dropped (also used for backup files)
@@ -48,10 +64,14 @@ export function cleanCollection(saved) {
   return { cards, binders };
 }
 
+// false when the browser refused (usually: storage full)
 export function saveCollection(collection) {
   try {
     localStorage.setItem(KEY, JSON.stringify(collection));
-  } catch {}
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // The card a label shows. Labels filled by Find card also carry the card's database id and set.
