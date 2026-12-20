@@ -10,7 +10,8 @@ import Lightbox from "./Lightbox";
 import { PageSkeleton, PricePage } from "./PricePage";
 
 // A card's picture with a loading shimmer. No picture (or a broken one) shows the name instead.
-export function CardImage({ src, name, number, plain }) {
+// faded: a card you don't own (My Dex). Only the picture is faded, so its loading spinner still shows clearly
+export function CardImage({ src, name, number, plain, faded }) {
   const [state, setState] = useState(src ? "loading" : "none");
   const img = useRef(null);
   useEffect(() => {
@@ -19,7 +20,7 @@ export function CardImage({ src, name, number, plain }) {
   if (state === "none") {
     if (plain) return <span className="foil block size-full opacity-30" />; // too small for a name: a plain card
     return (
-      <span className="flex size-full flex-col items-center justify-center gap-1 p-1.5 text-center">
+      <span className={cn("flex size-full flex-col items-center justify-center gap-1 p-1.5 text-center", faded && "opacity-50")}>
         <span className="line-clamp-3 text-[11px] leading-tight font-bold">{name || "Card"}</span>
         {number && <span className="text-[10px] text-muted-foreground">#{number}</span>}
       </span>
@@ -40,7 +41,7 @@ export function CardImage({ src, name, number, plain }) {
         loading="lazy"
         onLoad={() => setState("ok")}
         onError={() => setState("none")}
-        className={cn("size-full object-contain transition-opacity duration-300", state === "ok" ? "opacity-100" : "opacity-0")}
+        className={cn("size-full object-contain transition-opacity duration-300", state !== "ok" ? "opacity-0" : faded ? "opacity-35 grayscale" : "opacity-100")}
       />
     </>
   );
@@ -53,11 +54,11 @@ export function CardTile({ card, onClick, missing, selected }) {
       <span
         className={cn(
           "relative block aspect-[63/88] w-full overflow-hidden rounded-md border bg-muted",
-          missing && "opacity-35 grayscale",
+          missing && "border-dashed border-muted-foreground/40",
           selected && "ring-3 ring-primary"
         )}
       >
-        <CardImage key={card.img} src={card.img} name={card.name} number={card.number} />
+        <CardImage key={card.img} src={card.img} name={card.name} number={card.number} faded={missing} />
         {card.qty > 1 && <span className="absolute top-1 right-1 rounded-full bg-foreground px-1.5 text-[11px] font-bold text-background">×{card.qty}</span>}
         {selected && <span className="absolute inset-0 flex items-start justify-start bg-primary/15 p-1"><span className="rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground">✓</span></span>}
       </span>
