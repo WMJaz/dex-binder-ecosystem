@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
-import { loadSet, loadSetDates, loadSetLogos, savedSetDates } from "./cards";
+import { loadSet, loadSetDates, loadSetLogos, savedSetDates, savedSetEras } from "./cards";
 import { dexSets, matchCard } from "./collection";
 import { CardTile, GrowingGrid, Progress, SearchCount, SearchResults } from "./Collection";
 
@@ -67,6 +67,19 @@ const SERIES = [
   [/^(base|pmcg)/i, "Original series"],
 ];
 const seriesOf = (setId) => (setId ? SERIES.find(([re]) => re.test(setId))?.[1] || "" : "");
+// The list under era headings: eras in the order of their newest set (the list is already newest first), the
+// sets keep their order inside an era. Sets with no known era (typed by hand) go under "Other sets" at the end.
+function byEra(sets) {
+  const eras = savedSetEras();
+  const groups = new Map();
+  for (const g of sets) {
+    const era = seriesOf(g.setId) || (g.setId && eras[`${g.lang}:${g.setId}`]) || "";
+    if (!groups.has(era)) groups.set(era, []);
+    groups.get(era).push(g);
+  }
+  const named = [...groups].filter(([era]) => era);
+  return groups.has("") ? [...named, ["Other sets", groups.get("")]] : named;
+}
 // Two letters for the badge: a number in the name if it has one (151), else the first letters of two words
 function initials(name) {
   const words = String(name || "").split(/[\s\-–:&]+/).filter(Boolean);
@@ -208,29 +221,34 @@ export default function MyDex({ collection, query = "", open, setOpen, onOpenCar
           <p>Your Dex fills itself. Tap “Find card” below (or “Add to my collection” on a label): each card shows up here under its set.</p>
         </Card>
       )}
-      <div className="grid gap-2 sm:grid-cols-2">
-        {sets.map((g) => (
-          <Card key={g.key} className="gap-0 py-0">
-            <button type="button" className="flex items-center gap-3 p-3 text-left" onClick={() => ((listY.current = window.scrollY), setOpen(g.key))}>
-              {/* The set's logo; else its symbol; else the app's badge with its initials */}
-              <span className="flex h-10 w-16 shrink-0 items-center justify-center" aria-hidden="true">
-                <SetArt art={artOf(logos, g)} name={g.name} setId={g.setId} />
-              </span>
-              <span className="min-w-0 flex-1 space-y-1.5">
-                <span className="flex items-baseline gap-2">
-                  <span className="truncate font-bold">{g.name}</span>
-                  {g.lang === "ja" && <span className="shrink-0 text-[10px] font-bold text-muted-foreground">JP</span>}
-                  <span className="ml-auto shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
-                    {g.total ? `${g.cards.length}/${g.total}` : plural(g.cards.length, "card")}
+      {byEra(sets).map(([era, list]) => (
+        <section key={era} className="space-y-2 pt-1" aria-label={era}>
+          <h2 className="flex items-center gap-2 px-0.5 text-xs font-extrabold tracking-wide text-primary after:h-px after:flex-1 after:bg-border">{era}</h2>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {list.map((g) => (
+              <Card key={g.key} className="gap-0 py-0">
+                <button type="button" className="flex items-center gap-3 p-3 text-left" onClick={() => ((listY.current = window.scrollY), setOpen(g.key))}>
+                  {/* The set's logo; else its symbol; else the app's badge with its initials */}
+                  <span className="flex h-10 w-16 shrink-0 items-center justify-center" aria-hidden="true">
+                    <SetArt art={artOf(logos, g)} name={g.name} setId={g.setId} />
                   </span>
-                </span>
-                {g.total > 0 && <Progress have={g.cards.length} total={g.total} />}
-              </span>
-              <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
-            </button>
-          </Card>
-        ))}
-      </div>
+                  <span className="min-w-0 flex-1 space-y-1.5">
+                    <span className="flex items-baseline gap-2">
+                      <span className="truncate font-bold">{g.name}</span>
+                      {g.lang === "ja" && <span className="shrink-0 text-[10px] font-bold text-muted-foreground">JP</span>}
+                      <span className="ml-auto shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
+                        {g.total ? `${g.cards.length}/${g.total}` : plural(g.cards.length, "card")}
+                      </span>
+                    </span>
+                    {g.total > 0 && <Progress have={g.cards.length} total={g.total} />}
+                  </span>
+                  <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+                </button>
+              </Card>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }

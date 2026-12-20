@@ -92,20 +92,22 @@ function getSet(setId,lang){
 // Release dates of sets, for My Dex's order (newest first): { "en:me06": "2026-11-06" }. A release date never
 // changes, so each is asked once and kept in this browser; after that the order is instant, offline too.
 const DATES="dexSetDates";
-export function savedSetDates(){
-  try{const x=JSON.parse(localStorage.getItem(DATES)||"{}");return x&&typeof x==="object"&&!Array.isArray(x)?x:{}}catch{return {}}
-}
+const ERAS="dexSetEras"; // the era TCGdex names for an English set, for sets the app can't tell from their code
+const saved=(key)=>{try{const x=JSON.parse(localStorage.getItem(key)||"{}");return x&&typeof x==="object"&&!Array.isArray(x)?x:{}}catch{return {}}};
+export const savedSetDates=()=>saved(DATES);
+export const savedSetEras=()=>saved(ERAS);
 export async function loadSetDates(groups){
   const want=groups.filter(g=>g.setId&&!savedSetDates()[g.lang+":"+g.setId]);
   if(!want.length)return savedSetDates();
-  const found={};
+  const found={},eras={};
   for(let i=0;i<want.length;i+=4){ // a few at a time
     await Promise.all(want.slice(i,i+4).map(g=>getSet(g.setId,g.lang).then(s=>{
       if(/^\d{4}-\d{2}-\d{2}/.test(s.releaseDate||""))found[g.lang+":"+g.setId]=s.releaseDate.slice(0,10);
+      if(g.lang==="en"&&s.serie?.name)eras[g.lang+":"+g.setId]=String(s.serie.name);
     }).catch(()=>{})));
   }
   const all={...savedSetDates(),...found};
-  try{localStorage.setItem(DATES,JSON.stringify(all))}catch{}
+  try{localStorage.setItem(DATES,JSON.stringify(all));localStorage.setItem(ERAS,JSON.stringify({...savedSetEras(),...eras}))}catch{}
   return all;
 }
 export function loadSet(setId,lang="en"){
