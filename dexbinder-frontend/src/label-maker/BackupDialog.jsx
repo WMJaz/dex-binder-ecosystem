@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { ChevronLeft, CircleCheck, Download, FileUp, Share2 } from "lucide-react";
+import { AlertCircle, ChevronLeft, CircleCheck, Download, FileUp, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { canSend, readBackup, saveToDevice, when } from "./backup";
@@ -21,7 +21,7 @@ function OtherDevice({ sent }) {
   );
 }
 
-export default function BackupDialog({ summary, info, unsaved, hasData, makeFile, onSaved, onRestore, onClose }) {
+export default function BackupDialog({ summary, info, unsaved, remind, hasData, makeFile, onSaved, onRestore, onClose }) {
   const [done, setDone] = useState(null); // { how: "saved" | "sent", name }
   const [sendError, setSendError] = useState("");
   // Restoring: once a file is picked, only the restore part shows, until Cancel
@@ -162,6 +162,14 @@ export default function BackupDialog({ summary, info, unsaved, hasData, makeFile
             Your labels and collection are saved only in this browser. A backup file keeps them safe, and lets you move them to another device.
           </DialogDescription>
         </div>
+
+        {/* Not backed up: said here, at the top, instead of on the My Collection page */}
+        {remind && !done && (
+          <p className="-mt-2 flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm" role="status">
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
+            {info ? `Your collection changed since your last backup (${when(info.at)}).` : "Your collection isn't backed up yet. Save a backup so you don't lose it."}
+          </p>
+        )}
 
         <section className="space-y-3">
           <div className="rounded-lg bg-muted p-3 text-sm">

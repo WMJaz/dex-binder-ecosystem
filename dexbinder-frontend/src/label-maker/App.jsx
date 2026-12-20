@@ -15,7 +15,7 @@ import { CardSheet } from "./Collection";
 import { ALL, addCard, cardFromLabel, loadCollection, mergeCollection, newId as entryId, sameCard, saveCollection } from "./collection";
 import BackupDialog from "./BackupDialog";
 import { OfflineInfo, StatusBar, useOnline, useUpdate } from "./OfflineInfo";
-import { fingerprint, keepData, loadBackupInfo, makeBackup, saveBackupInfo, when } from "./backup";
+import { fingerprint, keepData, loadBackupInfo, makeBackup, saveBackupInfo } from "./backup";
 import { Field, SelectField } from "./fields";
 import { labelHTML } from "./label";
 
@@ -323,7 +323,8 @@ export default function App() {
     return entry;
   };
 
-  // ---- Backup. A reminder shows once you have a collection and it changed since the last backup.
+  // ---- Backup. Once you have a collection that changed since the last backup, the Backup button gets a red dot
+  // and the Backup window says so at the top.
   const print = useMemo(() => fingerprint({ items, collection }), [items, collection]);
   const unsaved = !backupInfo || backupInfo.print !== print;
   const remind = unsaved && (collection.cards.length > 0 || collection.binders.length > 0);
@@ -361,15 +362,6 @@ export default function App() {
       },
     });
   };
-  const reminder = remind && (
-    <Card className="mb-3 flex-row items-center gap-3 border-primary/30 bg-accent/40 px-3 py-2.5">
-      <DatabaseBackup className="size-5 shrink-0 text-primary" />
-      <p className="min-w-0 flex-1 text-xs">
-        {backupInfo ? `Your collection changed since your last backup (${when(backupInfo.at)}).` : "Your collection is only saved in this browser. Back it up so you don't lose it."}
-      </p>
-      <Button size="sm" className="h-9 shrink-0 font-bold" onClick={() => setBackupOpen(true)}>Back up</Button>
-    </Card>
-  );
   const add = () => {
     insert(blank());
     setTab("labels");
@@ -497,7 +489,6 @@ export default function App() {
           </TabsContent>
           <TabsContent value="collection">
             <Views label="My Collection" value={tab} onChange={setTab} options={[["dex", "My Dex"], ["binder", "My Binder"]]} />
-            {reminder}
             {tab === "dex" ? (
               <MyDex collection={collection} open={dexOpen} setOpen={setDexOpen} onOpenCard={(id) => setCardOpen({ id })} />
             ) : (
@@ -536,6 +527,7 @@ export default function App() {
           summary={{ labels: items.length, cards: collection.cards.reduce((n, c) => n + c.qty, 0), binders: collection.binders.length }}
           info={backupInfo}
           unsaved={unsaved}
+          remind={remind}
           hasData={items.length > 0 || collection.cards.length > 0 || collection.binders.length > 0}
           makeFile={(forSending) => makeBackup({ items, sheet, collection }, forSending)}
           onSaved={backedUp}
