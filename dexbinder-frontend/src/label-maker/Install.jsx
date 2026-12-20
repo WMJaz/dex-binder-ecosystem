@@ -59,7 +59,7 @@ if (typeof window !== "undefined") {
 }
 
 // "app": you are in the installed app · "installed": installed, opened in the browser · "no": not installed
-export const installState = () => (standalone() ? "app" : related || noted() ? "installed" : "no");
+const installState = () => (standalone() ? "app" : related || noted() ? "installed" : "no");
 const iPhone = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
 export function useInstallState() {

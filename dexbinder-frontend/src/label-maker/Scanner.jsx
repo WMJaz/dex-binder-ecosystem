@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, CheckCircle2, ImageUp, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
-import { cropToCanvas, getScanner, isClear, makeVoter, numberBoost, numbersIn, scannerStatus } from "./scan";
+import { cropToCanvas, getScanner, isClear, makeVoter, numbersIn, scannerStatus } from "./scan";
 import { Binder } from "./LoadingScreen";
 
 const CARD = 63 / 88; // a card is 63 mm wide and 88 mm tall

@@ -91,7 +91,7 @@ export function cardDetails(pick,typedName=""){
     setCount:c.set.cardCount?.total||c.set.cardCount?.official||0,link:pick.url||""};
 }
 // The label fields filled from a picked card
-export function labelFields({card:c,year,name,setName,language}){
+function labelFields({card:c,year,name,setName,language}){
   const total=c.set.cardCount&&c.set.cardCount.official;
   const type=String((c.types||[])[0]||"").toLowerCase();
   return {

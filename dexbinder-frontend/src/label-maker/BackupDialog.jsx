@@ -15,7 +15,7 @@ function OtherDevice({ sent }) {
       <p className="font-semibold">To use your collection on another device:</p>
       <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
         {!sent && <li>Send this file to it: by email, Messenger, Google Drive, or a cable.</li>}
-        <li>On that device, open Dex-Binder App and tap <b className="text-foreground">Backup</b> at the top.</li>
+        <li>On that device, open Dex-Binder App, open the menu (☰) and tap <b className="text-foreground">Backup</b>.</li>
         <li>Tap <b className="text-foreground">Choose backup file</b> and pick this file (it may end in .json or .txt).</li>
       </ol>
     </div>
@@ -216,7 +216,7 @@ export default function BackupDialog({ summary, info, unsaved, remind, hasData, 
           </DialogDescription>
         </div>
 
-        {/* Not backed up: said here, at the top, instead of on the My Collection page */}
+        {/* Not backed up: said here, at the top, and with a red dot on Backup in the menu */}
         {remind && !done && (
           <p className="-mt-2 flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm" role="status">
             <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" />

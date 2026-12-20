@@ -330,7 +330,7 @@ export function numbersIn(text) {
 }
 
 // How much a card's printed number and set size agree with what was read
-export function numberBoost(card, nums) {
+function numberBoost(card, nums) {
   const digits = String(card.localId).match(/\d+/);
   if (!digits || !nums) return 0;
   const n = parseInt(digits[0], 10);
@@ -344,7 +344,7 @@ export function numberBoost(card, nums) {
 
 // Matching points with the card's real picture count a lot: 10 or fewer is chance, 100 or more is very likely the card,
 // and the scale goes on to about 250 so a card with twice the points of a look-alike clearly wins
-export const pointsBoost = (points) => (points === undefined ? 0 : 0.5 * Math.max(0, Math.min(1, (points - 10) / 240)));
+const pointsBoost = (points) => (points === undefined ? 0 : 0.5 * Math.max(0, Math.min(1, (points - 10) / 240)));
 
 // Several frames voting. Each frame gives its closest cards; a card's vote is its average score over the frames
 // (a frame that did not list it counts at that frame's lowest listed score). A card number read from the card

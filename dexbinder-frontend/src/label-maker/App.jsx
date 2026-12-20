@@ -125,8 +125,8 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false); // the phone's slide-out menu
   const [installOpen, setInstallOpen] = useState(false);
   const install = useInstallState(); // "app" | "installed" | "no"
-  const [finding2, setFinding2] = useState(false); // Find card opened from My Collection
-  // The view on screen: "labels" or "preview" (Labels tab), "dex" or "binder" (My Collection tab). Kept for next time.
+  const [finding2, setFinding2] = useState(false); // Find card opened from My Dex or My Binder
+  // The page on screen: "labels" or "preview" (Slab Label Maker: Edit / Preview), "dex" (My Dex) or "binder" (My Binder). Kept for next time.
   const [tab, setTab] = useState(loadView);
   const lastLabels = useRef(tab === "preview" ? "preview" : "labels"); // each main tab reopens its last view
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -139,7 +139,7 @@ export default function App() {
   const [cardOpen, setCardOpen] = useState(null); // { id, binder }: the card whose details are showing
   const [busy, setBusy] = useState(null); // the loading screen's message while something big happens
   useEffect(() => hideSplash(), []); // the app is on screen: the opening screen can go
-  const [search, setSearch] = useState(""); // My Collection's search, shared by My Dex and My Binder
+  const [search, setSearch] = useState(""); // The search on My Dex and My Binder (one search for both)
   // The header's height, so My Collection's search bar can stay pinned just under it
   const header = useRef(null);
   useEffect(() => {

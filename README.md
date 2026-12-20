@@ -5,11 +5,14 @@ A personal cert-lookup style app for ungraded Pokémon cards.
 - `dexbinder-backend/` Django + Django REST Framework, SQLite
 - `dexbinder-frontend/` React + Vite
 
-- `docs/index.html` the slab label maker, a single page served by GitHub Pages. It is built from
-  `dexbinder-frontend/src/label-maker/`, so do not edit it by hand:
+- `docs/index.html` the Dex-Binder App (https://wmjaz.github.io/dex-binder-ecosystem/), a single page served by
+  GitHub Pages: My Binder, My Dex, the Slab Label Maker, card prices (PriceCharting, TCGplayer and Cardmarket,
+  via TCGdex), backups and a Trainer name. Everything is saved only in the browser (localStorage), no server.
+  It is built from `dexbinder-frontend/src/label-maker/`, so do not edit it by hand:
   `npm run dev:labels` to work on it, `npm run build:labels` to rebuild it
 - `docs/sw.js`, `docs/manifest.webmanifest` and the icons make it work offline and installable. They are copied
   from `dexbinder-frontend/label-maker/public/` by the same build
+- `docs/scan/` the card scanner's picture index, downloaded the first time Scan is used
 
 ## Run it
 

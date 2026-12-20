@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BookmarkPlus, Camera, ChevronLeft, CircleCheck, Eye, Loader2, Search, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -209,7 +209,7 @@ export default function FindCard({ onUse, onClose, collect, owned }) {
   const preview = pasted.url || pickUrl;
   const viewing = Boolean(chosen || pasted.url); // the page is open below the results
 
-  // a new address starts loading from the beginning, so the skeleton shows again
+  // a new address starts loading from the beginning, so the loading screen shows again
   useEffect(() => setLoadedUrl(null), [preview]);
 
   const use = () => {
@@ -234,6 +234,7 @@ export default function FindCard({ onUse, onClose, collect, owned }) {
   const details = pick ? cardDetails(pick, typedName) : null;
   const priceCard = { cardId: chosen, lang: chosenLang, name: details?.name || hit?.en || hit?.name || "", number: pick ? String(pick.card.localId) : hit?.localId };
   const have = details && owned ? owned(details) : null;
+  const qr = useMemo(() => (preview && !collect ? qrSVG(preview) : ""), [preview, collect]); // drawing a QR code is slow: only when the link changes
   const tabClass = (on) => cn("h-9 rounded-full px-1 text-[13px] font-semibold tracking-tight transition-colors", on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted");
   const MARKETS = [["price", "PriceCharting"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
 
@@ -296,7 +297,7 @@ export default function FindCard({ onUse, onClose, collect, owned }) {
               {details.s1 && <p className="text-muted-foreground">{details.s1}</p>}
               {details.s2 && <p className="text-muted-foreground">{details.s2}</p>}
             </div>
-            {preview && <div className="size-20 shrink-0 rounded bg-white p-0.5" aria-label="QR code of the label" role="img" dangerouslySetInnerHTML={{ __html: qrSVG(preview) }} />}
+            {preview && <div className="size-20 shrink-0 rounded bg-white p-0.5" aria-label="QR code of the label" role="img" dangerouslySetInnerHTML={{ __html: qr }} />}
           </div>
           <p className="text-xs text-muted-foreground">
             {preview

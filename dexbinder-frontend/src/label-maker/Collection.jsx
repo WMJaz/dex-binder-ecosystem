@@ -123,7 +123,7 @@ export function SearchCount({ shown, total, query, onAll }) {
 
 // Big lists: the first cards are drawn at once and the rest as you scroll near them, so 3,000 cards open as
 // fast as 60. resetKey: when it changes (another binder, another search), it starts again from the top.
-export function useGrowing(count, resetKey, step = 60) {
+function useGrowing(count, resetKey, step = 60) {
   const [state, setState] = useState({ key: resetKey, n: step });
   const n = state.key === resetKey ? state.n : step;
   if (state.key !== resetKey) setState({ key: resetKey, n: step });
@@ -153,7 +153,7 @@ export function GrowingGrid({ items, resetKey, children: draw }) {
   );
 }
 
-export function CardGrid({ children }) {
+function CardGrid({ children }) {
   return <div className="grid grid-cols-3 gap-x-2.5 gap-y-3 sm:grid-cols-4 lg:grid-cols-6">{children}</div>;
 }
 

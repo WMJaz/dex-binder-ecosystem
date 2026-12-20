@@ -9,13 +9,13 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 // Rules: letters and numbers only (no spaces or symbols), 3 to 20 characters.
 
 const KEY = "dexTrainer";
-export const MAX = 20;
-export const MIN = 3;
+const MAX = 20;
+const MIN = 3;
 const OK = /^[A-Za-z0-9]{3,20}$/;
 
 export const validTrainer = (name) => typeof name === "string" && OK.test(name);
 // The two letters in the circle
-export const initials = (name) => (name || "").slice(0, 2).toUpperCase();
+const initials = (name) => (name || "").slice(0, 2).toUpperCase();
 
 export function loadTrainer() {
   try {

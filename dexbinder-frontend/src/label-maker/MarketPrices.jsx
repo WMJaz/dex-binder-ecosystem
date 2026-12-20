@@ -10,7 +10,8 @@ import { TabLoading } from "./LoadingScreen";
 // "Open on …" opens the site itself in a new tab.
 
 const API = "https://api.tcgdex.net/v2/";
-const asked = {}; // one request per card, shared by both tabs
+const asked = {}; // one request per card, shared by both tabs: { at, answer }. Asked again after FRESH.
+const FRESH = 30 * 60 * 1000; // the app can stay open for days: prices older than 30 minutes are asked again
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
 const NAMES = { normal: "Normal", holofoil: "Holofoil", reverse: "Reverse holo", reverseholofoil: "Reverse holo", "1steditionholofoil": "1st Edition holo", "1steditionnormal": "1st Edition", unlimitedholofoil: "Unlimited holo", unlimited: "Unlimited" };
@@ -18,7 +19,7 @@ const variantName = (k) => NAMES[k.toLowerCase().replace(/[^a-z0-9]/g, "")] || k
 
 // TCGdex's answer, tidied: { tcgplayer: {unit, updated, productId, variants:[{key,name,market,low,mid,high,directLow}]}|null,
 //   cardmarket: {unit, updated, idProduct, normal:{trend,avg,low,avg1,avg7,avg30}, holo:{…}|null}|null }
-export function readPricing(pricing) {
+function readPricing(pricing) {
   const tp = pricing?.tcgplayer;
   let tcgplayer = null;
   if (tp && typeof tp === "object") {
@@ -40,9 +41,10 @@ export function readPricing(pricing) {
   return { tcgplayer, cardmarket };
 }
 
-export function loadPricing(cardId, lang = "en") {
+function loadPricing(cardId, lang = "en") {
   const key = `${lang}/${cardId}`;
-  return (asked[key] ||= fetch(`${API}${lang}/cards/${encodeURIComponent(cardId)}`)
+  if (asked[key] && Date.now() - asked[key].at < FRESH) return asked[key].answer;
+  const answer = fetch(`${API}${lang}/cards/${encodeURIComponent(cardId)}`)
     .then((r) => {
       if (r.status === 404) return { tcgplayer: null, cardmarket: null };
       if (!r.ok) throw new Error(r.status);
@@ -51,7 +53,9 @@ export function loadPricing(cardId, lang = "en") {
     .catch((e) => {
       delete asked[key]; // try again next time
       throw e;
-    }));
+    });
+  asked[key] = { at: Date.now(), answer };
+  return answer;
 }
 
 function usePricing(card, active) {
