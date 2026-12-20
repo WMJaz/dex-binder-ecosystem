@@ -104,38 +104,31 @@ function Stat({ label, value }) {
   );
 }
 
-function TCGplayerPrices({ data }) {
-  const [pick, setPick] = useState(0);
-  const v = data.variants[Math.min(pick, data.variants.length - 1)];
-  const u = data.unit;
+// Every version (Normal, Holofoil, Reverse holo…) one under the other, like Cardmarket: no switching
+function TCGplayerPart({ v, unit, main }) {
   return (
     <div className="space-y-3">
-      {data.variants.length > 1 && (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Version">
-          {data.variants.map((x, i) => (
-            <button
-              key={x.key}
-              type="button"
-              aria-pressed={x === v}
-              onClick={() => setPick(i)}
-              className={cn("h-8 rounded-full border px-3 text-xs font-semibold", x === v ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted")}
-            >
-              {x.name}
-            </button>
-          ))}
-        </div>
-      )}
       <div>
-        <p className="text-sm text-muted-foreground">Market price{data.variants.length === 1 ? ` · ${v.name}` : ""}</p>
-        <p className="text-3xl font-extrabold tabular-nums">{money(v.market, u)}</p>
-        <p className="text-xs text-muted-foreground">Average of recent sales on TCGplayer</p>
+        <p className="text-sm text-muted-foreground">{main ? `Market price · ${v.name}` : `${v.name} · market price`}</p>
+        <p className={cn("font-extrabold tabular-nums", main ? "text-3xl" : "text-2xl")}>{money(v.market, unit)}</p>
+        {main && <p className="text-xs text-muted-foreground">Average of recent sales on TCGplayer</p>}
       </div>
       <div className="grid grid-cols-3 gap-2">
-        <Stat label="Low" value={money(v.low, u)} />
-        <Stat label="Mid" value={money(v.mid, u)} />
-        <Stat label="High" value={money(v.high, u)} />
+        <Stat label="Low" value={money(v.low, unit)} />
+        <Stat label="Mid" value={money(v.mid, unit)} />
+        <Stat label="High" value={money(v.high, unit)} />
       </div>
-      {isNum(v.directLow) && <p className="text-xs text-muted-foreground">TCGplayer Direct lowest: {money(v.directLow, u)}</p>}
+      {isNum(v.directLow) && <p className="text-xs text-muted-foreground">TCGplayer Direct lowest: {money(v.directLow, unit)}</p>}
+    </div>
+  );
+}
+
+function TCGplayerPrices({ data }) {
+  return (
+    <div className="space-y-5">
+      {data.variants.map((v, i) => (
+        <TCGplayerPart key={v.key} v={v} unit={data.unit} main={i === 0} />
+      ))}
     </div>
   );
 }
