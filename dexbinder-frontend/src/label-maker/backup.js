@@ -1,6 +1,7 @@
 // Backup files: everything saved in this browser (labels, sheet settings, collection, binders) in one .json file,
 // so it can be kept safe and moved to another device.
 import { cleanCollection } from "./collection";
+import { validTrainer } from "./Trainer";
 
 const APP = "dex-binder";
 const VERSION = 1;
@@ -11,10 +12,11 @@ const strip = (items) => items.map(({ id, ...rest }) => rest); // label ids chan
 
 // forSending: phones only let a site share some kinds of files (pictures, videos, PDF, plain text), and .json is not
 // one of them. So a backup that is sent is the same content as a plain .txt file. Restore reads both.
-export function makeBackup({ items, sheet, collection }, forSending = false) {
-  const data = { app: APP, version: VERSION, savedAt: new Date().toISOString(), labels: strip(items), sheet, collection };
+// The Trainer name goes inside, and in the file name, so it is easy to tell whose backup a file is.
+export function makeBackup({ items, sheet, collection, trainer }, forSending = false) {
+  const data = { app: APP, version: VERSION, savedAt: new Date().toISOString(), trainer: trainer || "", labels: strip(items), sheet, collection };
   const d = new Date(data.savedAt);
-  const name = `dex-binder-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+  const name = `dex-binder-backup-${trainer ? `${trainer}-` : ""}${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
   const text = JSON.stringify(data, null, 1);
   return forSending ? new File([text], `${name}.txt`, { type: "text/plain" }) : new File([text], `${name}.json`, { type: "application/json" });
 }
@@ -33,6 +35,7 @@ export async function readBackup(file) {
   const savedAt = new Date(data.savedAt);
   return {
     savedAt: Number.isNaN(+savedAt) ? null : savedAt,
+    trainer: validTrainer(data.trainer) ? data.trainer : "", // older backups have none
     labels: Array.isArray(data.labels) ? data.labels : [],
     sheet: isObj(data.sheet) ? data.sheet : null,
     collection: cleanCollection(data.collection),

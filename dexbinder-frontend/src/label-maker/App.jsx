@@ -17,6 +17,7 @@ import { OfflineInfo, StatusBar, useOnline, useUpdate } from "./OfflineInfo";
 import { NavList, SideMenu } from "./SideMenu";
 import LoadingScreen, { hideSplash } from "./LoadingScreen";
 import { InstallDialog, useInstallState } from "./Install";
+import { TRAINER_KEY, TrainerDialog, loadTrainer, saveTrainer } from "./Trainer";
 import { fingerprint, keepData, loadBackupInfo, makeBackup, saveBackupInfo, saveToDevice } from "./backup";
 import { Field, SelectField } from "./fields";
 import { labelHTML } from "./label";
@@ -150,6 +151,12 @@ export default function App() {
   }, []);
   const [backupOpen, setBackupOpen] = useState(false);
   const [backupInfo, setBackupInfo] = useState(loadBackupInfo); // when the last backup was made
+  const [trainer, setTrainerState] = useState(loadTrainer); // the Trainer name ("" = not set yet)
+  const [trainerOpen, setTrainerOpen] = useState(false);
+  const setTrainer = (name) => {
+    setTrainerState(name);
+    saveTrainer(name);
+  };
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
   const wide = useWide();
   const online = useOnline();
@@ -193,6 +200,7 @@ export default function App() {
       if (all || e.key === "slabSheet") setSheet((prev) => { const next = loadSheet(); return JSON.stringify(next) === JSON.stringify(prev) ? prev : next; });
       if (all || e.key === "dexCollection") setCollection((prev) => { const next = loadCollection(); return JSON.stringify(next) === JSON.stringify(prev) ? prev : next; });
       if (all || e.key === "dexBackup") setBackupInfo(loadBackupInfo());
+      if (all || e.key === TRAINER_KEY) setTrainerState(loadTrainer());
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -418,7 +426,10 @@ export default function App() {
     keepData();
   };
   const restore = (backup, mode) => {
-    const before = { items, sheet, collection, info: backupInfo };
+    const before = { items, sheet, collection, info: backupInfo, trainer };
+    // The Trainer name: Replace takes the backup's. Add keeps this device's, or takes the backup's if there is none.
+    // A backup without a name (made before names existed) leaves it as it is.
+    if (backup.trainer && (mode === "replace" || !trainer)) setTrainer(backup.trainer);
     const labels = cleanItems(backup.labels);
     if (mode === "replace") {
       setItems(labels);
@@ -448,6 +459,7 @@ export default function App() {
         setCollection(before.collection);
         setBackupInfo(before.info);
         saveBackupInfo(before.info);
+        setTrainer(before.trainer);
       },
     });
   };
@@ -554,6 +566,8 @@ export default function App() {
       onOffline={() => setOfflineInfo(true)}
       onInstall={() => setInstallOpen(true)}
       installed={install !== "no"}
+      trainer={trainer}
+      onTrainer={() => setTrainerOpen(true)}
     />
   );
 
@@ -643,9 +657,27 @@ export default function App() {
           online={online}
           onClose={() => setInstallOpen(false)}
           onSaveBackup={() => {
-            const file = makeBackup({ items, sheet, collection });
+            // No Trainer name yet: the Backup window asks for it first
+            if (!trainer) {
+              setInstallOpen(false);
+              setBackupOpen(true);
+              return;
+            }
+            const file = makeBackup({ items, sheet, collection, trainer });
             saveToDevice(file);
             backedUp(file);
+          }}
+        />
+      )}
+
+      {trainerOpen && (
+        <TrainerDialog
+          name={trainer}
+          onClose={() => setTrainerOpen(false)}
+          onSave={(name) => {
+            setTrainer(name);
+            setTrainerOpen(false);
+            showToast({ text: `Hi, Trainer ${name}!` });
           }}
         />
       )}
@@ -657,7 +689,9 @@ export default function App() {
           unsaved={unsaved}
           remind={remind}
           hasData={items.length > 0 || collection.cards.length > 0 || collection.binders.length > 0}
-          makeFile={(forSending) => makeBackup({ items, sheet, collection }, forSending)}
+          trainer={trainer}
+          onTrainer={setTrainer}
+          makeFile={(forSending, name) => makeBackup({ items, sheet, collection, trainer: name || trainer }, forSending)}
           onSaved={backedUp}
           onRestore={(backup, mode) => {
             // Restoring a big collection takes a moment: the loading screen shows first, then the work starts,
@@ -785,6 +819,12 @@ export default function App() {
             setMenuOpen(false);
             if (history.state?.dexMenu) history.back();
             setInstallOpen(true);
+          }}
+          trainer={trainer}
+          onTrainer={() => {
+            setMenuOpen(false);
+            if (history.state?.dexMenu) history.back();
+            setTrainerOpen(true);
           }}
         />
       </SideMenu>

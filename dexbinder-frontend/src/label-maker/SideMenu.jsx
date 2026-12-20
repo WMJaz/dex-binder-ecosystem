@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, ChevronLeft, CircleCheck, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Sun, Tag, WifiOff } from "lucide-react";
 import { cn } from "cn";
+import { TrainerFooter } from "./Trainer";
 
 // The app's pages and settings. The same list is the sidebar on a computer and the slide-out menu on a phone.
-export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, onOffline, onInstall, installed }) {
+export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, onOffline, onInstall, installed, trainer, onTrainer }) {
   const item = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold transition-colors hover:bg-muted";
   const pages = [
     ["labels", "Labels", Tag, counts.labels],
@@ -56,6 +57,8 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
           </button>
         )}
       </div>
+      {/* The very bottom: whose binder this is */}
+      <TrainerFooter name={trainer} onClick={onTrainer} />
     </div>
   );
 }

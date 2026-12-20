@@ -6,6 +6,7 @@ import "./label.css";
 import { registerOffline } from "./update";
 import { saveToDevice } from "./backup";
 import { hideSplash } from "./LoadingScreen";
+import { loadTrainer } from "./Trainer";
 
 // A backup file made straight from what is saved, for when the app itself can't open.
 // It has the same form as a normal backup, so Backup › Choose backup file can restore it.
@@ -18,7 +19,7 @@ function rescue() {
     }
   };
   const labels = read("slabLabels");
-  const data = { app: "dex-binder", version: 1, savedAt: new Date().toISOString(), labels: Array.isArray(labels) ? labels : [], sheet: read("slabSheet"), collection: read("dexCollection") || { cards: [], binders: [] } };
+  const data = { app: "dex-binder", version: 1, savedAt: new Date().toISOString(), trainer: loadTrainer(), labels: Array.isArray(labels) ? labels : [], sheet: read("slabSheet"), collection: read("dexCollection") || { cards: [], binders: [] } };
   const d = new Date();
   const pad = (n) => String(n).padStart(2, "0");
   saveToDevice(new File([JSON.stringify(data, null, 1)], `dex-binder-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`, { type: "application/json" }));

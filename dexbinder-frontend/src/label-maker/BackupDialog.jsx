@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { AlertCircle, ChevronLeft, CircleCheck, Download, FileUp, Share2 } from "lucide-react";
+import { TrainerAvatar, TrainerField, useTrainerField } from "./Trainer";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { canSend, readBackup, saveToDevice, when } from "./backup";
@@ -21,7 +22,8 @@ function OtherDevice({ sent }) {
   );
 }
 
-export default function BackupDialog({ summary, info, unsaved, remind, hasData, makeFile, onSaved, onRestore, onClose }) {
+// trainer: the Trainer name. A backup needs one first (it goes inside the file); restoring does not.
+export default function BackupDialog({ summary, info, unsaved, remind, hasData, trainer, onTrainer, makeFile, onSaved, onRestore, onClose }) {
   const [done, setDone] = useState(null); // { how: "saved" | "sent", name }
   const [sendError, setSendError] = useState("");
   // Restoring: once a file is picked, only the restore part shows, until Cancel
@@ -34,9 +36,11 @@ export default function BackupDialog({ summary, info, unsaved, remind, hasData, 
   // Can this browser send a file with the share menu? (Checked with a small plain-text file, the kind Send uses)
   const sendable = useMemo(() => canSend(new File(["{}"], "dex-binder-backup.txt", { type: "text/plain" })), []);
 
-  const save = () => {
+  const nameField = useTrainerField("");
+  // name: a Trainer name saved just now (the app's own copy is only updated on the next draw)
+  const save = (name) => {
     setSendError("");
-    const file = makeFile();
+    const file = makeFile(false, name);
     saveToDevice(file);
     onSaved(file);
     setDone({ how: "saved", name: file.name });
@@ -119,6 +123,15 @@ export default function BackupDialog({ summary, info, unsaved, remind, hasData, 
               <div className="rounded-lg bg-muted p-3 text-sm">
                 <p className="font-semibold">{backup.savedAt ? `Backup from ${when(backup.savedAt)}` : "Backup file"}</p>
                 <p className="text-muted-foreground">{describe(incoming)}</p>
+                {backup.trainer && (
+                  <p className="mt-2 flex items-center gap-2 border-t pt-2">
+                    <TrainerAvatar name={backup.trainer} className="size-7 text-xs" />
+                    <span>
+                      Trainer: <b>{backup.trainer}</b>
+                      {trainer && trainer !== backup.trainer && hasData && <span className="block text-xs text-muted-foreground">Replace takes this name. Add keeps {trainer}.</span>}
+                    </span>
+                  </p>
+                )}
               </div>
               {hasData ? (
                 <>
@@ -146,6 +159,46 @@ export default function BackupDialog({ summary, info, unsaved, remind, hasData, 
           <Button variant="outline" className="h-12 w-full text-base" onClick={cancel}>
             <ChevronLeft /> Cancel
           </Button>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  // ---- No Trainer name yet: it comes first, since it goes inside the backup. Restoring needs no name
+  // (a backup brings its own).
+  if (!trainer) {
+    const saveName = () => {
+      const name = nameField.check();
+      if (!name) return;
+      onTrainer(name);
+      save(name);
+    };
+    return (
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent onOpenAutoFocus={(e) => e.preventDefault()} className="max-h-[92dvh] gap-4 overflow-y-auto p-4 sm:p-6">
+          {fileInput}
+          <div className="flex justify-center pt-1">
+            <TrainerAvatar name={nameField.value} className="size-14 text-xl" />
+          </div>
+          <div className="space-y-1.5 text-center">
+            <DialogTitle className="text-lg font-extrabold">Add your Trainer name first</DialogTitle>
+            <DialogDescription>Your backup carries your name, so the cards and binders on another device show up as yours.</DialogDescription>
+          </div>
+          <TrainerField field={nameField} onEnter={saveName} />
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" className="h-12" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button className="h-12 font-bold" onClick={saveName}>
+              Save &amp; back up
+            </Button>
+          </div>
+          <div className="border-t pt-3 text-center text-sm text-muted-foreground">
+            Restoring a backup from another device?{" "}
+            <button type="button" onClick={pick} className="font-semibold text-primary underline-offset-2 hover:underline">
+              Choose backup file
+            </button>
+          </div>
         </DialogContent>
       </Dialog>
     );
@@ -202,7 +255,7 @@ export default function BackupDialog({ summary, info, unsaved, remind, hasData, 
             </div>
           ) : (
             <div className="grid gap-2">
-              <Button className="h-12 text-base font-bold" onClick={save}>
+              <Button className="h-12 text-base font-bold" onClick={() => save()}>
                 <Download /> Save backup file
               </Button>
               {sendable && (
