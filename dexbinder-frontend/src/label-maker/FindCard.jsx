@@ -9,7 +9,7 @@ import { cardLink } from "./label";
 import { cardDetails, loadCard, loadLists, num, searchCards, setIdOf } from "./cards";
 import { japaneseURL } from "./japan";
 import Scanner from "./Scanner";
-import { PageSkeleton } from "./PricePage";
+import { TabLoading } from "./LoadingScreen";
 
 const OFFLINE = "The card search did not answer. Check your internet, or paste the link below.";
 
@@ -336,7 +336,7 @@ export default function FindCard({ onUse, onClose, collect }) {
                 {pick.needsName ? "Type the card's English name above to see its PriceCharting page." : "No page to show for this card."}
               </p>
             ) : (
-              (!preview || loadedUrl !== preview) && <PageSkeleton />
+              (!preview || loadedUrl !== preview) && <TabLoading overlay />
             )}
           </div>
         )}

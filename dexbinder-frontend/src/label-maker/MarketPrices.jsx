@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ExternalLink, RefreshCw, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
+import { TabLoading } from "./LoadingScreen";
 
 // TCGplayer and Cardmarket prices of a card, drawn by the app.
 // Neither site lets other apps show its pages inside them (they send "frame-ancestors 'self'" / "X-Frame-Options:
@@ -99,19 +100,6 @@ function Stat({ label, value }) {
   );
 }
 
-function Skeleton() {
-  const bar = "animate-pulse rounded-md bg-muted";
-  return (
-    <div className="space-y-3" role="status" aria-label="Loading prices">
-      <div className={cn(bar, "h-4 w-24")} />
-      <div className={cn(bar, "h-9 w-40")} />
-      <div className="grid grid-cols-3 gap-2">
-        {[1, 2, 3].map((n) => <div key={n} className={cn(bar, "h-14")} />)}
-      </div>
-    </div>
-  );
-}
-
 function TCGplayerPrices({ data }) {
   const [pick, setPick] = useState(0);
   const v = data.variants[Math.min(pick, data.variants.length - 1)];
@@ -194,7 +182,7 @@ export function MarketPrices({ site, card, active, online = true }) {
 
   let body;
   if (!card.cardId) body = <p className="text-sm text-muted-foreground">No {s.name} prices for this card. Cards found with Find card get them.</p>;
-  else if (state.status === "loading" || state.status === "idle") body = <Skeleton />;
+  else if (state.status === "loading" || state.status === "idle") body = <TabLoading />;
   else if (state.status === "error")
     body = online ? (
       <div className="space-y-3">

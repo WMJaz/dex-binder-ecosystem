@@ -98,3 +98,18 @@ export default function LoadingScreen({ show, message = "Loading…", delay = 30
     </div>
   );
 }
+
+// A tab's own loading screen (PriceCharting, TCGplayer, Cardmarket, Find card's preview): the binder animation
+// with "Fetching data…" under it. overlay: covers its box (over a page that is still loading) instead of taking room.
+export function TabLoading({ overlay = false, label = "Fetching data…" }) {
+  return (
+    <div
+      role="status"
+      aria-label={label}
+      className={overlay ? "absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-card" : "flex min-h-72 flex-col items-center justify-center gap-4 py-6"}
+    >
+      <Binder />
+      <p className="text-sm font-semibold text-muted-foreground">{label}</p>
+    </div>
+  );
+}
