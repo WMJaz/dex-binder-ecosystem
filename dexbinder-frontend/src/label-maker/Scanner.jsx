@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, CheckCircle2, Download, ImageUp, Loader2 } from "lucide-react";
+import { Camera, CheckCircle2, ImageUp, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { cropToCanvas, getScanner, isClear, makeVoter, numberBoost, numbersIn, scannerStatus } from "./scan";
+import { Binder } from "./LoadingScreen";
 
 const CARD = 63 / 88; // a card is 63 mm wide and 88 mm tall
 const MESSAGE = {
@@ -437,7 +438,7 @@ export default function Scanner({ onResult }) {
   if (phase === "downloading") {
     const pct = progress?.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : 0;
     return (
-      <Notice icon={<Download />} title="Scanner not downloaded yet" text="Downloading it now. This happens only once, and then it works without downloading again. Keep this window open, and use Wi-Fi if you can.">
+      <Notice icon={<Binder />} title="Downloading the scanner" text="This happens only once, and then it works without downloading again. Keep this window open, and use Wi-Fi if you can.">
         <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
           <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
         </div>

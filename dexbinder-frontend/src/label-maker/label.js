@@ -58,7 +58,20 @@ function qrSVG(text){
   return `<svg viewBox="0 0 ${n+2*m} ${n+2*m}" shape-rendering="crispEdges"><path d="${d}" fill="#000"/></svg>`;
 }
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// A label's finished design is kept until the label changes: drawing QR codes is slow, and the preview and the
+// print sheet ask for every label again and again.
+const designs=new Map();
 export function labelHTML(it,cut){
+  const key=JSON.stringify([cut?1:0,it.style,it.rarity,it.name,it.s1,it.s2,it.note,it.big,it.small,it.link]);
+  let html=designs.get(key);
+  if(html==null){
+    html=drawLabel(it,cut);
+    designs.set(key,html);
+    if(designs.size>1000)designs.delete(designs.keys().next().value); // the oldest goes
+  }
+  return html;
+}
+function drawLabel(it,cut){
   const st=STYLES[it.style]||STYLES.classic;
   const vars=`--bgc:${st.bgc};--txt:${st.txt};--stripe:${st.stripe};--bd:${st.bd};--tagbg:${st.tagbg};--tagtx:${st.tagtx}`;
   const R=RAR[it.rarity];

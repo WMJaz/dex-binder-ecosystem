@@ -96,9 +96,9 @@ export function SearchResults({ cards, query, onOpenCard }) {
       <p className="text-sm text-muted-foreground" role="status">
         {found.length ? `${found.length} ${found.length === 1 ? "card matches" : "cards match"} “${query.trim()}”` : `No cards match “${query.trim()}”.`}
       </p>
-      <CardGrid>
-        {found.map((c) => <CardTile key={c.id} card={c} onClick={() => onOpenCard(c.id)} />)}
-      </CardGrid>
+      <GrowingGrid items={found} resetKey={query}>
+        {(c) => <CardTile key={c.id} card={c} onClick={() => onOpenCard(c.id)} />}
+      </GrowingGrid>
     </div>
   );
 }
@@ -110,6 +110,38 @@ export function SearchCount({ shown, total, query, onAll }) {
       <p className="text-sm text-muted-foreground">{shown ? `${shown} of ${total} cards match “${query.trim()}”` : `No cards here match “${query.trim()}”.`}</p>
       <Button variant="link" className="h-9 px-0 font-semibold" onClick={onAll}>Search all my cards</Button>
     </div>
+  );
+}
+
+// Big lists: the first cards are drawn at once and the rest as you scroll near them, so 3,000 cards open as
+// fast as 60. resetKey: when it changes (another binder, another search), it starts again from the top.
+export function useGrowing(count, resetKey, step = 60) {
+  const [state, setState] = useState({ key: resetKey, n: step });
+  const n = state.key === resetKey ? state.n : step;
+  if (state.key !== resetKey) setState({ key: resetKey, n: step });
+  const end = useRef(null);
+  useEffect(() => {
+    const el = end.current;
+    if (!el || n >= count || !window.IntersectionObserver) return;
+    const io = new IntersectionObserver(
+      (entries) => entries.some((e) => e.isIntersecting) && setState((s) => ({ key: s.key, n: Math.min(count, s.n + step * 2) })),
+      { rootMargin: "800px 0px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [n, count, step]);
+  const shown = window.IntersectionObserver ? Math.min(n, count) : count; // very old browsers: everything at once
+  return [shown, shown < count ? <div ref={end} className="h-px" aria-hidden="true" /> : null];
+}
+
+// A card grid that draws big lists in batches (see useGrowing)
+export function GrowingGrid({ items, resetKey, children: draw }) {
+  const [n, end] = useGrowing(items.length, resetKey);
+  return (
+    <>
+      <CardGrid>{items.slice(0, n).map(draw)}</CardGrid>
+      {end}
+    </>
   );
 }
 

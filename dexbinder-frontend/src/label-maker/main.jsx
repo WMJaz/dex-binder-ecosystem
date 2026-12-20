@@ -5,6 +5,7 @@ import "./theme.css";
 import "./label.css";
 import { registerOffline } from "./update";
 import { saveToDevice } from "./backup";
+import { hideSplash } from "./LoadingScreen";
 
 // A backup file made straight from what is saved, for when the app itself can't open.
 // It has the same form as a normal backup, so Backup › Choose backup file can restore it.
@@ -36,6 +37,9 @@ class Safety extends Component {
     } catch {}
     location.reload();
   };
+  componentDidCatch() {
+    hideSplash(); // the error screen must not stay hidden behind the opening screen
+  }
   render() {
     if (!this.state.failed) return this.props.children;
     return (
@@ -55,3 +59,4 @@ class Safety extends Component {
 
 createRoot(document.getElementById("root")).render(<Safety><App /></Safety>);
 registerOffline();
+setTimeout(hideSplash, 15000); // the opening screen never stays forever

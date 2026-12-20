@@ -1,4 +1,5 @@
-/* The loading screen: the red binder opens, three pocket pages flip one by one, then the pages land and the
+/* .dex-anim: the binder animation (also used inside Scan). .dex-loading: the full-screen loading screen.
+   The loading screen: the red binder opens, three pocket pages flip one by one, then the pages land and the
    cover closes over them with a small pop. One loop is 3.8 s. The page behind is dimmed, like the lightbox. */
 .dex-loading {
   position: fixed;
@@ -16,13 +17,13 @@
 .dex-loading.on {
   opacity: 1;
 }
-.dex-loading .stage {
+.dex-anim {
   position: relative;
   width: 240px;
   height: 164px;
   perspective: 900px;
 }
-.dex-loading .wrap {
+.dex-anim .wrap {
   position: absolute;
   left: 50%;
   top: 0;
@@ -31,12 +32,12 @@
   margin-left: -60px;
   animation: dexW 3.8s infinite ease-in-out;
 }
-.dex-loading .book {
+.dex-anim .book {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
 }
-.dex-loading .face {
+.dex-anim .face {
   position: absolute;
   inset: 0;
   border-radius: 10px;
@@ -44,16 +45,16 @@
   -webkit-backface-visibility: hidden;
   overflow: hidden;
 }
-.dex-loading .leaf {
+.dex-anim .leaf {
   position: absolute;
   inset: 0;
   transform-origin: left center;
   transform-style: preserve-3d;
 }
-.dex-loading .back {
+.dex-anim .back {
   transform: rotateY(180deg);
 }
-.dex-loading .pk {
+.dex-anim .pk {
   box-sizing: border-box;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -62,14 +63,14 @@
   background: #fcebeb;
   border: 2px solid #a32d2d;
 }
-.dex-loading .pk span {
+.dex-anim .pk span {
   border-radius: 3px;
   background: #f7c1c1;
 }
-.dex-loading .pk span.h {
+.dex-anim .pk span.h {
   background: #fac775;
 }
-.dex-loading .pk i {
+.dex-anim .pk i {
   position: absolute;
   left: 5px;
   width: 5px;
@@ -77,15 +78,15 @@
   border-radius: 50%;
   background: #a32d2d;
 }
-.dex-loading .inside {
+.dex-anim .inside {
   background: #a32d2d;
 }
 /* Each layer sits a hair above the one below, so the closed binder never flickers between layers.
    The cover closes last, so it always lands on top of the pages. */
-.dex-loading .p3 { translate: 0 0 0.25px; animation: dexP3 3.8s infinite ease-in-out; }
-.dex-loading .p2 { translate: 0 0 0.5px; animation: dexP2 3.8s infinite ease-in-out; }
-.dex-loading .p1 { translate: 0 0 0.75px; animation: dexP1 3.8s infinite ease-in-out; }
-.dex-loading .cover { translate: 0 0 1px; animation: dexC 3.8s infinite ease-in-out; }
+.dex-anim .p3 { translate: 0 0 0.25px; animation: dexP3 3.8s infinite ease-in-out; }
+.dex-anim .p2 { translate: 0 0 0.5px; animation: dexP2 3.8s infinite ease-in-out; }
+.dex-anim .p1 { translate: 0 0 0.75px; animation: dexP1 3.8s infinite ease-in-out; }
+.dex-anim .cover { translate: 0 0 1px; animation: dexC 3.8s infinite ease-in-out; }
 .dex-loading .name {
   color: #fff;
   font-size: 20px;
@@ -125,7 +126,7 @@
 }
 /* Phones set to reduce motion: just the closed binder */
 @media (prefers-reduced-motion: reduce) {
-  .dex-loading * {
+  .dex-anim * {
     animation: none !important;
   }
 }

@@ -15,6 +15,7 @@ import { ALL, addCard, cardFromLabel, loadCollection, mergeCollection, newId as 
 import BackupDialog from "./BackupDialog";
 import { OfflineInfo, StatusBar, useOnline, useUpdate } from "./OfflineInfo";
 import { NavList, SideMenu } from "./SideMenu";
+import LoadingScreen, { hideSplash } from "./LoadingScreen";
 import { InstallDialog, useInstallState } from "./Install";
 import { fingerprint, keepData, loadBackupInfo, makeBackup, saveBackupInfo, saveToDevice } from "./backup";
 import { Field, SelectField } from "./fields";
@@ -135,6 +136,8 @@ export default function App() {
   const [binderOpen, setBinderOpen] = useState(null); // the binder open in My Binder
   const [dexOpen, setDexOpen] = useState(null); // the set open in My Dex
   const [cardOpen, setCardOpen] = useState(null); // { id, binder }: the card whose details are showing
+  const [busy, setBusy] = useState(null); // the loading screen's message while something big happens
+  useEffect(() => hideSplash(), []); // the app is on screen: the opening screen can go
   const [search, setSearch] = useState(""); // My Collection's search, shared by My Dex and My Binder
   // The header's height, so My Collection's search bar can stay pinned just under it
   const header = useRef(null);
@@ -338,6 +341,9 @@ export default function App() {
     setTab("labels");
   };
   const openCard = cardOpen && collection.cards.find((c) => c.id === cardOpen.id);
+
+  // The print sheet is only rebuilt when the labels or the cut lines change, not on every tap elsewhere
+  const sheetHTML = useMemo(() => items.flatMap((it) => Array(copies(it)).fill(labelHTML(it, sheet.cut))).join(""), [items, sheet.cut]);
 
   // Find card from My Collection: the card goes to All collection and My Dex, and into the binder you are in (if it is
   // one of yours). The window stays open, so cards can be added quickly one after another: colRef always holds the
@@ -627,6 +633,8 @@ export default function App() {
         </div>
       )}
 
+      <LoadingScreen show={Boolean(busy)} message={busy || ""} delay={0} />
+
       {offlineInfo && <OfflineInfo online={online} onClose={() => setOfflineInfo(false)} />}
 
       {installOpen && (
@@ -651,7 +659,16 @@ export default function App() {
           hasData={items.length > 0 || collection.cards.length > 0 || collection.binders.length > 0}
           makeFile={(forSending) => makeBackup({ items, sheet, collection }, forSending)}
           onSaved={backedUp}
-          onRestore={restore}
+          onRestore={(backup, mode) => {
+            // Restoring a big collection takes a moment: the loading screen shows first, then the work starts,
+            // and it stays until the restored collection is drawn (and long enough not to flash)
+            setBackupOpen(false);
+            setBusy("Restoring your backup…");
+            setTimeout(() => {
+              restore(backup, mode);
+              setTimeout(() => setBusy(null), 600);
+            }, 80);
+          }}
           onClose={() => setBackupOpen(false)}
         />
       )}
@@ -734,7 +751,7 @@ export default function App() {
       {createPortal(
         <>
           <style>{`@page{size:${sheet.paper};margin:10mm}`}</style>
-          <div id="sheet" dangerouslySetInnerHTML={{ __html: items.flatMap((it) => Array(copies(it)).fill(labelHTML(it, sheet.cut))).join("") }} />
+          <div id="sheet" dangerouslySetInnerHTML={{ __html: sheetHTML }} />
         </>,
         document.body
       )}

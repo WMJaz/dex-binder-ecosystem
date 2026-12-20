@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { loadSet } from "./cards";
 import { dexSets, matchCard } from "./collection";
-import { CardGrid, CardTile, Progress, SearchCount, SearchResults } from "./Collection";
+import { CardTile, GrowingGrid, Progress, SearchCount, SearchResults } from "./Collection";
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -68,16 +68,16 @@ function SetPage({ group, query, onBack, onOpenCard, onOpenMissing }) {
       )}
       {missing && full.state === "error" && <p className="text-sm text-destructive">Could not load the set list. Check your internet and try again.</p>}
       {query.trim() && <SearchCount shown={found.length} total={grid.length} query={query} onAll={onBack} />}
-      <CardGrid>
-        {found.map(({ card, missing: gone }) => (
+      <GrowingGrid items={found} resetKey={`${group.key}|${query}|${missing && full.state}`}>
+        {({ card, missing: gone }) => (
           <CardTile
             key={card.id}
             card={{ ...card, set: "" }}
             missing={gone}
             onClick={() => (gone ? onOpenMissing({ ...card, set: group.name, setId: group.setId, lang: group.lang, setCount: total }) : onOpenCard(card.id))}
           />
-        ))}
-      </CardGrid>
+        )}
+      </GrowingGrid>
     </div>
   );
 }

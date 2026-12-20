@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ALL, ALL_NAME, matchCard } from "./collection";
-import { CardGrid, CardImage, CardTile, ConfirmDialog, NameDialog, SearchCount, SearchResults } from "./Collection";
+import { CardImage, CardTile, ConfirmDialog, GrowingGrid, NameDialog, SearchCount, SearchResults } from "./Collection";
 
 const norm = (s) => String(s || "").toLowerCase().trim();
 const copiesOf = (cards) => cards.reduce((n, c) => n + c.qty, 0);
@@ -61,9 +61,9 @@ function AddCards({ binder, cards, onAdd, onClose }) {
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
           {!cards.length && <p className="text-sm text-muted-foreground">Tap “Find card” at the bottom to add cards to your collection first.</p>}
           {left.length > 0 && !shown.length && <p className="text-sm text-muted-foreground">No card matches “{q}”.</p>}
-          <CardGrid>
-            {shown.map((c) => <CardTile key={c.id} card={c} selected={chosen.includes(c.id)} onClick={() => toggle(c.id)} />)}
-          </CardGrid>
+          <GrowingGrid items={shown} resetKey={q}>
+            {(c) => <CardTile key={c.id} card={c} selected={chosen.includes(c.id)} onClick={() => toggle(c.id)} />}
+          </GrowingGrid>
         </div>
         <div className="grid shrink-0 grid-cols-2 gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
           <Button variant="outline" className="h-12" onClick={onClose}>Cancel</Button>
@@ -184,9 +184,9 @@ export default function MyBinder({ collection, query = "", open, setOpen, onOpen
           {own ? <p>This binder is empty. Press “Add cards” to fill it from your collection, or “Find card” below to add a new one.</p> : <p>No cards yet. Tap “Find card” below to add your first one.</p>}
         </Card>
       )}
-      <CardGrid>
-        {shown.map((c) => <CardTile key={c.id} card={c} onClick={() => onOpenCard(c.id, binder.id)} />)}
-      </CardGrid>
+      <GrowingGrid items={shown} resetKey={`${binder.id}|${query}`}>
+        {(c) => <CardTile key={c.id} card={c} onClick={() => onOpenCard(c.id, binder.id)} />}
+      </GrowingGrid>
 
       {dialog === "rename" && (
         <NameDialog

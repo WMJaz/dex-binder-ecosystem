@@ -5,7 +5,19 @@ import "./loading.css";
 //   <LoadingScreen show={busy} message="Loading your collection…" />
 // delay: it only appears if the work takes longer than this (ms), so quick work never flashes it.
 // While it shows, the page behind can't be tapped. It fades in and out.
-// (Saved and ready; where it is used is still being decided.)
+// Used for: restoring a backup. The opening screen is the same drawing, in index.html.
+
+// The opening screen (in index.html) fades out once the app is on screen. It stays at least 0.7 s from the
+// start, so a fast open doesn't just flash it.
+export function hideSplash() {
+  const el = document.getElementById("splash");
+  if (!el || el.dataset.hiding) return;
+  el.dataset.hiding = "1";
+  setTimeout(() => {
+    el.classList.remove("on");
+    setTimeout(() => el.remove(), 250);
+  }, Math.max(0, 700 - performance.now()));
+}
 
 const pocketPage = (holo) => Array.from({ length: 9 }, (_, i) => <span key={i} className={i === holo ? "h" : undefined} />);
 const holes = (
@@ -27,7 +39,7 @@ const Leaf = ({ className, front, back }) => (
 
 export function Binder() {
   return (
-    <div className="stage" aria-hidden="true">
+    <div className="dex-anim" aria-hidden="true">
       <div className="wrap">
         <div className="book">
           <div className="face pk">
