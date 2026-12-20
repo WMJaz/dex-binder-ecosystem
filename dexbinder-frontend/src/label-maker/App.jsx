@@ -550,7 +550,7 @@ export default function App() {
   const cardCount = collection.cards.reduce((n, c) => n + c.qty, 0);
   const go = (p) => setTab(p === "labels" ? lastLabels.current : p);
   const titles = {
-    labels: ["Labels", `${items.length} ${items.length === 1 ? "label" : "labels"}`],
+    labels: ["Slab Label Maker", `${items.length} ${items.length === 1 ? "label" : "labels"}`],
     dex: ["My Dex", `${cardCount} ${cardCount === 1 ? "card" : "cards"}`],
     binder: ["My Binder", `${collection.binders.length + 1} binders`],
   };
@@ -601,7 +601,7 @@ export default function App() {
             </div>
           ) : (
             <>
-              <Views label="Labels" value={tab} onChange={setTab} options={[["labels", "Edit"], ["preview", "Preview"]]} />
+              <Views label="Slab Label Maker" value={tab} onChange={setTab} options={[["labels", "Edit"], ["preview", "Preview"]]} />
               {tab === "preview" ? preview : labels}
             </>
           )

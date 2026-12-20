@@ -5,9 +5,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { checkForUpdate } from "./update";
 
 const OFFLINE = [
-  "Labels: add, edit, copy and remove",
+  "My Binder and My Dex: add cards, copies and binders",
+  "Slab Label Maker: add, edit, copy and remove labels",
   "Preview and Print",
-  "My Dex and My Binder: add cards, copies and binders",
   "Backup: save, send and restore",
   "Card pictures and set lists you opened before while online",
 ];

@@ -7,9 +7,9 @@ import { TrainerFooter } from "./Trainer";
 export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, onOffline, onInstall, installed, trainer, onTrainer }) {
   const item = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold transition-colors hover:bg-muted";
   const pages = [
-    ["labels", "Labels", Tag, counts.labels],
-    ["dex", "My Dex", BookOpen, counts.dex],
     ["binder", "My Binder", FolderOpen, counts.binder],
+    ["dex", "My Dex", BookOpen, counts.dex],
+    ["labels", "Slab Label Maker", Tag, counts.labels],
   ];
   return (
     <div className="flex min-h-0 flex-1 flex-col">
