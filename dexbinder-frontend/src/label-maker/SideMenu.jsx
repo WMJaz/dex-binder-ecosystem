@@ -12,9 +12,12 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
   ];
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="px-4 pt-4 pb-3">
-        <p className="text-lg leading-tight font-extrabold">Dex-Binder App</p>
-        <p className="text-xs text-muted-foreground">Slab labels, binders and your Dex</p>
+      <div className="flex items-center gap-3 px-4 pt-4 pb-3">
+        <img src="app-icon-192.png" alt="" width="40" height="40" className="size-10 shrink-0 rounded-[10px]" />
+        <div className="min-w-0">
+          <p className="text-lg leading-tight font-extrabold">Dex-Binder App</p>
+          <p className="text-xs text-muted-foreground">Slab labels, binders and your Dex</p>
+        </div>
       </div>
       <nav aria-label="Pages" className="space-y-0.5 px-2">
         {pages.map(([id, name, Icon, count]) => (

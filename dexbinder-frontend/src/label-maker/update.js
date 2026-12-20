@@ -2,7 +2,7 @@
 // Each build has its own number in <meta name="dex-build">. A different number online means a new version:
 // it is put in the offline copy (so the next open uses it), and the app offers to reload.
 
-const SHELL = "dex-shell-v1"; // the same name as in sw.js
+const SHELL = "dex-shell-v2"; // the same name as in sw.js
 
 export function registerOffline() {
   if (!import.meta.env.PROD || !("serviceWorker" in navigator) || !window.isSecureContext) return;

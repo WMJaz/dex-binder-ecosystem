@@ -8,12 +8,12 @@
 // - Card search and set lists (TCGdex, PokeAPI): internet first; the last answer is kept for offline use.
 // - Everything else (Scan tools, PriceCharting) always goes to the internet.
 
-const SHELL = "dex-shell-v1"; // update.js uses this name too
+const SHELL = "dex-shell-v2"; // update.js uses this name too. v2: the red binder icons
 const PICTURES = "dex-pictures-v1";
 const DATA = "dex-data-v1";
 const FONTS = "dex-fonts-v1";
 const KEEP = [SHELL, PICTURES, DATA, FONTS];
-const FILES = ["index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"];
+const FILES = ["index.html", "manifest.webmanifest", "app-icon-192.png", "app-icon-512.png", "app-icon-maskable-512.png", "app-apple-touch-icon.png", "app-favicon-32.png"];
 const at = (file) => new URL(file, self.registration.scope).href;
 const PAGE = at("index.html");
 
