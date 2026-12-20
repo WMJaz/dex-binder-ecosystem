@@ -336,7 +336,7 @@ export default function FindCard({ onUse, onClose, collect }) {
                 {pick.needsName ? "Type the card's English name above to see its PriceCharting page." : "No page to show for this card."}
               </p>
             ) : (
-              (!preview || loadedUrl !== preview) && <TabLoading overlay />
+              (!preview || loadedUrl !== preview) && <TabLoading />
             )}
           </div>
         )}

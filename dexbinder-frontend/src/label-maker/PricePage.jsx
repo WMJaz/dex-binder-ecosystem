@@ -16,7 +16,7 @@ export function PricePage({ url }) {
         onLoad={() => setTimeout(setLoaded, 2000, url)}
         className="absolute inset-0 h-full w-full border-0"
       />
-      {loaded !== url && <TabLoading overlay />}
+      {loaded !== url && <TabLoading />}
     </div>
   );
 }

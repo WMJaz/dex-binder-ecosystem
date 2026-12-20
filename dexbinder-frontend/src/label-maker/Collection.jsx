@@ -339,7 +339,7 @@ export function CardSheet({ card, binders = [], binderId, online = true, missing
             {/* PriceCharting stays loaded while another tab is on screen, so coming back doesn't load it again */}
             <div className={cn("flex min-h-0 flex-1 flex-col", market !== "price" && "hidden")}>
             {missing && !missing.ready && !missing.error && online ? (
-              <div className="relative min-h-0 flex-1"><TabLoading overlay /></div>
+              <div className="relative min-h-0 flex-1"><TabLoading /></div>
             ) : !card.link ? (
               <p className="m-auto max-w-xs p-6 text-center text-sm text-muted-foreground">
                 {missing ? (online ? "No PriceCharting page for this card." : "PriceCharting needs internet.") : "No PriceCharting page for this card. Cards found with Find card get one."}

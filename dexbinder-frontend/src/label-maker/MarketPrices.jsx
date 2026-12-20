@@ -180,9 +180,16 @@ export function MarketPrices({ site, card, active, online = true }) {
     </a>
   );
 
+  // Loading: the whole tab is the loading screen (a skeleton of this page under the binder)
+  if (card.cardId && (state.status === "loading" || state.status === "idle"))
+    return (
+      <div className="relative h-full min-h-80">
+        <TabLoading kind="prices" />
+      </div>
+    );
+
   let body;
   if (!card.cardId) body = <p className="text-sm text-muted-foreground">No {s.name} prices for this card. Cards found with Find card get them.</p>;
-  else if (state.status === "loading" || state.status === "idle") body = <TabLoading />;
   else if (state.status === "error")
     body = online ? (
       <div className="space-y-3">

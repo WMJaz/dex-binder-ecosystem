@@ -99,17 +99,60 @@ export default function LoadingScreen({ show, message = "Loading…", delay = 30
   );
 }
 
-// A tab's own loading screen (PriceCharting, TCGplayer, Cardmarket, Find card's preview): the binder animation
-// with "Fetching data…" under it. overlay: covers its box (over a page that is still loading) instead of taking room.
-export function TabLoading({ overlay = false, label = "Fetching data…" }) {
+// A tab's own loading screen (PriceCharting, TCGplayer, Cardmarket, Find card's preview): a moving skeleton of the
+// page that is coming, under a dark see-through layer (like the photo viewer), with the binder animation and
+// "Fetching data…" on top. It covers its box. kind: "page" (a web page: PriceCharting) or "prices" (TCGplayer, Cardmarket).
+const Bar = ({ className }) => <div className={`dex-shimmer rounded-md ${className}`} />;
+function PageBones() {
   return (
-    <div
-      role="status"
-      aria-label={label}
-      className={overlay ? "absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-card" : "flex min-h-72 flex-col items-center justify-center gap-4 py-6"}
-    >
-      <Binder />
-      <p className="text-sm font-semibold text-muted-foreground">{label}</p>
+    <div className="space-y-3 p-4">
+      <Bar className="h-8 w-40" />
+      <Bar className="h-10 w-full" />
+      <Bar className="h-5 w-2/3" />
+      <div className="flex gap-4">
+        <Bar className="aspect-[63/88] w-32 shrink-0" />
+        <div className="flex-1 space-y-3">
+          <Bar className="h-8 w-full max-w-56" />
+          <Bar className="h-8 w-full max-w-44" />
+          <Bar className="h-8 w-full max-w-32" />
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {[1, 2, 3, 4, 5, 6].map((n) => <Bar key={n} className="h-14" />)}
+      </div>
+    </div>
+  );
+}
+function PriceBones() {
+  return (
+    <div className="mx-auto max-w-md space-y-4 p-4">
+      <div className="flex justify-between gap-4">
+        <Bar className="h-6 w-32" />
+        <Bar className="h-4 w-36" />
+      </div>
+      <div className="space-y-2">
+        <Bar className="h-4 w-28" />
+        <Bar className="h-9 w-44" />
+        <Bar className="h-3 w-52" />
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {[1, 2, 3].map((n) => <Bar key={n} className="h-14" />)}
+      </div>
+      <Bar className="h-3 w-56" />
+      <Bar className="h-11 w-full" />
+    </div>
+  );
+}
+export function TabLoading({ kind = "page" }) {
+  return (
+    <div role="status" aria-label="Fetching data…" className="absolute inset-0 z-10 overflow-hidden bg-card">
+      {kind === "prices" ? <PriceBones /> : <PageBones />}
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/60">
+        <Binder />
+        <p className="dex-dots text-sm font-bold text-white" aria-hidden="true">
+          Fetching data
+        </p>
+      </div>
     </div>
   );
 }
