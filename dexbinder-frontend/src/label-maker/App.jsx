@@ -40,7 +40,7 @@ function loadView() {
     const v = localStorage.getItem("dexView");
     if (VIEWS.includes(v)) return v;
   } catch {}
-  return "labels";
+  return "binder"; // a first visit starts on My Binder
 }
 
 // The switch inside a main tab: Edit / Preview, or My Dex / My Binder
