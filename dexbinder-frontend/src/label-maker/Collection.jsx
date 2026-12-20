@@ -421,11 +421,27 @@ export function ConfirmDialog({ title, children, action, onConfirm, onClose }) {
 }
 
 // A thin bar showing how much of a set you have
+// A set's progress: the percentage, then the bar. Rounded down, so 100% means really complete,
+// and a set with a card or two shows "<1%" instead of 0%.
 export function Progress({ have, total }) {
-  const pct = total ? Math.min(100, Math.round((have / total) * 100)) : 0;
+  const exact = total ? Math.min(100, (have / total) * 100) : 0;
+  const pct = Math.floor(exact);
+  const label = have > 0 && pct === 0 ? "<1%" : `${pct}%`;
   return (
-    <span className="block h-2 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={have}>
-      <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+    <span className="flex items-center gap-2">
+      <span className={cn("w-9 shrink-0 text-xs font-bold tabular-nums", pct === 100 ? "text-primary" : "text-muted-foreground")} aria-hidden="true">
+        {label}
+      </span>
+      <span
+        className="block h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-muted"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={have}
+        aria-valuetext={`${label} complete, ${have} of ${total} cards`}
+      >
+        <span className="block h-full rounded-full bg-primary" style={{ width: `${exact}%` }} />
+      </span>
     </span>
   );
 }
