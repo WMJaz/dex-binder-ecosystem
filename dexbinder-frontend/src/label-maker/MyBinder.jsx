@@ -45,7 +45,6 @@ function AddCards({ binder, cards, onAdd, onClose }) {
         onOpenAutoFocus={(e) => e.preventDefault()}
         className="inset-0 m-auto flex h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:h-[88vh] sm:max-w-3xl sm:rounded-xl"
       >
-        <div className="foil h-1.5 shrink-0" />
         <div className="shrink-0 space-y-2 p-3">
           <DialogTitle className="truncate pr-10 text-base font-extrabold">Add cards to “{binder.name}”</DialogTitle>
           <DialogDescription className="text-xs">

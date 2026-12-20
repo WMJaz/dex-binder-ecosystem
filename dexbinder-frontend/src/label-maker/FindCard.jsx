@@ -212,7 +212,6 @@ export default function FindCard({ onUse, onClose, collect }) {
         onOpenAutoFocus={(e) => e.preventDefault()}
         className="inset-0 m-auto flex h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:h-[92vh] sm:max-w-4xl sm:rounded-xl"
       >
-        <div className="foil h-1.5 shrink-0" />
         <div className="shrink-0 space-y-2 p-3">
           <DialogTitle className="pr-10 text-base font-extrabold">Find card</DialogTitle>
           <DialogDescription className="sr-only">{collect ? "Search for a card, or scan it, and add it to your collection." : "Search for a card and use it on your label."}</DialogDescription>

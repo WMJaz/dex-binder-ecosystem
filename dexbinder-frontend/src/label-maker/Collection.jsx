@@ -18,7 +18,7 @@ export function CardImage({ src, name, number, plain, faded }) {
     if (img.current?.complete && img.current.naturalWidth) setState("ok");
   }, []);
   if (state === "none") {
-    if (plain) return <span className="foil block size-full opacity-30" />; // too small for a name: a plain card
+    if (plain) return <span className="block size-full bg-primary/20" />; // too small for a name: a plain card
     return (
       <span className={cn("flex size-full flex-col items-center justify-center gap-1 p-1.5 text-center", faded && "opacity-50")}>
         <span className="line-clamp-3 text-[11px] leading-tight font-bold">{name || "Card"}</span>
@@ -59,7 +59,7 @@ export function CardTile({ card, onClick, missing, selected }) {
         )}
       >
         <CardImage key={card.img} src={card.img} name={card.name} number={card.number} faded={missing} />
-        {card.qty > 1 && <span className="absolute top-1 right-1 rounded-full bg-foreground px-1.5 text-[11px] font-bold text-background">×{card.qty}</span>}
+        {card.qty > 1 && <span className="absolute top-1 right-1 rounded-full bg-gold px-1.5 text-[11px] font-bold text-[#3a2a00]">×{card.qty}</span>}
         {selected && <span className="absolute inset-0 flex items-start justify-start bg-primary/15 p-1"><span className="rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground">✓</span></span>}
       </span>
       <span className={cn("truncate text-xs font-semibold", missing && "text-muted-foreground")}>{card.name}</span>
@@ -209,7 +209,6 @@ export function CardSheet({ card, binders = [], binderId, online = true, missing
         onOpenAutoFocus={(e) => e.preventDefault()}
         className="inset-0 m-auto flex h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:h-[92vh] sm:max-w-5xl sm:rounded-xl"
       >
-        <div className="foil h-1.5 shrink-0" />
         <div className="shrink-0 px-4 pt-3 pb-2 pr-12">
           <DialogTitle className="truncate text-lg leading-tight font-extrabold">{card.name}</DialogTitle>
           <DialogDescription className="truncate text-sm">{[card.set || "No set", card.s2].filter(Boolean).join(" · ")}</DialogDescription>
@@ -407,7 +406,7 @@ export function Progress({ have, total }) {
   const pct = total ? Math.min(100, Math.round((have / total) * 100)) : 0;
   return (
     <span className="block h-2 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={have}>
-      <span className="foil block h-full rounded-full" style={{ width: `${pct}%` }} />
+      <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
     </span>
   );
 }

@@ -229,6 +229,7 @@ export default function App() {
 
   const toggleTheme = () => {
     document.documentElement.classList.toggle("dark", !dark);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", !dark ? "#1a1012" : "#fff7f5"); // the browser bar matches the page
     try {
       localStorage.setItem("slabTheme", !dark ? "dark" : "light");
     } catch {}
@@ -560,10 +561,9 @@ export default function App() {
     <>
     {/* While the phone menu is open, the page behind it can't be reached */}
     <div className="min-h-dvh pb-24 lg:pl-64" inert={menuOpen || undefined}>
-      {wide && <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r bg-card"><div className="foil h-1.5 shrink-0" />{nav}</aside>}
+      {wide && <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r bg-card">{nav}</aside>}
       <header ref={header} className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
         <StatusBar online={online} update={update} saveError={saveError} onInfo={() => setOfflineInfo(true)} onBackup={() => setBackupOpen(true)} />
-        <div className="foil h-1.5 lg:hidden" />
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2.5">
           {!wide && (
             <Button variant="ghost" size="icon" className="relative -ml-1 size-11 shrink-0" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen}>

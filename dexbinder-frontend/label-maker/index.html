@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Dex-Binder App</title>
-  <meta name="theme-color" content="#2547b8">
+  <meta name="theme-color" content="#fff7f5">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Dex-Binder">
@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Archivo+Narrow:wght@500;700&display=swap" rel="stylesheet">
   <script>
-    try { const t = localStorage.getItem("slabTheme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); document.documentElement.classList.toggle("dark", t === "dark"); } catch (e) {}
+    try { const t = localStorage.getItem("slabTheme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); document.documentElement.classList.toggle("dark", t === "dark"); if (t === "dark") document.querySelector('meta[name="theme-color"]').content = "#1a1012"; } catch (e) {}
   </script>
 </head>
 <body>

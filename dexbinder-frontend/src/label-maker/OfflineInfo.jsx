@@ -103,7 +103,7 @@ export function StatusBar({ online, update, saveError, onInfo, onBackup }) {
 
   if (saveError) {
     return (
-      <div className="flex items-center gap-2 bg-destructive px-3 py-1.5 text-white" role="alert">
+      <div className="flex items-center gap-2 bg-destructive px-3 py-1.5 text-white dark:bg-[#8f2a24]" role="alert">
         <AlertTriangle className="size-4 shrink-0" />
         <p className="min-w-0 flex-1 text-xs leading-tight">
           <b>Your latest changes couldn't be saved</b> (this device's storage is full). Save a backup file now.

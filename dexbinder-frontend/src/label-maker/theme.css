@@ -4,30 +4,33 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Clean base with a trading-card feel: deep blue, card gold, a holo foil strip */
+/* The logo's red and yellow. Light: "Pokédex Classic" (soft blush page, true red). Dark: "Midnight Dex" (red-tinted
+   night, bright red). Every text color here passes the 4.5:1 readability check against what it sits on; on the bright
+   dark-mode red, button text is dark for that reason. */
 :root {
   --radius: 0.75rem;
-  --background: #f4f6fb; --foreground: #151a2d;
-  --card: #ffffff; --card-foreground: #151a2d;
-  --popover: #ffffff; --popover-foreground: #151a2d;
-  --primary: #2547b8; --primary-foreground: #ffffff;
-  --secondary: #e8ecf8; --secondary-foreground: #1d2a5c;
-  --muted: #eceff7; --muted-foreground: #5b6280;
-  --accent: #fff1bd; --accent-foreground: #3a2c00;
-  --destructive: #c2261d;
-  --border: #dbe0ee; --input: #cfd5e8; --ring: #3b66e0;
-  --gold: #f4c430;
+  --background: #fff7f5; --foreground: #2a1414;
+  --card: #ffffff; --card-foreground: #2a1414;
+  --popover: #ffffff; --popover-foreground: #2a1414;
+  --primary: #cc3333; --primary-foreground: #ffffff;
+  --secondary: #fbe7e4; --secondary-foreground: #5c1d1d;
+  --muted: #f6e9e6; --muted-foreground: #7a5b5b;
+  --accent: #ffeaa8; --accent-foreground: #3a2a00;
+  --destructive: #a61b1b;
+  --border: #f1dcd8; --input: #e6c9c4; --ring: #cc3333;
+  --gold: #ffc93c;
 }
 .dark {
-  --background: #0f1220; --foreground: #eceefa;
-  --card: #181c2f; --card-foreground: #eceefa;
-  --popover: #181c2f; --popover-foreground: #eceefa;
-  --primary: #f4c430; --primary-foreground: #1d1600;
-  --secondary: #252b45; --secondary-foreground: #e4e8ff;
-  --muted: #222842; --muted-foreground: #a3abcc;
-  --accent: #2c3356; --accent-foreground: #ffe58a;
-  --destructive: #ff7b72;
-  --border: #2b3150; --input: #38406a; --ring: #f4c430;
+  --background: #1a1012; --foreground: #f5e9e9;
+  --card: #24171a; --card-foreground: #f5e9e9;
+  --popover: #24171a; --popover-foreground: #f5e9e9;
+  --primary: #ff5a55; --primary-foreground: #1a1012;
+  --secondary: #3a2428; --secondary-foreground: #f5e0e0;
+  --muted: #2f1f23; --muted-foreground: #b59c9e;
+  --accent: #3d2e14; --accent-foreground: #ffd866;
+  --destructive: #ff8a7a;
+  --border: #3a2a2d; --input: #4a3438; --ring: #ff5a55;
+  --gold: #ffc93c;
 }
 
 @theme inline {
@@ -51,4 +54,3 @@
   button:not(:disabled) { cursor: pointer; }
 }
 
-.foil { background: linear-gradient(100deg, #ff7ab6, #ffd35c 25%, #7affc1 50%, #6fb6ff 75%, #c79bff); }
