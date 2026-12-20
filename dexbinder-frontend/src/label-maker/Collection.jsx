@@ -174,7 +174,6 @@ const addedAt = (t) => (t ? new Date(t).toLocaleString(undefined, { month: "shor
 function CardFacts({ card, owned }) {
   const parts = String(card.s2 || "").split("·").map((p) => p.trim()).filter(Boolean);
   const facts = [
-    ["Name", card.name],
     ["Set", card.set],
     ["Number", parts.find((p) => p.startsWith("#")) || (card.number ? `#${card.number}` : "")],
     ["Year", card.year || parts.find((p) => /^\d{4}$/.test(p))],
@@ -183,17 +182,21 @@ function CardFacts({ card, owned }) {
     ["Illustrator", card.illustrator],
     ["Added", owned ? addedAt(card.added) : ""],
   ].filter(([, v]) => v);
-  if (!facts.length) return null;
-  // Same look as Find card's details: a plain list, no box
+  // Same look as Find card's details: the card's name in big letters, then a plain list, no box
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm" aria-label="Card info">
-      {facts.map(([k, v]) => (
-        <div key={k} className="contents">
-          <dt className="text-muted-foreground">{k}</dt>
-          <dd className="min-w-0 font-semibold break-words">{v}</dd>
-        </div>
-      ))}
-    </dl>
+    <div>
+      <p className="text-lg leading-tight font-extrabold break-words">{card.name}</p>
+      {facts.length > 0 && (
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm" aria-label="Card info">
+          {facts.map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="min-w-0 font-semibold break-words">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
   );
 }
 
