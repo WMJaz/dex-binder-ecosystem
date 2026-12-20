@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { BookOpen, ChevronLeft, CircleCheck, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Sun, Tag, WifiOff } from "lucide-react";
 import { cn } from "cn";
 import { TrainerFooter } from "./Trainer";
+import { useBackLayer } from "./back";
 
 // The app's pages and settings. The same list is the sidebar on a computer and the slide-out menu on a phone.
 export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, onOffline, onInstall, installed, trainer, onTrainer }) {
@@ -73,19 +74,15 @@ export function SideMenu({ open, onClose, children }) {
   closeRef.current = onClose;
 
   // Opening adds a step to the browser history, so the phone's Back button closes the menu instead of leaving
-  const close = () => (history.state?.dexMenu ? history.back() : closeRef.current());
+  // (back.js: Back sends Escape to the top window)
+  useBackLayer(open);
+  const close = () => closeRef.current();
   useEffect(() => {
     if (!open) return;
-    history.pushState({ dexMenu: true }, "");
-    const onPop = () => closeRef.current();
     const onKey = (e) => e.key === "Escape" && close();
-    window.addEventListener("popstate", onPop);
     window.addEventListener("keydown", onKey);
     panel.current?.querySelector('[aria-current="page"]')?.focus({ preventScroll: true });
-    return () => {
-      window.removeEventListener("popstate", onPop);
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
   return (

@@ -3,6 +3,7 @@ import { AlertTriangle, Check, RefreshCw, Wifi, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { checkForUpdate } from "./update";
+import { allowLeave } from "./back";
 
 const OFFLINE = [
   "My Binder and My Dex: add cards, copies and binders",
@@ -133,7 +134,7 @@ export function StatusBar({ online, update, saveError, onInfo, onBackup }) {
       <div className="flex items-center gap-2 bg-primary px-3 py-1.5 text-primary-foreground" role="status">
         <RefreshCw className="size-4 shrink-0" />
         <p className="min-w-0 flex-1 text-xs leading-tight"><b>A new version is ready.</b> Your data stays as it is.</p>
-        <Button size="sm" variant="secondary" className="h-8 shrink-0 px-3 text-xs font-bold" onClick={() => location.reload()}>
+        <Button size="sm" variant="secondary" className="h-8 shrink-0 px-3 text-xs font-bold" onClick={() => (allowLeave(), location.reload())}>
           Reload
         </Button>
       </div>

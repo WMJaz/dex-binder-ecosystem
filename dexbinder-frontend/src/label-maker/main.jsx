@@ -7,6 +7,7 @@ import { registerOffline } from "./update";
 import { saveToDevice } from "./backup";
 import { hideSplash } from "./LoadingScreen";
 import { loadTrainer } from "./Trainer";
+import { allowLeave } from "./back";
 
 // A backup file made straight from what is saved, for when the app itself can't open.
 // It has the same form as a normal backup, so Backup › Choose backup file can restore it.
@@ -36,6 +37,7 @@ class Safety extends Component {
       localStorage.removeItem("slabLabels");
       localStorage.removeItem("slabSheet");
     } catch {}
+    allowLeave();
     location.reload();
   };
   componentDidCatch() {
@@ -49,7 +51,7 @@ class Safety extends Component {
         <p>Try reloading the page. If it keeps happening, your saved labels may be damaged: clearing them starts fresh. Your collection and binders are kept.</p>
         <p>To be safe, save a backup file first. It holds your labels, collection and binders.</p>
         <p style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button style={{ padding: "10px 16px" }} onClick={() => location.reload()}>Reload</button>
+          <button style={{ padding: "10px 16px" }} onClick={() => (allowLeave(), location.reload())}>Reload</button>
           <button style={{ padding: "10px 16px" }} onClick={rescue}>Save a backup file</button>
           <button style={{ padding: "10px 16px" }} onClick={this.clear}>Clear saved labels and reload</button>
         </p>

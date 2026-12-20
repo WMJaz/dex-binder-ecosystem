@@ -4,6 +4,7 @@ import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
+import { useBackLayer } from "@/label-maker/back"
 
 function Dialog({
   ...props
@@ -51,6 +52,8 @@ function DialogContent({
   showCloseButton = true,
   ...props
 }) {
+  // Dex-Binder App: the phone's Back button closes an open window instead of leaving the app
+  useBackLayer()
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />

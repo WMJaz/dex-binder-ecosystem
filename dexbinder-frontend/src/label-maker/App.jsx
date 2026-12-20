@@ -18,6 +18,7 @@ import { NavList, SideMenu } from "./SideMenu";
 import LoadingScreen, { hideSplash } from "./LoadingScreen";
 import { InstallDialog, useInstallState } from "./Install";
 import { TRAINER_KEY, TrainerDialog, loadTrainer, saveTrainer } from "./Trainer";
+import { pagePushed, startBack } from "./back";
 import { fingerprint, keepData, loadBackupInfo, makeBackup, saveBackupInfo, saveToDevice } from "./backup";
 import { Field, SelectField } from "./fields";
 import { labelHTML } from "./label";
@@ -215,11 +216,34 @@ export default function App() {
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  const showToast = (t) => {
+  const showToast = (t, ms = 8000) => {
     clearTimeout(toastTimer.current);
     setToast(t);
-    toastTimer.current = setTimeout(() => setToast(null), 8000);
+    toastTimer.current = setTimeout(() => setToast(null), ms);
   };
+
+  // ---- Back button (back.js): closes windows, then goes to the page before, then "Press back again to exit"
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const fromBack = useRef(false); // this page change came from Back: it adds no step of its own
+  useEffect(
+    () =>
+      startBack(
+        (to) => {
+          if (to) {
+            fromBack.current = true;
+            setMenuOpen(false);
+            setTab(to);
+          } else showToast({ text: "Press back again to exit" }, 2500);
+        },
+        () => tabRef.current
+      ),
+    []
+  );
+  useEffect(() => {
+    if (fromBack.current) fromBack.current = false;
+    else pagePushed(tab);
+  }, [tab]);
   const pressToast = () => {
     clearTimeout(toastTimer.current);
     const run = toast?.run;
@@ -809,29 +833,24 @@ export default function App() {
           onGo={(p) => {
             go(p);
             setMenuOpen(false);
-            if (history.state?.dexMenu) history.back();
           }}
           onBackup={() => {
             setMenuOpen(false);
-            if (history.state?.dexMenu) history.back();
             setBackupOpen(true);
           }}
           onTheme={toggleTheme}
           onOffline={() => {
             setMenuOpen(false);
-            if (history.state?.dexMenu) history.back();
             setOfflineInfo(true);
           }}
           installed={install !== "no"}
           onInstall={() => {
             setMenuOpen(false);
-            if (history.state?.dexMenu) history.back();
             setInstallOpen(true);
           }}
           trainer={trainer}
           onTrainer={() => {
             setMenuOpen(false);
-            if (history.state?.dexMenu) history.back();
             setTrainerOpen(true);
           }}
         />
