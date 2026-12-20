@@ -11,7 +11,7 @@ import SortableLabels from "./SortableLabels";
 import MyBinder from "./MyBinder";
 import MyDex from "./MyDex";
 import Preview from "./Preview";
-import { CardSheet } from "./Collection";
+import { CardSheet, SearchBar } from "./Collection";
 import { ALL, addCard, cardFromLabel, loadCollection, mergeCollection, newId as entryId, readSaved, sameCard, saveCollection } from "./collection";
 import BackupDialog from "./BackupDialog";
 import { OfflineInfo, StatusBar, useOnline, useUpdate } from "./OfflineInfo";
@@ -131,6 +131,16 @@ export default function App() {
   const [binderOpen, setBinderOpen] = useState(null); // the binder open in My Binder
   const [dexOpen, setDexOpen] = useState(null); // the set open in My Dex
   const [cardOpen, setCardOpen] = useState(null); // { id, binder }: the card whose details are showing
+  const [search, setSearch] = useState(""); // My Collection's search, shared by My Dex and My Binder
+  // The header's height, so My Collection's search bar can stay pinned just under it
+  const header = useRef(null);
+  useEffect(() => {
+    const el = header.current;
+    if (!el || !window.ResizeObserver) return;
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty("--head", `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [backupOpen, setBackupOpen] = useState(false);
   const [backupInfo, setBackupInfo] = useState(loadBackupInfo); // when the last backup was made
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
@@ -476,7 +486,7 @@ export default function App() {
 
   return (
     <div className="min-h-dvh pb-24">
-      <header className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
+      <header ref={header} className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
         <StatusBar online={online} update={update} saveError={saveError} onInfo={() => setOfflineInfo(true)} onBackup={() => setBackupOpen(true)} />
         <div className="foil h-1.5" />
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-3 py-2.5">
@@ -515,11 +525,13 @@ export default function App() {
           </TabsContent>
           <TabsContent value="collection">
             <Views label="My Collection" value={tab} onChange={setTab} options={[["dex", "My Dex"], ["binder", "My Binder"]]} />
+            {collection.cards.length > 0 && <SearchBar value={search} onChange={setSearch} />}
             {tab === "dex" ? (
-              <MyDex collection={collection} open={dexOpen} setOpen={setDexOpen} onOpenCard={(id) => setCardOpen({ id })} />
+              <MyDex collection={collection} query={search} open={dexOpen} setOpen={setDexOpen} onOpenCard={(id) => setCardOpen({ id })} />
             ) : (
             <MyBinder
               collection={collection}
+              query={search}
               open={binderOpen}
               setOpen={setBinderOpen}
               onOpenCard={(id, binder) => setCardOpen({ id, binder })}

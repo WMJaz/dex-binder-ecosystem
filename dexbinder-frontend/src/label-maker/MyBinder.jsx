@@ -4,11 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ALL, ALL_NAME } from "./collection";
-import { CardGrid, CardImage, CardTile, ConfirmDialog, NameDialog } from "./Collection";
+import { ALL, ALL_NAME, matchCard } from "./collection";
+import { CardGrid, CardImage, CardTile, ConfirmDialog, NameDialog, SearchCount, SearchResults } from "./Collection";
 
 const norm = (s) => String(s || "").toLowerCase().trim();
-const matches = (c, q) => !q || norm(`${c.name} ${c.set} ${c.number}`).includes(q);
 const copiesOf = (cards) => cards.reduce((n, c) => n + c.qty, 0);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -38,7 +37,7 @@ function AddCards({ binder, cards, onAdd, onClose }) {
   const [chosen, setChosen] = useState([]);
   const [q, setQ] = useState("");
   const left = cards.filter((c) => !binder.cards.includes(c.id));
-  const shown = left.filter((c) => matches(c, norm(q)));
+  const shown = left.filter((c) => matchCard(c, q));
   const toggle = (id) => setChosen((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -77,9 +76,8 @@ function AddCards({ binder, cards, onAdd, onClose }) {
   );
 }
 
-export default function MyBinder({ collection, open, setOpen, onOpenCard, onCreate, onRename, onDelete, onAddCards }) {
+export default function MyBinder({ collection, query = "", open, setOpen, onOpenCard, onCreate, onRename, onDelete, onAddCards }) {
   const [dialog, setDialog] = useState(null); // "new" | "rename" | "delete" | "add"
-  const [q, setQ] = useState("");
   const { cards, binders } = collection;
   const byId = new Map(cards.map((c) => [c.id, c]));
   const newest = [...cards].sort((a, b) => b.added - a.added);
@@ -97,11 +95,13 @@ export default function MyBinder({ collection, open, setOpen, onOpenCard, onCrea
       onSave={(name) => {
         const id = onCreate(name);
         setDialog(null);
-        setQ("");
         setOpen(id);
       }}
     />
   );
+
+  // Searching from the shelf: every card you own that matches
+  if (!binder && query.trim()) return <SearchResults cards={cards} query={query} onOpenCard={(id) => onOpenCard(id)} />;
 
   // The shelf: All collection first, then your own binders
   if (!binder) {
@@ -121,7 +121,7 @@ export default function MyBinder({ collection, open, setOpen, onOpenCard, onCrea
             const list = b.cards.map((id) => byId.get(id)).filter(Boolean);
             return (
               <Card key={b.id} className="gap-0 overflow-hidden py-0">
-                <button type="button" className="flex flex-col gap-2 p-2.5 text-left" onClick={() => { setQ(""); setOpen(b.id); }}>
+                <button type="button" className="flex flex-col gap-2 p-2.5 text-left" onClick={() => setOpen(b.id)}>
                   <Cover cards={list} />
                   <span className="min-w-0">
                     <span className="block truncate font-bold">{b.name}</span>
@@ -149,7 +149,7 @@ export default function MyBinder({ collection, open, setOpen, onOpenCard, onCrea
 
   // One binder open
   const list = binder.cards.map((id) => byId.get(id)).filter(Boolean);
-  const shown = list.filter((c) => matches(c, norm(q)));
+  const shown = list.filter((c) => matchCard(c, query));
   const own = binder.id !== ALL;
   return (
     <div className="space-y-3">
@@ -178,19 +178,13 @@ export default function MyBinder({ collection, open, setOpen, onOpenCard, onCrea
           <Plus /> Add cards
         </Button>
       )}
-      {list.length > 8 && (
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" className="h-11 pl-9 text-base md:text-sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search this binder" aria-label="Search this binder" />
-        </div>
-      )}
+      {query.trim() && list.length > 0 && <SearchCount shown={shown.length} total={list.length} query={query} onAll={() => setOpen(null)} />}
 
       {!list.length && (
         <Card className="items-center gap-1 px-4 text-center text-sm text-muted-foreground">
           {own ? <p>This binder is empty. Press “Add cards” to fill it from your collection, or “Find card” below to add a new one.</p> : <p>No cards yet. Tap “Find card” below to add your first one.</p>}
         </Card>
       )}
-      {list.length > 0 && !shown.length && <p className="text-sm text-muted-foreground">No card matches “{q}”.</p>}
       <CardGrid>
         {shown.map((c) => <CardTile key={c.id} card={c} onClick={() => onOpenCard(c.id, binder.id)} />)}
       </CardGrid>

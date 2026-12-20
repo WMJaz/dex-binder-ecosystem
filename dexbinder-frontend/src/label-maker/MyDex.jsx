@@ -4,13 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { loadSet } from "./cards";
-import { dexSets } from "./collection";
-import { CardGrid, CardTile, Progress } from "./Collection";
+import { dexSets, matchCard } from "./collection";
+import { CardGrid, CardTile, Progress, SearchCount, SearchResults } from "./Collection";
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // One set: the cards you have, and (when the set is known to the card database) the ones you are missing
-function SetPage({ group, onBack, onOpenCard }) {
+function SetPage({ group, query, onBack, onOpenCard }) {
   const [missing, setMissing] = useState(false);
   const [full, setFull] = useState({ state: "idle", list: [] });
   const have = group.cards.length;
@@ -42,6 +42,8 @@ function SetPage({ group, onBack, onOpenCard }) {
     grid.push(...group.cards.filter((c) => !placed.has(c.id)).map((c) => ({ card: c })));
   }
 
+  const found = grid.filter(({ card }) => matchCard({ ...card, set: group.name }, query));
+
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-1">
@@ -65,8 +67,9 @@ function SetPage({ group, onBack, onOpenCard }) {
         <p className="text-xs text-muted-foreground">These cards were typed by hand, so the full set list is not known. Use “Find card” on a label to link a card to its set.</p>
       )}
       {missing && full.state === "error" && <p className="text-sm text-destructive">Could not load the set list. Check your internet and try again.</p>}
+      {query.trim() && <SearchCount shown={found.length} total={grid.length} query={query} onAll={onBack} />}
       <CardGrid>
-        {grid.map(({ card, missing: gone }) => (
+        {found.map(({ card, missing: gone }) => (
           <CardTile key={card.id} card={{ ...card, set: "" }} missing={gone} onClick={gone ? undefined : () => onOpenCard(card.id)} />
         ))}
       </CardGrid>
@@ -74,12 +77,13 @@ function SetPage({ group, onBack, onOpenCard }) {
   );
 }
 
-export default function MyDex({ collection, open, setOpen, onOpenCard }) {
+export default function MyDex({ collection, query = "", open, setOpen, onOpenCard }) {
   const sets = dexSets(collection.cards);
   const group = sets.find((g) => g.key === open);
   const copies = collection.cards.reduce((n, c) => n + c.qty, 0);
 
-  if (group) return <SetPage key={group.key} group={group} onBack={() => setOpen(null)} onOpenCard={onOpenCard} />;
+  if (group) return <SetPage key={group.key} group={group} query={query} onBack={() => setOpen(null)} onOpenCard={onOpenCard} />;
+  if (query.trim()) return <SearchResults cards={collection.cards} query={query} onOpenCard={onOpenCard} />;
 
   return (
     <div className="space-y-3">

@@ -103,6 +103,17 @@ export function addCard(collection, card) {
   return { collection: { ...collection, cards: [...collection.cards, entry] }, entry, again: false };
 }
 
+// Search: every word typed must be in the card's name, set or number. Capitals and accents don't matter, and
+// numbers match with or without "#" and leading zeros: "88", "#088" and "088/086" all find card 088.
+export function matchCard(card, query) {
+  const words = norm(query).split(" ").filter(Boolean);
+  if (!words.length) return true;
+  const n = text(card.number);
+  const short = n.replace(/^0+(?=\d)/, "");
+  const hay = norm([card.name, card.set, card.s2, n, `#${n}`, short, `#${short}`].join(" "));
+  return words.every((w) => hay.includes(w));
+}
+
 export const byNumber = (a, b) => (a.number || "~").localeCompare(b.number || "~", undefined, { numeric: true }) || a.name.localeCompare(b.name);
 
 // My Dex: the cards grouped by set, the set added to most recently first

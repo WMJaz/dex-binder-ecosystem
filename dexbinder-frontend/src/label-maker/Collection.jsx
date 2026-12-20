@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Minus, Plus, Tag, Trash2, WifiOff, ZoomIn } from "lucide-react";
+import { ExternalLink, Minus, Plus, Search, Tag, Trash2, WifiOff, X, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "cn";
 import { Field } from "./fields";
-import { ALL_NAME } from "./collection";
+import { ALL_NAME, byNumber, matchCard } from "./collection";
+import { Input } from "@/components/ui/input";
 import Lightbox from "./Lightbox";
 import { PricePage } from "./PricePage";
 
@@ -58,6 +59,57 @@ export function CardTile({ card, onClick, missing, selected }) {
       <span className={cn("truncate text-xs font-semibold", missing && "text-muted-foreground")}>{card.name}</span>
       <span className="-mt-1 truncate text-[11px] text-muted-foreground">{missing ? `#${card.number} · Missing` : [card.number && `#${card.number}`, card.set].filter(Boolean).join(" · ")}</span>
     </button>
+  );
+}
+
+// The search bar of My Collection. It stays pinned under the header while the page scrolls.
+export function SearchBar({ value, onChange }) {
+  return (
+    <div className="sticky top-[var(--head,0px)] z-10 -mx-3 mb-3 bg-background/95 px-3 py-2 backdrop-blur">
+      <div className="relative">
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          enterKeyHint="search"
+          className="h-11 pr-11 pl-9 text-base md:text-sm [&::-webkit-search-cancel-button]:hidden"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && value && (e.preventDefault(), onChange(""))}
+          placeholder="Search name, set or number"
+          aria-label="Search my cards"
+        />
+        {value && (
+          <Button variant="ghost" size="icon" className="absolute top-0 right-0 size-11" onClick={() => onChange("")} aria-label="Clear search">
+            <X />
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Searching from the main list of My Dex or My Binder: every card you own that matches
+export function SearchResults({ cards, query, onOpenCard }) {
+  const found = cards.filter((c) => matchCard(c, query)).sort((a, b) => a.name.localeCompare(b.name) || a.set.localeCompare(b.set) || byNumber(a, b));
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground" role="status">
+        {found.length ? `${found.length} ${found.length === 1 ? "card matches" : "cards match"} “${query.trim()}”` : `No cards match “${query.trim()}”.`}
+      </p>
+      <CardGrid>
+        {found.map((c) => <CardTile key={c.id} card={c} onClick={() => onOpenCard(c.id)} />)}
+      </CardGrid>
+    </div>
+  );
+}
+
+// Searching inside one set or binder: how many match, and a way to search everything instead
+export function SearchCount({ shown, total, query, onAll }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1" role="status">
+      <p className="text-sm text-muted-foreground">{shown ? `${shown} of ${total} cards match “${query.trim()}”` : `No cards here match “${query.trim()}”.`}</p>
+      <Button variant="link" className="h-9 px-0 font-semibold" onClick={onAll}>Search all my cards</Button>
+    </div>
   );
 }
 
