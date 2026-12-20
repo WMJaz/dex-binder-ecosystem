@@ -10,7 +10,7 @@ import { CardGrid, CardTile, Progress, SearchCount, SearchResults } from "./Coll
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // One set: the cards you have, and (when the set is known to the card database) the ones you are missing
-function SetPage({ group, query, onBack, onOpenCard }) {
+function SetPage({ group, query, onBack, onOpenCard, onOpenMissing }) {
   const [missing, setMissing] = useState(false);
   const [full, setFull] = useState({ state: "idle", list: [] });
   const have = group.cards.length;
@@ -70,19 +70,24 @@ function SetPage({ group, query, onBack, onOpenCard }) {
       {query.trim() && <SearchCount shown={found.length} total={grid.length} query={query} onAll={onBack} />}
       <CardGrid>
         {found.map(({ card, missing: gone }) => (
-          <CardTile key={card.id} card={{ ...card, set: "" }} missing={gone} onClick={gone ? undefined : () => onOpenCard(card.id)} />
+          <CardTile
+            key={card.id}
+            card={{ ...card, set: "" }}
+            missing={gone}
+            onClick={() => (gone ? onOpenMissing({ ...card, set: group.name, setId: group.setId, lang: group.lang, setCount: total }) : onOpenCard(card.id))}
+          />
         ))}
       </CardGrid>
     </div>
   );
 }
 
-export default function MyDex({ collection, query = "", open, setOpen, onOpenCard }) {
+export default function MyDex({ collection, query = "", open, setOpen, onOpenCard, onOpenMissing }) {
   const sets = dexSets(collection.cards);
   const group = sets.find((g) => g.key === open);
   const copies = collection.cards.reduce((n, c) => n + c.qty, 0);
 
-  if (group) return <SetPage key={group.key} group={group} query={query} onBack={() => setOpen(null)} onOpenCard={onOpenCard} />;
+  if (group) return <SetPage key={group.key} group={group} query={query} onBack={() => setOpen(null)} onOpenCard={onOpenCard} onOpenMissing={onOpenMissing} />;
   if (query.trim()) return <SearchResults cards={collection.cards} query={query} onOpenCard={onOpenCard} />;
 
   return (

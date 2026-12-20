@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Minus, Plus, Search, Tag, Trash2, WifiOff, X, ZoomIn } from "lucide-react";
+import { BookmarkPlus, CircleCheck, ExternalLink, Loader2, Minus, Plus, Search, Tag, Trash2, WifiOff, X, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "cn";
@@ -7,7 +7,7 @@ import { Field } from "./fields";
 import { ALL_NAME, byNumber, matchCard } from "./collection";
 import { Input } from "@/components/ui/input";
 import Lightbox from "./Lightbox";
-import { PricePage } from "./PricePage";
+import { PageSkeleton, PricePage } from "./PricePage";
 
 // A card's picture with a loading shimmer. No picture (or a broken one) shows the name instead.
 export function CardImage({ src, name, number, plain }) {
@@ -120,7 +120,10 @@ export function CardGrid({ children }) {
 // The details of one card you own, full screen on a phone (like Find card), a big two-column window on a computer.
 // Phone: a strip on top (picture, set, copies), a switch Details | PriceCharting (Details first), and the
 // "Make a label" button at the bottom. Computer: the details on the left, the PriceCharting page on the right.
-export function CardSheet({ card, binders, binderId, online = true, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder }) {
+// missing: the card is not in your collection yet (from My Dex's missing cards). Then there are no copies or binders,
+//   and the main button adds it: { place, have, ready (its details have loaded), error, onAdd }.
+// note: a short message on top, e.g. right after a missing card was added.
+export function CardSheet({ card, binders = [], binderId, online = true, missing, note, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder }) {
   const [confirm, setConfirm] = useState(false);
   const [zoom, setZoom] = useState(false);
   const [view, setView] = useState("details");
@@ -148,6 +151,18 @@ export function CardSheet({ card, binders, binderId, online = true, onClose, onQ
     <Button className="h-12 w-full text-base font-bold" onClick={onLabel}>
       <Tag /> Make a label for this card
     </Button>
+  );
+  // A card you don't own: add it (once its details have loaded, which needs internet), or make a label
+  const addButtons = missing && (
+    <>
+      <Button className="h-12 w-full text-base font-bold" disabled={!missing.ready} onClick={missing.onAdd}>
+        {missing.ready || !online ? <BookmarkPlus /> : <Loader2 className="animate-spin" />} Add to My Collection
+      </Button>
+      {!online && !missing.ready && <p className="-mt-1 text-center text-xs text-muted-foreground">Adding needs internet.</p>}
+      <Button variant="secondary" className="h-11 w-full font-bold" disabled={!missing.ready} onClick={onLabel}>
+        <Tag /> Make a label for this card
+      </Button>
+    </>
   );
 
   return (
@@ -183,10 +198,14 @@ export function CardSheet({ card, binders, binderId, online = true, onClose, onQ
                   <CardImage src="" name={card.name} number={card.number} />
                 </span>
               )}
-              <div className="flex min-w-0 flex-1 items-center justify-between gap-2 sm:rounded-lg sm:border sm:p-2 sm:pl-3">
-                <span className="text-sm font-semibold">Copies</span>
-                {copies}
-              </div>
+              {missing ? (
+                <span className="self-center rounded-full bg-accent px-3 py-1 text-xs font-bold text-accent-foreground sm:mx-auto">Not in your collection</span>
+              ) : (
+                <div className="flex min-w-0 flex-1 items-center justify-between gap-2 sm:rounded-lg sm:border sm:p-2 sm:pl-3">
+                  <span className="text-sm font-semibold">Copies</span>
+                  {copies}
+                </div>
+              )}
             </div>
 
             {/* Phone only: switch between the details and the PriceCharting page */}
@@ -206,6 +225,22 @@ export function CardSheet({ card, binders, binderId, online = true, onClose, onQ
             </div>
 
             <div className={cn("space-y-4", view === "price" && "max-sm:hidden")}>
+              {note && (
+                <p className="flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-sm font-semibold text-primary" role="status">
+                  <CircleCheck className="size-4 shrink-0" /> {note}
+                </p>
+              )}
+              {missing ? (
+                <div className="space-y-3">
+                  <div className="space-y-0.5 text-sm">
+                    <p className="font-semibold">{missing.place}</p>
+                    {missing.have && <p className="text-muted-foreground">{missing.have}</p>}
+                  </div>
+                  {missing.error && <p className="text-sm text-destructive" role="alert">{missing.error}</p>}
+                  <div className="grid gap-2 max-sm:hidden">{addButtons}</div>
+                </div>
+              ) : (
+              <>
               <div className="space-y-1">
                 <p className="text-xs font-semibold text-muted-foreground">Binders</p>
                 <label className="flex min-h-10 items-center gap-3 text-sm text-muted-foreground">
@@ -241,13 +276,19 @@ export function CardSheet({ card, binders, binderId, online = true, onClose, onQ
                   </Button>
                 )}
               </div>
+              </>
+              )}
             </div>
           </div>
 
           {/* Right (phone: the PriceCharting view): the card's page, only with internet */}
           <div className={cn("min-h-0 flex-1 flex-col border-t sm:flex sm:border-t-0", view === "price" ? "flex" : "max-sm:hidden")}>
-            {!card.link ? (
-              <p className="m-auto max-w-xs p-6 text-center text-sm text-muted-foreground">No PriceCharting page for this card. Cards found with Find card get one.</p>
+            {missing && !missing.ready && !missing.error && online ? (
+              <div className="relative min-h-0 flex-1"><PageSkeleton /></div>
+            ) : !card.link ? (
+              <p className="m-auto max-w-xs p-6 text-center text-sm text-muted-foreground">
+                {missing ? (online ? "No PriceCharting page for this card." : "PriceCharting needs internet.") : "No PriceCharting page for this card. Cards found with Find card get one."}
+              </p>
             ) : !online ? (
               <p className="m-auto max-w-xs p-6 text-center text-sm text-muted-foreground">
                 <WifiOff className="mx-auto mb-2 size-6" />
@@ -270,7 +311,7 @@ export function CardSheet({ card, binders, binderId, online = true, onClose, onQ
         </div>
 
         {/* Phone: the main action stays at the bottom */}
-        <div className="shrink-0 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:hidden">{label}</div>
+        <div className="grid shrink-0 gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:hidden">{missing ? addButtons : label}</div>
 
         {zoom && <Lightbox src={card.img} name={card.name} caption={[card.set, card.s2].filter(Boolean).join(" · ")} onClose={() => setZoom(false)} />}
       </DialogContent>

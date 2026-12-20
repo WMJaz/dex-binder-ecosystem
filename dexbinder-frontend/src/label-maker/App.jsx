@@ -18,6 +18,7 @@ import { OfflineInfo, StatusBar, useOnline, useUpdate } from "./OfflineInfo";
 import { fingerprint, keepData, loadBackupInfo, makeBackup, saveBackupInfo } from "./backup";
 import { Field, SelectField } from "./fields";
 import { labelHTML } from "./label";
+import { cardDetails, loadCard } from "./cards";
 
 const SAMPLES = [
   { name: "Pikachu ex", s1: "Surging Sparks", s2: "#238/191 · 2024 · English", big: "", small: "", rarity: "sir", note: "Ungraded", style: "lightning", qty: 1 },
@@ -342,6 +343,49 @@ export default function App() {
   const colRef = useRef(collection);
   colRef.current = collection;
   const intoBinder = tab === "binder" && binderOpen && binderOpen !== ALL ? collection.binders.find((b) => b.id === binderOpen) : null;
+  // ---- A card you don't own yet, opened from My Dex's missing cards. Its full details load from the card
+  // database (as in Find card), then it can be added or made into a label.
+  const [missingOpen, setMissingOpen] = useState(null); // { base: what the set list knows, details, error }
+  const missingId = missingOpen && !missingOpen.details && !missingOpen.error && `${missingOpen.base.lang}:${missingOpen.base.cardId}`;
+  useEffect(() => {
+    if (!missingId || !online) return;
+    let current = true;
+    const { cardId, lang } = missingOpen.base;
+    loadCard(cardId, lang)
+      .then((pick) => current && setMissingOpen((m) => (m && m.base.cardId === cardId ? { ...m, details: cardDetails(pick) } : m)))
+      .catch(() => current && setMissingOpen((m) => (m && m.base.cardId === cardId ? { ...m, error: "This card's details couldn't load. Check your internet, then close and open it again." } : m)));
+    return () => {
+      current = false;
+    };
+  }, [missingId, online]); // eslint-disable-line react-hooks/exhaustive-deps
+  const addMissing = () => {
+    const d = missingOpen?.details;
+    if (!d) return;
+    const { collection: next, entry } = addCard(colRef.current, cardFromLabel(d));
+    colRef.current = next;
+    setCollection(next);
+    keepData();
+    const have = next.cards.filter((c) => c.setId === entry.setId && c.lang === entry.lang).length;
+    const total = missingOpen.base.setCount || entry.setCount;
+    setMissingOpen(null);
+    setCardOpen({ id: entry.id, note: `Added to your collection${total ? ` · ${have}/${total}` : ""}` }); // now the owned view
+  };
+  const missingCard = (() => {
+    if (!missingOpen) return null;
+    const { base, details: d } = missingOpen;
+    const have = collection.cards.filter((c) => c.setId === base.setId && c.lang === base.lang).length;
+    return {
+      card: { id: base.cardId, name: d?.name || base.name, set: d?.s1 || base.set, s2: d?.s2 || `#${base.number}`, img: d?.img || base.img, number: base.number, link: d?.link || "", qty: 0 },
+      missing: {
+        place: base.setCount ? `${base.number} of ${base.setCount} in ${base.set}` : `#${base.number} in ${base.set}`,
+        have: base.setCount ? `You have ${have} of the ${base.setCount} cards in this set.` : "",
+        ready: Boolean(d),
+        error: missingOpen.error,
+        onAdd: addMissing,
+      },
+    };
+  })();
+
   const addFound = (details) => {
     const { collection: next, entry } = addCard(colRef.current, cardFromLabel(details));
     const result = intoBinder
@@ -527,7 +571,14 @@ export default function App() {
             <Views label="My Collection" value={tab} onChange={setTab} options={[["dex", "My Dex"], ["binder", "My Binder"]]} />
             {collection.cards.length > 0 && <SearchBar value={search} onChange={setSearch} />}
             {tab === "dex" ? (
-              <MyDex collection={collection} query={search} open={dexOpen} setOpen={setDexOpen} onOpenCard={(id) => setCardOpen({ id })} />
+              <MyDex
+                collection={collection}
+                query={search}
+                open={dexOpen}
+                setOpen={setDexOpen}
+                onOpenCard={(id) => setCardOpen({ id })}
+                onOpenMissing={(base) => setMissingOpen({ base })}
+              />
             ) : (
             <MyBinder
               collection={collection}
@@ -574,8 +625,24 @@ export default function App() {
         />
       )}
 
+      {missingCard && (
+        <CardSheet
+          key={`missing-${missingCard.card.id}`}
+          card={missingCard.card}
+          missing={missingCard.missing}
+          online={online}
+          onClose={() => setMissingOpen(null)}
+          onLabel={() => {
+            insert({ ...blank(), ...missingOpen.details });
+            setMissingOpen(null);
+            setTab("labels");
+          }}
+        />
+      )}
+
       {openCard && (
         <CardSheet
+          note={cardOpen.note}
           key={openCard.id}
           card={openCard}
           binders={collection.binders}

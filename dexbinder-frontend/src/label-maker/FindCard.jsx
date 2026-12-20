@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import { Select } from "./fields";
 import { cardLink } from "./label";
-import { labelFields, loadCard, loadLists, num, searchCards, setIdOf } from "./cards";
+import { cardDetails, loadCard, loadLists, num, searchCards, setIdOf } from "./cards";
 import { japaneseURL } from "./japan";
 import Scanner from "./Scanner";
 import { PageSkeleton } from "./PricePage";
@@ -196,15 +196,7 @@ export default function FindCard({ onUse, onClose, collect }) {
     const link = own.trim() ? pasted : { url: pickUrl };
     if (own.trim() ? !link.url : !pick) return setMessage(link.msg || "Pick a card first.");
     // img is cleared when there is no picture, so an older card's picture does not stay
-    // cardId, setId, number and setCount let My Dex group the card by its set and count what is missing
-    const c = pick?.card;
-    const details = pick
-      ? {
-          ...labelFields(pick), name: pick.needsName && typedName ? typedName : pick.name, img: c.image ? `${c.image}/low.webp` : "",
-          cardId: c.id, setId: c.set.id, lang: pick.language === "Japanese" ? "ja" : "en", number: String(c.localId),
-          setCount: c.set.cardCount?.total || c.set.cardCount?.official || 0,
-        }
-      : { img: "" };
+    const details = pick ? cardDetails(pick, typedName) : { img: "" };
     if (!collect) return onUse({ ...details, link: link.url || "" });
     // My Collection: add it, say so, and get ready for the next card
     const entry = collect.add({ ...details, link: link.url || "" });

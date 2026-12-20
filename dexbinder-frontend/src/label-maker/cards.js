@@ -82,6 +82,14 @@ export function loadSet(setId,lang="en"){
     return {cardId:c.id,number:String(c.localId),name:c.name,img:image?`${image}/low.webp`:""};
   })).catch(e=>{delete sets[key];throw e}));
 }
+// Everything kept about a picked card (loadCard's answer): the label fields, its picture, and the ids that let
+// My Dex group it by set. Used by Find card and by the window of a card you don't own yet.
+export function cardDetails(pick,typedName=""){
+  const c=pick.card;
+  return {...labelFields(pick),name:pick.needsName&&typedName?typedName:pick.name,img:c.image?`${c.image}/low.webp`:"",
+    cardId:c.id,setId:c.set.id,lang:pick.language==="Japanese"?"ja":"en",number:String(c.localId),
+    setCount:c.set.cardCount?.total||c.set.cardCount?.official||0,link:pick.url||""};
+}
 // The label fields filled from a picked card
 export function labelFields({card:c,year,name,setName,language}){
   const total=c.set.cardCount&&c.set.cardCount.official;
