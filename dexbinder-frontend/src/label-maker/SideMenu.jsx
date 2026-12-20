@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, ChevronLeft, DatabaseBackup, FolderOpen, Moon, Sun, Tag, WifiOff } from "lucide-react";
+import { BookOpen, ChevronLeft, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Sun, Tag, WifiOff } from "lucide-react";
 import { cn } from "cn";
 
 // The app's pages and settings. The same list is the sidebar on a computer and the slide-out menu on a phone.
-export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, onOffline }) {
+export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, onOffline, onInstall }) {
   const item = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold transition-colors hover:bg-muted";
   const pages = [
     ["labels", "Labels", Tag, counts.labels],
@@ -40,6 +40,13 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
           <WifiOff className="size-5 shrink-0" />
           <span className="flex-1">What works offline?</span>
         </button>
+        {/* Always the last item. Hidden while using the installed app */}
+        {onInstall && (
+          <button type="button" onClick={onInstall} className={cn(item, "text-primary")}>
+            <MonitorSmartphone className="size-5 shrink-0" />
+            <span className="flex-1">Install Dex-Binder</span>
+          </button>
+        )}
       </div>
     </div>
   );
