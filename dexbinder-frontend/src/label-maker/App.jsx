@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { DatabaseBackup, Moon, Plus, Printer, Search, Settings2, Sun } from "lucide-react";
+import { Menu, Plus, Printer, Search, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import FindCard from "./FindCard";
 import LabelEditor from "./LabelEditor";
 import SortableLabels from "./SortableLabels";
@@ -15,6 +14,7 @@ import { CardSheet, SearchBar } from "./Collection";
 import { ALL, addCard, cardFromLabel, loadCollection, mergeCollection, newId as entryId, readSaved, sameCard, saveCollection } from "./collection";
 import BackupDialog from "./BackupDialog";
 import { OfflineInfo, StatusBar, useOnline, useUpdate } from "./OfflineInfo";
+import { NavList, SideMenu } from "./SideMenu";
 import { fingerprint, keepData, loadBackupInfo, makeBackup, saveBackupInfo } from "./backup";
 import { Field, SelectField } from "./fields";
 import { labelHTML } from "./label";
@@ -119,11 +119,11 @@ export default function App() {
   const [items, setItems] = useState(loadItems);
   const [openId, setOpenId] = useState(() => items[0]?.id);
   const [findId, setFindId] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false); // the phone's slide-out menu
   const [finding2, setFinding2] = useState(false); // Find card opened from My Collection
   // The view on screen: "labels" or "preview" (Labels tab), "dex" or "binder" (My Collection tab). Kept for next time.
   const [tab, setTab] = useState(loadView);
   const lastLabels = useRef(tab === "preview" ? "preview" : "labels"); // each main tab reopens its last view
-  const lastCollection = useRef(tab === "binder" ? "binder" : "dex");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sheet, setSheet] = useState(loadSheet);
   const [toast, setToast] = useState(null); // { text, label, run }: a short message, often with Undo
@@ -194,7 +194,6 @@ export default function App() {
 
   useEffect(() => {
     if (tab === "labels" || tab === "preview") lastLabels.current = tab;
-    else lastCollection.current = tab;
     try {
       localStorage.setItem("dexView", tab);
     } catch {}
@@ -523,54 +522,68 @@ export default function App() {
     </Card>
   );
 
-  // Two main tabs, each with a switch for its two views. On a wide screen the preview sits beside the labels.
-  const section = tab === "dex" || tab === "binder" ? "collection" : "labels";
+  // Pages: Labels (Edit / Preview on a phone; side by side on a computer), My Dex, My Binder.
+  // A sidebar on a computer, a slide-out menu (☰) on a phone.
+  const page = tab === "dex" || tab === "binder" ? tab : "labels";
   const cardCount = collection.cards.reduce((n, c) => n + c.qty, 0);
-  const openSection = (s) => setTab(s === "labels" ? lastLabels.current : lastCollection.current);
+  const go = (p) => setTab(p === "labels" ? lastLabels.current : p);
+  const titles = {
+    labels: ["Labels", `${items.length} ${items.length === 1 ? "label" : "labels"}`],
+    dex: ["My Dex", `${cardCount} ${cardCount === 1 ? "card" : "cards"}`],
+    binder: ["My Binder", `${collection.binders.length + 1} binders`],
+  };
+  const nav = (
+    <NavList
+      page={page}
+      counts={{ labels: items.length, dex: cardCount, binder: collection.binders.length + 1 }}
+      remind={remind}
+      dark={dark}
+      onGo={go}
+      onBackup={() => setBackupOpen(true)}
+      onTheme={toggleTheme}
+      onOffline={() => setOfflineInfo(true)}
+    />
+  );
 
   return (
-    <div className="min-h-dvh pb-24">
+    <>
+    {/* While the phone menu is open, the page behind it can't be reached */}
+    <div className="min-h-dvh pb-24 lg:pl-64" inert={menuOpen || undefined}>
+      {wide && <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r bg-card"><div className="foil h-1.5 shrink-0" />{nav}</aside>}
       <header ref={header} className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
         <StatusBar online={online} update={update} saveError={saveError} onInfo={() => setOfflineInfo(true)} onBackup={() => setBackupOpen(true)} />
-        <div className="foil h-1.5" />
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-3 py-2.5">
+        <div className="foil h-1.5 lg:hidden" />
+        <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2.5">
+          {!wide && (
+            <Button variant="ghost" size="icon" className="relative -ml-1 size-11 shrink-0" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen}>
+              <Menu className="size-6" />
+              {remind && <span className="absolute top-2 right-2 size-2.5 rounded-full border-2 border-background bg-destructive" aria-label="Not backed up" />}
+            </Button>
+          )}
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg leading-tight font-extrabold sm:text-xl">Dex-Binder App</h1>
-            <p className="truncate text-xs text-muted-foreground">Slab labels, binders and your Dex</p>
+            <h1 className="truncate text-lg leading-tight font-extrabold sm:text-xl">{titles[page][0]}</h1>
+            <p className="truncate text-xs text-muted-foreground">{titles[page][1]}</p>
           </div>
-          <Button variant="outline" className="relative h-11 font-bold" onClick={() => setBackupOpen(true)}>
-            <DatabaseBackup /> Backup
-            {remind && <span className="absolute -top-1 -right-1 size-3 rounded-full border-2 border-background bg-destructive" aria-label="Not backed up" />}
-          </Button>
-          <Button variant="ghost" size="icon" className="size-11" onClick={toggleTheme} aria-label={dark ? "Light mode" : "Dark mode"}>
-            {dark ? <Sun /> : <Moon />}
-          </Button>
         </div>
       </header>
 
       <main className="mx-auto max-w-6xl p-3">
-        <Tabs value={section} onValueChange={openSection}>
-          <TabsList className="grid h-11! w-full grid-cols-2 lg:max-w-md">
-            <TabsTrigger value="labels" className="px-1 text-sm">Labels ({items.length})</TabsTrigger>
-            <TabsTrigger value="collection" className="px-1 text-sm">My Collection ({cardCount})</TabsTrigger>
-          </TabsList>
-          <TabsContent value="labels">
-            {wide ? (
-              <div className="mt-1 grid grid-cols-2 items-start gap-4">
-                {labels}
-                <div className="sticky top-24 max-h-[calc(100dvh-12rem)] overflow-y-auto">{preview}</div>
-              </div>
-            ) : (
-              <>
-                <Views label="Labels" value={tab} onChange={setTab} options={[["labels", "Edit"], ["preview", "Preview"]]} />
-                {tab === "preview" ? preview : labels}
-              </>
-            )}
-          </TabsContent>
-          <TabsContent value="collection">
-            <Views label="My Collection" value={tab} onChange={setTab} options={[["dex", "My Dex"], ["binder", "My Binder"]]} />
+        {page === "labels" ? (
+          wide ? (
+            <div className="mt-1 grid grid-cols-2 items-start gap-4">
+              {labels}
+              <div className="sticky top-24 max-h-[calc(100dvh-12rem)] overflow-y-auto">{preview}</div>
+            </div>
+          ) : (
+            <>
+              <Views label="Labels" value={tab} onChange={setTab} options={[["labels", "Edit"], ["preview", "Preview"]]} />
+              {tab === "preview" ? preview : labels}
+            </>
+          )
+        ) : (
+          <>
             {collection.cards.length > 0 && <SearchBar value={search} onChange={setSearch} />}
-            {tab === "dex" ? (
+            {page === "dex" ? (
               <MyDex
                 collection={collection}
                 query={search}
@@ -580,25 +593,25 @@ export default function App() {
                 onOpenMissing={(base) => setMissingOpen({ base })}
               />
             ) : (
-            <MyBinder
-              collection={collection}
-              query={search}
-              open={binderOpen}
-              setOpen={setBinderOpen}
-              onOpenCard={(id, binder) => setCardOpen({ id, binder })}
-              onCreate={createBinder}
-              onRename={renameBinder}
-              onDelete={deleteBinder}
-              onAddCards={(binder, ids) => putInBinder(binder, ids)}
-            />
+              <MyBinder
+                collection={collection}
+                query={search}
+                open={binderOpen}
+                setOpen={setBinderOpen}
+                onOpenCard={(id, binder) => setCardOpen({ id, binder })}
+                onCreate={createBinder}
+                onRename={renameBinder}
+                onDelete={deleteBinder}
+                onAddCards={(binder, ids) => putInBinder(binder, ids)}
+              />
             )}
-          </TabsContent>
-        </Tabs>
+          </>
+        )}
       </main>
 
       {toast && (
         <div
-          className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-6xl justify-center px-3"
+          className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-6xl justify-center px-3 lg:left-64"
           role="status"
           aria-live="polite"
         >
@@ -660,8 +673,8 @@ export default function App() {
         />
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur">
-        {section === "labels" ? (
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur lg:left-64">
+        {page === "labels" ? (
           <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
             <Button variant="secondary" className="h-12 text-base font-bold" onClick={add}>
               <Plus /> Add label
@@ -708,5 +721,33 @@ export default function App() {
         document.body
       )}
     </div>
+
+    {!wide && (
+      <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)}>
+        <NavList
+          page={page}
+          counts={{ labels: items.length, dex: cardCount, binder: collection.binders.length + 1 }}
+          remind={remind}
+          dark={dark}
+          onGo={(p) => {
+            go(p);
+            setMenuOpen(false);
+            if (history.state?.dexMenu) history.back();
+          }}
+          onBackup={() => {
+            setMenuOpen(false);
+            if (history.state?.dexMenu) history.back();
+            setBackupOpen(true);
+          }}
+          onTheme={toggleTheme}
+          onOffline={() => {
+            setMenuOpen(false);
+            if (history.state?.dexMenu) history.back();
+            setOfflineInfo(true);
+          }}
+        />
+      </SideMenu>
+    )}
+    </>
   );
 }

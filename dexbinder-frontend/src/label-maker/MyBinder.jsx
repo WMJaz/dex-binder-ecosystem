@@ -109,8 +109,7 @@ export default function MyBinder({ collection, query = "", open, setOpen, onOpen
       <div className="space-y-3">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-extrabold">My Binder</h2>
-            <p className="text-xs text-muted-foreground">{plural(copiesOf(cards), "card")} · {plural(binders.length, "binder")} of your own</p>
+            <p className="text-sm text-muted-foreground">{plural(copiesOf(cards), "card")} · {plural(binders.length, "binder")} of your own</p>
           </div>
           <Button className="h-11 font-bold" onClick={() => setDialog("new")}>
             <FolderPlus /> New

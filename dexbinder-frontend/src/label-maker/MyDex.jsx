@@ -93,8 +93,7 @@ export default function MyDex({ collection, query = "", open, setOpen, onOpenCar
   return (
     <div className="space-y-3">
       <div>
-        <h2 className="text-lg font-extrabold">My Dex</h2>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {plural(copies, "card")} · {collection.cards.length} different · {plural(sets.length, "set")}
         </p>
       </div>
