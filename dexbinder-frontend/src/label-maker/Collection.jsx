@@ -183,18 +183,16 @@ function CardFacts({ card, owned }) {
     ["Added", owned ? addedAt(card.added) : ""],
   ].filter(([, v]) => v);
   if (!facts.length) return null;
+  // Same look as Find card's details: a plain list, no box
   return (
-    <div className="space-y-1.5">
-      <p className="text-xs font-semibold text-muted-foreground">Card info</p>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg border bg-card px-3 py-2.5 text-sm">
-        {facts.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="text-muted-foreground">{k}</dt>
-            <dd className="min-w-0 font-semibold break-words">{v}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
+    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm" aria-label="Card info">
+      {facts.map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt className="text-muted-foreground">{k}</dt>
+          <dd className="min-w-0 font-semibold break-words">{v}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

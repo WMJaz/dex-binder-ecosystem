@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import { Select } from "./fields";
 import { cardLink, qrSVG } from "./label";
-import { cardDetails, loadCard, loadLists, num, searchCards, setIdOf } from "./cards";
+import { cardDetails, loadCard, loadLists, num, searchCards, setIdOf, rarityName } from "./cards";
 import { japaneseURL } from "./japan";
 import Scanner from "./Scanner";
 import { TabLoading } from "./LoadingScreen";
@@ -242,7 +242,7 @@ export default function FindCard({ onUse, onClose, collect, owned }) {
     ["Set", pick.setName],
     ["Number", `#${pick.card.localId}${pick.card.set?.cardCount?.official && /^\d+$/.test(pick.card.localId) ? `/${pick.card.set.cardCount.official}` : ""}`],
     ["Year", pick.year],
-    ["Rarity", pick.card.rarity],
+    ["Rarity", rarityName(pick.card.rarity)],
     ["Language", pick.language],
     ["Illustrator", pick.card.illustrator],
   ].filter(([, v]) => v);
