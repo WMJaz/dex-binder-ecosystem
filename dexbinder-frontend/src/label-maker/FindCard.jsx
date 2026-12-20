@@ -428,12 +428,14 @@ export default function FindCard({ onUse, onClose, collect, owned }) {
           <div className="flex min-h-0 flex-1 flex-col border-t sm:grid sm:grid-cols-[340px_minmax(0,1fr)]">
             {/* Phone: Details | PriceCharting | TCGplayer | Cardmarket */}
             {tabs && (
-              <div role="tablist" aria-label="Show" className="mx-3 mt-2 mb-1 grid shrink-0 grid-cols-[0.8fr_1.25fr_1fr_1.05fr] gap-0.5 rounded-full border bg-card p-1 sm:hidden">
-                {[["details", "Details"], ...MARKETS].map(([v, name]) => (
-                  <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => show(v)} className={tabClass(view === v)}>
-                    {name}
-                  </button>
-                ))}
+              <div className="shrink-0 border-b px-3 py-2 sm:hidden">
+                <div role="tablist" aria-label="Show" className="grid grid-cols-[0.8fr_1.25fr_1fr_1.05fr] gap-0.5 rounded-full border bg-card p-1">
+                  {[["details", "Details"], ...MARKETS].map(([v, name]) => (
+                    <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => show(v)} className={tabClass(view === v)}>
+                      {name}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
             {/* Details: the phone's first tab; on a computer always on the left */}

@@ -166,7 +166,7 @@ function CardGrid({ children }) {
 //   and the main button adds it: { place, have, ready (its details have loaded), error, onAdd }.
 // note: a short message on top, e.g. right after a missing card was added.
 // When a card came into your collection: "Dec 21, 2026, 5:36 AM"
-const addedAt = (t) => (t ? new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "");
+const addedAt = (t) => (t > 946684800000 /* after 2000: a real date, not a broken one */ ? new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "");
 
 // The card's info: set, number, year, rarity, language, illustrator and (cards you own) when you added it.
 // Cards saved before these were kept get them from the short line ("#238/191 · 2024 · English") and the
@@ -306,13 +306,15 @@ export function CardSheet({ card, binders = [], binderId, online = true, missing
               )}
             </div>
 
-            {/* Phone only: switch between the details and the price pages */}
-            <div role="tablist" aria-label="Show" className="grid shrink-0 grid-cols-[0.8fr_1.25fr_1fr_1.05fr] gap-0.5 rounded-full border bg-card p-1 sm:hidden">
-              {[["details", "Details"], ...MARKETS].map(([v, name]) => (
-                <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => show(v)} className={tabClass(view === v)}>
-                  {name}
-                </button>
-              ))}
+            {/* Phone only: switch between the details and the price pages, with a line under it on every tab */}
+            <div className="-mx-4 shrink-0 border-b px-4 pb-3 sm:hidden">
+              <div role="tablist" aria-label="Show" className="grid grid-cols-[0.8fr_1.25fr_1fr_1.05fr] gap-0.5 rounded-full border bg-card p-1">
+                {[["details", "Details"], ...MARKETS].map(([v, name]) => (
+                  <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => show(v)} className={tabClass(view === v)}>
+                    {name}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className={cn("space-y-4", view !== "details" && "max-sm:hidden")}>
@@ -374,7 +376,7 @@ export function CardSheet({ card, binders = [], binderId, online = true, missing
           </div>
 
           {/* Right (phone: the price tabs): PriceCharting's page, or TCGplayer's or Cardmarket's prices */}
-          <div className={cn("min-h-0 flex-1 flex-col border-t sm:flex sm:border-t-0", view !== "details" ? "flex" : "max-sm:hidden")}>
+          <div className={cn("min-h-0 flex-1 flex-col sm:flex", view !== "details" ? "flex" : "max-sm:hidden")}>
             {/* Computer only: switch between the price pages */}
             <div className="hidden shrink-0 border-b p-2 sm:block">
               <div role="tablist" aria-label="Prices" className="grid max-w-md grid-cols-3 gap-1 rounded-full border bg-card p-1">
