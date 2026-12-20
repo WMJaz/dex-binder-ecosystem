@@ -15,6 +15,7 @@ const ONLINE = [
   "Find card (searching for cards)",
   "Scan a card",
   "The PriceCharting page of a card",
+  "TCGplayer and Cardmarket prices (ones you opened before still show offline)",
   "Card pictures and sets you haven't opened before",
   "Updates to the app",
 ];

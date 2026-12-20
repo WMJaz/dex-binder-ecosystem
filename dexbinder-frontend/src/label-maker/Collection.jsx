@@ -8,6 +8,7 @@ import { ALL_NAME, byNumber, matchCard } from "./collection";
 import { Input } from "@/components/ui/input";
 import Lightbox from "./Lightbox";
 import { PageSkeleton, PricePage } from "./PricePage";
+import { MarketPrices } from "./MarketPrices";
 
 // A card's picture with a loading shimmer. No picture (or a broken one) shows the name instead.
 // faded: a card you don't own (My Dex). Only the picture is faded, so its loading spinner still shows clearly
@@ -156,23 +157,29 @@ export function CardGrid({ children }) {
 }
 
 // The details of one card you own, full screen on a phone (like Find card), a big two-column window on a computer.
-// Phone: a strip on top (picture, set, copies), a switch Details | PriceCharting (Details first), and the
-// "Make a label" button at the bottom. Computer: the details on the left, the PriceCharting page on the right.
+// Phone: a strip on top (picture, set, copies), a switch Details | PriceCharting | TCGplayer | Cardmarket (Details
+// first), and the "Make a label" button at the bottom. Computer: the details on the left; on the right a switch
+// PriceCharting | TCGplayer | Cardmarket.
 // missing: the card is not in your collection yet (from My Dex's missing cards). Then there are no copies or binders,
 //   and the main button adds it: { place, have, ready (its details have loaded), error, onAdd }.
 // note: a short message on top, e.g. right after a missing card was added.
 export function CardSheet({ card, binders = [], binderId, online = true, missing, note, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder }) {
   const [confirm, setConfirm] = useState(false);
   const [zoom, setZoom] = useState(false);
-  const [view, setView] = useState("details");
-  // The page only loads once it is on screen: always on a computer, on a phone after tapping PriceCharting
+  const [view, setView] = useState("details"); // phone: which tab is on screen
+  const [market, setMarket] = useState("price"); // the price page on screen: price (PriceCharting) | tcg | cm
+  // A page only loads once it is on screen: on a computer the right side always shows one, on a phone after its tab
   const [wide] = useState(() => window.matchMedia("(min-width: 640px)").matches);
   const [seen, setSeen] = useState(wide);
   const inside = binders.find((b) => b.id === binderId);
   const show = (v) => {
     setView(v);
+    if (v !== "details") setMarket(v);
     if (v === "price") setSeen(true);
   };
+  const onScreen = (m) => market === m && (wide || view !== "details");
+  const MARKETS = [["price", "PriceCharting"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
+  const tabClass = (on) => cn("h-9 rounded-full px-1 text-[13px] font-semibold tracking-tight transition-colors", on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted");
 
   const copies = (
     <div className="flex items-center gap-1">
@@ -216,7 +223,7 @@ export function CardSheet({ card, binders = [], binderId, online = true, missing
 
         <div className="flex min-h-0 flex-1 flex-col sm:grid sm:grid-cols-[300px_minmax(0,1fr)] sm:border-t">
           {/* Left: the card and what you do with it */}
-          <div className={cn("flex min-h-0 flex-col gap-3 px-4 pb-3 sm:overflow-y-auto sm:border-r sm:pt-4", view === "price" ? "shrink-0" : "flex-1 overflow-y-auto")}>
+          <div className={cn("flex min-h-0 flex-col gap-3 px-4 pb-3 sm:overflow-y-auto sm:border-r sm:pt-4", view !== "details" ? "shrink-0" : "flex-1 overflow-y-auto")}>
             <div className="flex items-center gap-3 sm:flex-col sm:items-stretch">
               {card.img ? (
                 <button
@@ -245,23 +252,16 @@ export function CardSheet({ card, binders = [], binderId, online = true, missing
               )}
             </div>
 
-            {/* Phone only: switch between the details and the PriceCharting page */}
-            <div role="tablist" aria-label="Show" className="grid shrink-0 grid-cols-2 gap-1 rounded-full border bg-card p-1 sm:hidden">
-              {[["details", "Details"], ["price", "PriceCharting"]].map(([v, name]) => (
-                <button
-                  key={v}
-                  type="button"
-                  role="tab"
-                  aria-selected={view === v}
-                  onClick={() => show(v)}
-                  className={cn("h-9 rounded-full text-sm font-semibold transition-colors", view === v ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted")}
-                >
+            {/* Phone only: switch between the details and the price pages */}
+            <div role="tablist" aria-label="Show" className="grid shrink-0 grid-cols-[0.8fr_1.25fr_1fr_1.05fr] gap-0.5 rounded-full border bg-card p-1 sm:hidden">
+              {[["details", "Details"], ...MARKETS].map(([v, name]) => (
+                <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => show(v)} className={tabClass(view === v)}>
                   {name}
                 </button>
               ))}
             </div>
 
-            <div className={cn("space-y-4", view === "price" && "max-sm:hidden")}>
+            <div className={cn("space-y-4", view !== "details" && "max-sm:hidden")}>
               {note && (
                 <p className="flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-sm font-semibold text-primary" role="status">
                   <CircleCheck className="size-4 shrink-0" /> {note}
@@ -318,8 +318,25 @@ export function CardSheet({ card, binders = [], binderId, online = true, missing
             </div>
           </div>
 
-          {/* Right (phone: the PriceCharting view): the card's page, only with internet */}
-          <div className={cn("min-h-0 flex-1 flex-col border-t sm:flex sm:border-t-0", view === "price" ? "flex" : "max-sm:hidden")}>
+          {/* Right (phone: the price tabs): PriceCharting's page, or TCGplayer's or Cardmarket's prices */}
+          <div className={cn("min-h-0 flex-1 flex-col border-t sm:flex sm:border-t-0", view !== "details" ? "flex" : "max-sm:hidden")}>
+            {/* Computer only: switch between the price pages */}
+            <div className="hidden shrink-0 border-b p-2 sm:block">
+              <div role="tablist" aria-label="Prices" className="grid max-w-md grid-cols-3 gap-1 rounded-full border bg-card p-1">
+                {MARKETS.map(([v, name]) => (
+                  <button key={v} type="button" role="tab" aria-selected={market === v} onClick={() => show(v)} className={tabClass(market === v)}>
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {market !== "price" && (
+              <div className="min-h-0 flex-1">
+                <MarketPrices key={market} site={market} card={card} online={online} active={onScreen(market)} />
+              </div>
+            )}
+            {/* PriceCharting stays loaded while another tab is on screen, so coming back doesn't load it again */}
+            <div className={cn("flex min-h-0 flex-1 flex-col", market !== "price" && "hidden")}>
             {missing && !missing.ready && !missing.error && online ? (
               <div className="relative min-h-0 flex-1"><PageSkeleton /></div>
             ) : !card.link ? (
@@ -344,6 +361,7 @@ export function CardSheet({ card, binders = [], binderId, online = true, missing
                 </a>
               </>
             )}
+            </div>
           </div>
         </div>
 

@@ -392,7 +392,7 @@ export default function App() {
     const { base, details: d } = missingOpen;
     const have = collection.cards.filter((c) => c.setId === base.setId && c.lang === base.lang).length;
     return {
-      card: { id: base.cardId, name: d?.name || base.name, set: d?.s1 || base.set, s2: d?.s2 || `#${base.number}`, img: d?.img || base.img, number: base.number, link: d?.link || "", qty: 0 },
+      card: { id: base.cardId, cardId: base.cardId, lang: base.lang, name: d?.name || base.name, set: d?.s1 || base.set, s2: d?.s2 || `#${base.number}`, img: d?.img || base.img, number: base.number, link: d?.link || "", qty: 0 },
       missing: {
         place: base.setCount ? `${base.number} of ${base.setCount} in ${base.set}` : `#${base.number} in ${base.set}`,
         have: base.setCount ? `You have ${have} of the ${base.setCount} cards in this set.` : "",

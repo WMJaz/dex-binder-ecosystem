@@ -1,0 +1,229 @@
+import { useEffect, useState } from "react";
+import { ExternalLink, RefreshCw, WifiOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "cn";
+
+// TCGplayer and Cardmarket prices of a card, drawn by the app.
+// Neither site lets other apps show its pages inside them (they send "frame-ancestors 'self'" / "X-Frame-Options:
+// SAMEORIGIN"), so the prices come from TCGdex (free, no key), which copies both sites' prices daily or hourly.
+// "Open on …" opens the site itself in a new tab.
+
+const API = "https://api.tcgdex.net/v2/";
+const asked = {}; // one request per card, shared by both tabs
+
+const isNum = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
+const NAMES = { normal: "Normal", holofoil: "Holofoil", reverse: "Reverse holo", reverseholofoil: "Reverse holo", "1steditionholofoil": "1st Edition holo", "1steditionnormal": "1st Edition", unlimitedholofoil: "Unlimited holo", unlimited: "Unlimited" };
+const variantName = (k) => NAMES[k.toLowerCase().replace(/[^a-z0-9]/g, "")] || k.replace(/[-_]/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase());
+
+// TCGdex's answer, tidied: { tcgplayer: {unit, updated, productId, variants:[{key,name,market,low,mid,high,directLow}]}|null,
+//   cardmarket: {unit, updated, idProduct, normal:{trend,avg,low,avg1,avg7,avg30}, holo:{…}|null}|null }
+export function readPricing(pricing) {
+  const tp = pricing?.tcgplayer;
+  let tcgplayer = null;
+  if (tp && typeof tp === "object") {
+    const variants = Object.entries(tp)
+      .filter(([, v]) => v && typeof v === "object")
+      .map(([key, v]) => ({ key, name: variantName(key), productId: v.productId, market: v.marketPrice, low: v.lowPrice, mid: v.midPrice, high: v.highPrice, directLow: v.directLowPrice }))
+      .filter((v) => [v.market, v.low, v.mid, v.high].some(isNum));
+    if (variants.length) tcgplayer = { unit: tp.unit || "USD", updated: tp.updated, productId: variants.find((v) => v.productId)?.productId, variants };
+  }
+  const cm = pricing?.cardmarket;
+  let cardmarket = null;
+  if (cm && typeof cm === "object") {
+    const part = (s) => ({ trend: cm[`trend${s}`], avg: cm[`avg${s}`], low: cm[`low${s}`], avg1: cm[`avg1${s}`], avg7: cm[`avg7${s}`], avg30: cm[`avg30${s}`] });
+    const normal = part("");
+    const holo = part("-holo");
+    const has = (p) => Object.values(p).some(isNum);
+    if (has(normal) || has(holo)) cardmarket = { unit: cm.unit || "EUR", updated: cm.updated, idProduct: cm.idProduct, normal: has(normal) ? normal : null, holo: has(holo) ? holo : null };
+  }
+  return { tcgplayer, cardmarket };
+}
+
+export function loadPricing(cardId, lang = "en") {
+  const key = `${lang}/${cardId}`;
+  return (asked[key] ||= fetch(`${API}${lang}/cards/${encodeURIComponent(cardId)}`)
+    .then((r) => {
+      if (r.status === 404) return { tcgplayer: null, cardmarket: null };
+      if (!r.ok) throw new Error(r.status);
+      return r.json().then((c) => readPricing(c.pricing));
+    })
+    .catch((e) => {
+      delete asked[key]; // try again next time
+      throw e;
+    }));
+}
+
+function usePricing(card, active) {
+  const [state, setState] = useState({ status: "idle" });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!active || !card.cardId) return;
+    let live = true;
+    setState((s) => (s.status === "done" ? s : { status: "loading" }));
+    loadPricing(card.cardId, card.lang).then(
+      (data) => live && setState({ status: "done", data }),
+      () => live && setState({ status: "error" })
+    );
+    return () => {
+      live = false;
+    };
+  }, [active, card.cardId, card.lang, attempt]);
+  return [state, () => setAttempt((n) => n + 1)];
+}
+
+const money = (v, unit) => (isNum(v) ? new Intl.NumberFormat(undefined, { style: "currency", currency: unit }).format(v) : "—");
+const day = (d) => {
+  const t = new Date(d);
+  return Number.isNaN(+t) ? "" : t.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+};
+
+const SITES = {
+  tcg: {
+    name: "TCGplayer",
+    where: "United States · US dollars",
+    url: (card, data) => (data?.productId ? `https://www.tcgplayer.com/product/${data.productId}` : `https://www.tcgplayer.com/search/pokemon/product?q=${encodeURIComponent([card.name, card.number].filter(Boolean).join(" "))}`),
+  },
+  cm: {
+    name: "Cardmarket",
+    where: "Europe · euros",
+    url: (card) => `https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=${encodeURIComponent(card.name)}`,
+  },
+};
+
+function Stat({ label, value }) {
+  return (
+    <div className="rounded-lg bg-muted px-3 py-2">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="font-bold tabular-nums">{value}</p>
+    </div>
+  );
+}
+
+function Skeleton() {
+  const bar = "animate-pulse rounded-md bg-muted";
+  return (
+    <div className="space-y-3" role="status" aria-label="Loading prices">
+      <div className={cn(bar, "h-4 w-24")} />
+      <div className={cn(bar, "h-9 w-40")} />
+      <div className="grid grid-cols-3 gap-2">
+        {[1, 2, 3].map((n) => <div key={n} className={cn(bar, "h-14")} />)}
+      </div>
+    </div>
+  );
+}
+
+function TCGplayerPrices({ data }) {
+  const [pick, setPick] = useState(0);
+  const v = data.variants[Math.min(pick, data.variants.length - 1)];
+  const u = data.unit;
+  return (
+    <div className="space-y-3">
+      {data.variants.length > 1 && (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Version">
+          {data.variants.map((x, i) => (
+            <button
+              key={x.key}
+              type="button"
+              aria-pressed={x === v}
+              onClick={() => setPick(i)}
+              className={cn("h-8 rounded-full border px-3 text-xs font-semibold", x === v ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted")}
+            >
+              {x.name}
+            </button>
+          ))}
+        </div>
+      )}
+      <div>
+        <p className="text-sm text-muted-foreground">Market price{data.variants.length === 1 ? ` · ${v.name}` : ""}</p>
+        <p className="text-3xl font-extrabold tabular-nums">{money(v.market, u)}</p>
+        <p className="text-xs text-muted-foreground">Average of recent sales on TCGplayer</p>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <Stat label="Low" value={money(v.low, u)} />
+        <Stat label="Mid" value={money(v.mid, u)} />
+        <Stat label="High" value={money(v.high, u)} />
+      </div>
+      {isNum(v.directLow) && <p className="text-xs text-muted-foreground">TCGplayer Direct lowest: {money(v.directLow, u)}</p>}
+    </div>
+  );
+}
+
+function CardmarketPart({ title, p, unit, main }) {
+  return (
+    <div className="space-y-3">
+      <div>
+        <p className="text-sm text-muted-foreground">{title}</p>
+        <p className={cn("font-extrabold tabular-nums", main ? "text-3xl" : "text-2xl")}>{money(p.trend, unit)}</p>
+        {main && <p className="text-xs text-muted-foreground">Cardmarket's price trend from recent sales</p>}
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <Stat label="Average" value={money(p.avg, unit)} />
+        <Stat label="Lowest" value={money(p.low, unit)} />
+        <Stat label="1-day avg" value={money(p.avg1, unit)} />
+        <Stat label="7-day avg" value={money(p.avg7, unit)} />
+        <Stat label="30-day avg" value={money(p.avg30, unit)} />
+      </div>
+    </div>
+  );
+}
+
+function CardmarketPrices({ data }) {
+  return (
+    <div className="space-y-5">
+      {data.normal && <CardmarketPart title="Trend price" p={data.normal} unit={data.unit} main />}
+      {data.holo && <CardmarketPart title={data.normal ? "Reverse holo · trend price" : "Trend price · reverse holo"} p={data.holo} unit={data.unit} main={!data.normal} />}
+    </div>
+  );
+}
+
+// One tab's page. site: "tcg" | "cm". active: the tab is on screen (prices load only then).
+export function MarketPrices({ site, card, active, online = true }) {
+  const [state, retry] = usePricing(card, active);
+  const s = SITES[site];
+  const data = state.status === "done" ? state.data[site === "tcg" ? "tcgplayer" : "cardmarket"] : null;
+  const open = (
+    <a
+      href={s.url(card, data)}
+      target="_blank"
+      rel="noreferrer"
+      className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border bg-card text-sm font-bold transition-colors hover:bg-muted"
+    >
+      Open on {s.name} <ExternalLink className="size-4" />
+    </a>
+  );
+
+  let body;
+  if (!card.cardId) body = <p className="text-sm text-muted-foreground">No {s.name} prices for this card. Cards found with Find card get them.</p>;
+  else if (state.status === "loading" || state.status === "idle") body = <Skeleton />;
+  else if (state.status === "error")
+    body = online ? (
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">The prices couldn't load.</p>
+        <Button variant="outline" className="h-10" onClick={retry}>
+          <RefreshCw /> Try again
+        </Button>
+      </div>
+    ) : (
+      <p className="text-sm text-muted-foreground">
+        <WifiOff className="mb-2 size-6" />
+        Prices need internet. Cards whose prices you opened before still show them offline.
+      </p>
+    );
+  else if (!data) body = <p className="text-sm text-muted-foreground">{s.name} has no price for this card yet.{card.lang === "ja" ? " Japanese cards often have none." : ""}</p>;
+  else body = site === "tcg" ? <TCGplayerPrices data={data} /> : <CardmarketPrices data={data} />;
+
+  return (
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto max-w-md space-y-4 p-4">
+        <div className="flex items-baseline justify-between gap-2">
+          <h3 className="text-lg font-extrabold">{s.name}</h3>
+          <span className="text-xs text-muted-foreground">{s.where}</span>
+        </div>
+        {body}
+        {data?.updated && <p className="text-xs text-muted-foreground">Updated {day(data.updated)} · from TCGdex</p>}
+        {(card.cardId || card.name) && open}
+        {site === "cm" && <p className="text-xs text-muted-foreground">Opens Cardmarket's search for this card's name.</p>}
+      </div>
+    </div>
+  );
+}
