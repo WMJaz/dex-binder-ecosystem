@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/input";
 import { ALL, ALL_NAME, matchCard } from "./collection";
 import { CardImage, CardTile, ConfirmDialog, GrowingGrid, NameDialog, SearchCount, SearchResults } from "./Collection";
+import { binderFilters, filterCards, sortCards } from "./SortFilter";
 
 const norm = (s) => String(s || "").toLowerCase().trim();
 const copiesOf = (cards) => cards.reduce((n, c) => n + c.qty, 0);
@@ -75,7 +76,8 @@ function AddCards({ binder, cards, onAdd, onClose }) {
   );
 }
 
-export default function MyBinder({ collection, query = "", open, setOpen, onOpenCard, onCreate, onRename, onDelete, onAddCards }) {
+// filters: the Sort and filter choices (SortFilter.jsx)
+export default function MyBinder({ collection, query = "", filters, open, setOpen, onOpenCard, onCreate, onRename, onDelete, onAddCards }) {
   const [dialog, setDialog] = useState(null); // "new" | "rename" | "delete" | "add"
   const { cards, binders } = collection;
   const byId = new Map(cards.map((c) => [c.id, c]));
@@ -99,8 +101,9 @@ export default function MyBinder({ collection, query = "", open, setOpen, onOpen
     />
   );
 
-  // Searching from the shelf: every card you own that matches
-  if (!binder && query.trim()) return <SearchResults cards={cards} query={query} onOpenCard={(id) => onOpenCard(id)} />;
+  // Searching or filtering from the shelf: every card you own that matches
+  const filtering = filters && binderFilters(filters) > 0;
+  if (!binder && (query.trim() || filtering)) return <SearchResults cards={cards} query={query} filters={filters} onOpenCard={(id) => onOpenCard(id)} />;
 
   // The shelf: All collection first, then your own binders
   if (!binder) {
@@ -147,8 +150,11 @@ export default function MyBinder({ collection, query = "", open, setOpen, onOpen
 
   // One binder open
   const list = binder.cards.map((id) => byId.get(id)).filter(Boolean);
-  const shown = list.filter((c) => matchCard(c, query));
   const own = binder.id !== ALL;
+  // "Recently added": to the collection in All collection, to this binder in one of yours
+  const place = new Map(binder.cards.map((id, i) => [id, i]));
+  const matching = list.filter((c) => matchCard(c, query));
+  const shown = filters ? sortCards(filterCards(matching, filters), filters.sort, own ? (c) => place.get(c.id) : undefined) : matching;
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-1">
@@ -177,13 +183,18 @@ export default function MyBinder({ collection, query = "", open, setOpen, onOpen
         </Button>
       )}
       {query.trim() && list.length > 0 && <SearchCount shown={shown.length} total={list.length} query={query} onAll={() => setOpen(null)} />}
+      {!query.trim() && filtering && list.length > 0 && (
+        <p className="text-sm text-muted-foreground" role="status">
+          {shown.length ? `${shown.length} of ${list.length} cards match your filters` : "No cards here match your filters."}
+        </p>
+      )}
 
       {!list.length && (
         <Card className="items-center gap-1 px-4 text-center text-sm text-muted-foreground">
           {own ? <p>This binder is empty. Press “Add cards” to fill it from your collection, or “Find card” below to add a new one.</p> : <p>No cards yet. Tap “Find card” below to add your first one.</p>}
         </Card>
       )}
-      <GrowingGrid items={shown} resetKey={`${binder.id}|${query}`}>
+      <GrowingGrid items={shown} resetKey={`${binder.id}|${query}|${JSON.stringify(filters || "")}`}>
         {(c) => <CardTile key={c.id} card={c} onClick={() => onOpenCard(c.id, binder.id)} />}
       </GrowingGrid>
 

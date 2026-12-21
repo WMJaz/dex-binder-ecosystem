@@ -193,7 +193,8 @@ export function cardDetails(pick,typedName=""){
   return {...labelFields(pick),name:pick.needsName&&typedName?typedName:pick.name,img:c.image?`${c.image}/low.webp`:"",
     cardId:c.id,setId:c.set.id,lang:pick.language==="Japanese"?"ja":"en",number:String(c.localId),
     setCount:c.set.cardCount?.total||c.set.cardCount?.official||0,link:pick.url||"",
-    rarityName:rarityName(c.rarity),year:String(pick.year||""),illustrator:String(c.illustrator||"")};
+    rarityName:rarityName(c.rarity),year:String(pick.year||""),illustrator:String(c.illustrator||""),
+    category:String(c.category||""),types:(c.types||[]).map(String).slice(0,2)};
 }
 // "special illustration rare" → "Special Illustration Rare"
 export const rarityName=r=>String(r||"").replace(/(^|\s)\p{Ll}/gu,m=>m.toUpperCase());

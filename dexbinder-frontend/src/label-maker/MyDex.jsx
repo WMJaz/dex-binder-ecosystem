@@ -2,11 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
 import { loadSet, loadSetDates, loadSetLogos, savedSetDates, savedSetEras } from "./cards";
 import { dexSets, matchCard } from "./collection";
 import { CardTile, GrowingGrid, Progress, SearchCount, SearchResults } from "./Collection";
+import { filterSets, sortSets } from "./SortFilter";
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -118,8 +118,10 @@ function SetArt({ art, name, setId, big }) {
 }
 
 // One set: the cards you have, and (when the set is known to the card database) the ones you are missing
+const SHOW = [["all", "All"], ["have", "Have"], ["missing", "Missing"]];
 function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
-  const [missing, setMissing] = useState(false);
+  const [show, setShow] = useState("have"); // have: your cards; all: the whole set; missing: only the ones you lack
+  const missing = show !== "have";
   const [full, setFull] = useState({ state: "idle", list: [] });
   const have = group.cards.length;
 
@@ -150,7 +152,7 @@ function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
     grid.push(...group.cards.filter((c) => !placed.has(c.id)).map((c) => ({ card: c })));
   }
 
-  const found = grid.filter(({ card }) => matchCard({ ...card, set: group.name }, query));
+  const found = grid.filter(({ card, missing: gone }) => (show !== "missing" || gone) && matchCard({ ...card, set: group.name }, query));
 
   return (
     <div className="space-y-3">
@@ -169,16 +171,25 @@ function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
         {total > 0 && <Progress have={have} total={total} />}
       </Card>
       {group.setId ? (
-        <label className="flex min-h-11 items-center gap-3 text-sm">
-          <Switch checked={missing} onCheckedChange={setMissing} /> Show the cards I'm missing
-          {full.state === "loading" && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
-        </label>
+        <div className="flex items-center gap-3">
+          <div className="grid max-w-sm flex-1 grid-cols-3 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Show">
+            {SHOW.map(([v, name]) => (
+              <Button key={v} type="button" variant={show === v ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={show === v} onClick={() => setShow(v)}>
+                {name}
+              </Button>
+            ))}
+          </div>
+          {full.state === "loading" && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading the set" />}
+        </div>
       ) : (
         <p className="text-xs text-muted-foreground">These cards were typed by hand, so the full set list is not known. Use “Find card” on a label to link a card to its set.</p>
       )}
       {missing && full.state === "error" && <p className="text-sm text-destructive">Could not load the set list. Check your internet and try again.</p>}
       {query.trim() && <SearchCount shown={found.length} total={grid.length} query={query} onAll={onBack} />}
-      <GrowingGrid items={found} resetKey={`${group.key}|${query}|${missing && full.state}`}>
+      {show === "missing" && full.state === "ok" && !found.length && !query.trim() && (
+        <p className="text-sm font-semibold text-primary">You have every card in this set!</p>
+      )}
+      <GrowingGrid items={found} resetKey={`${group.key}|${query}|${show}|${missing && full.state}`}>
         {({ card, missing: gone }) => (
           <CardTile
             key={card.id}
@@ -192,8 +203,11 @@ function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
   );
 }
 
-export default function MyDex({ collection, query = "", open, setOpen, onOpenCard, onOpenMissing }) {
+// filters: the Sort and filter choices (SortFilter.jsx)
+export default function MyDex({ collection, query = "", filters, open, setOpen, onOpenCard, onOpenMissing }) {
   const sets = useSetOrder(dexSets(collection.cards));
+  const shown = filters ? sortSets(filterSets(sets, filters), filters.sort) : sets;
+  const filtering = filters && (filters.lang || filters.progress);
   const group = sets.find((g) => g.key === open);
   const copies = collection.cards.reduce((n, c) => n + c.qty, 0);
   const logos = useSetLogos();
@@ -212,7 +226,7 @@ export default function MyDex({ collection, query = "", open, setOpen, onOpenCar
     <div className="space-y-3">
       <div>
         <p className="text-sm text-muted-foreground">
-          {plural(copies, "card")} · {collection.cards.length} different · {plural(sets.length, "set")}
+          {plural(copies, "card")} · {collection.cards.length} different · {filtering ? `${shown.length} of ${plural(sets.length, "set")}` : plural(sets.length, "set")}
         </p>
       </div>
       {!sets.length && (
@@ -221,9 +235,11 @@ export default function MyDex({ collection, query = "", open, setOpen, onOpenCar
           <p>Your Dex fills itself. Tap “Find card” below (or “Add to my collection” on a label): each card shows up here under its set.</p>
         </Card>
       )}
-      {byEra(sets).map(([era, list]) => (
-        <section key={era} className="space-y-2 pt-1" aria-label={era}>
-          <h2 className="flex items-center gap-2 px-0.5 text-xs font-extrabold tracking-wide text-primary after:h-px after:flex-1 after:bg-border">{era}</h2>
+      {sets.length > 0 && !shown.length && <p className="text-sm text-muted-foreground">No sets match your filters.</p>}
+      {/* Era headings only in newest-set order; any other order is one plain list */}
+      {(filters?.sort && filters.sort !== "newest" ? [["", shown]] : byEra(shown)).map(([era, list]) => (
+        <section key={era || "all"} className="space-y-2 pt-1" aria-label={era || "Sets"}>
+          {era && <h2 className="flex items-center gap-2 px-0.5 text-xs font-extrabold tracking-wide text-primary after:h-px after:flex-1 after:bg-border">{era}</h2>}
           <div className="grid gap-2 sm:grid-cols-2">
             {list.map((g) => (
               <Card key={g.key} className="gap-0 py-0">

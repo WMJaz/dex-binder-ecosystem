@@ -1,6 +1,7 @@
 // My collection: every card you own, and the binders you make. Saved only in this browser (localStorage).
 //
-// { cards:   [{ id, cardId, setId, lang, name, set, number, setCount, s2, img, link, rarity, style, qty, added }],
+// { cards:   [{ id, cardId, setId, lang, name, set, number, setCount, s2, img, link, rarity, style, qty, added,
+//              rarityName, year, illustrator, category ("Pokemon" | "Trainer" | "Energy"), types (["Fire"]) }],
 //   binders: [{ id, name, cards: [card entry ids], created }] }
 //
 // "All collection" is not stored: it is simply every card. My Dex is worked out from the cards, grouped by set.
@@ -12,6 +13,7 @@ export const ALL_NAME = "All collection";
 export const newId = () => Math.random().toString(36).slice(2, 10);
 const text = (v) => (v == null ? "" : String(v));
 const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
+const listOf = (v) => (Array.isArray(v) ? v.map(text).filter(Boolean).slice(0, 2) : []);
 const norm = (s) => text(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 function cleanCard(c) {
@@ -22,6 +24,8 @@ function cleanCard(c) {
     s2: text(c.s2), img: text(c.img), link: text(c.link), rarity: text(c.rarity), style: text(c.style),
     // Card info shown in the card window (older cards fill these in the first time they are opened online)
     rarityName: text(c.rarityName), year: text(c.year), illustrator: text(c.illustrator),
+    // For Sort and filter. Empty until known (older cards are filled in while online, see App)
+    category: text(c.category), types: listOf(c.types),
     qty: Math.max(1, Math.min(999, Math.floor(+c.qty) || 1)),
     added: +c.added || Date.now(),
   };
@@ -86,6 +90,7 @@ export function cardFromLabel(it) {
     setCount: +it.setCount || 0,
     img: text(it.img), link: text(it.link), rarity: text(it.rarity), style: text(it.style),
     rarityName: text(it.rarityName), year: text(it.year), illustrator: text(it.illustrator),
+    category: text(it.category), types: listOf(it.types),
   };
 }
 
@@ -102,6 +107,7 @@ export function addCard(collection, card) {
     const entry = {
       ...found, qty: Math.min(999, found.qty + 1), img: found.img || card.img, link: found.link || card.link,
       rarityName: found.rarityName || card.rarityName || "", year: found.year || card.year || "", illustrator: found.illustrator || card.illustrator || "",
+      category: found.category || card.category || "", types: found.types?.length ? found.types : listOf(card.types),
     };
     return { collection: { ...collection, cards: collection.cards.map((c) => (c.id === found.id ? entry : c)) }, entry, again: true };
   }

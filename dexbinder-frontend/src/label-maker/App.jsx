@@ -11,7 +11,8 @@ import MyBinder from "./MyBinder";
 import MyDex from "./MyDex";
 import Preview from "./Preview";
 import { CardSheet, SearchBar } from "./Collection";
-import { ALL, addCard, cardFromLabel, loadCollection, mergeCollection, newId as entryId, readSaved, sameCard, saveCollection } from "./collection";
+import { FilterChips, SortFilterButton, SortFilterSheet, binderFilters, dexFilters, filterCards, filterSets, rarityOf, useSortFilter } from "./SortFilter";
+import { ALL, addCard, cardFromLabel, dexSets, loadCollection, matchCard, mergeCollection, newId as entryId, readSaved, sameCard, saveCollection } from "./collection";
 import BackupDialog from "./BackupDialog";
 import { OfflineInfo, StatusBar, useOnline, useUpdate } from "./OfflineInfo";
 import { NavList, SideMenu } from "./SideMenu";
@@ -23,6 +24,7 @@ import { fingerprint, keepData, loadBackupInfo, makeBackup, saveBackupInfo, save
 import { Field, SelectField } from "./fields";
 import { labelHTML } from "./label";
 import { cardDetails, loadCard } from "./cards";
+import { loadPricing } from "./MarketPrices";
 
 const SAMPLES = [
   { name: "Pikachu ex", s1: "Surging Sparks", s2: "#238/191 · 2024 · English", big: "", small: "", rarity: "sir", note: "Ungraded", style: "lightning", qty: 1 },
@@ -161,6 +163,7 @@ export default function App() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
   const wide = useWide();
   const online = useOnline();
+  const [typesTry, setTypesTry] = useState(0); // the card-type fill-in (below) goes on after a round that found nothing
   const update = useUpdate(online); // a newer version of the app is ready
   const [offlineInfo, setOfflineInfo] = useState(false);
 
@@ -330,6 +333,50 @@ export default function App() {
     });
   };
   const updateCard = (id, patch) => setCollection((c) => ({ ...c, cards: c.cards.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
+
+  // Cards saved before card types were kept: their card type and Pokémon type (for Sort and filter) are filled in
+  // quietly while online, a few at a time. Each card is asked once per visit; one that can't be found stays as it is.
+  const asked = useRef(new Set());
+  useEffect(() => {
+    if (!online) return;
+    const todo = collection.cards.filter((c) => c.cardId && !c.category && !asked.current.has(c.id)).slice(0, 6);
+    if (!todo.length) return;
+    const wait = setTimeout(() => {
+      todo.forEach((c) => asked.current.add(c.id));
+      Promise.all(todo.map((c) => loadPricing(c.cardId, c.lang).then(({ info = {} }) => [c.id, info], () => null))).then((found) => {
+        const patches = new Map(found.filter((x) => x && x[1].category));
+        if (!patches.size) return setTypesTry((n) => n + 1); // nothing found: go on with the next few
+        setCollection((col) => ({
+          ...col,
+          cards: col.cards.map((x) => {
+            const info = patches.get(x.id);
+            if (!info) return x;
+            return { ...x, category: info.category, types: info.types || [], rarityName: x.rarityName || info.rarityName || "", illustrator: x.illustrator || info.illustrator || "" };
+          }),
+        }));
+      });
+    }, 1500);
+    return () => clearTimeout(wait);
+  }, [collection.cards, online, typesTry]);
+
+  // Sort and filter (My Binder, and My Dex's list of sets; inside a set its own Have / All / Missing switch is used)
+  const [sorting, changeSort, resetSort] = useSortFilter();
+  const [sortOpen, setSortOpen] = useState(false);
+  const sf = (() => {
+    if (tab === "dex") {
+      const sets = dexSets(collection.cards);
+      if (dexOpen && sets.some((g) => g.key === dexOpen)) return null;
+      return { page: "dex", f: sorting.dex, on: dexFilters(sorting.dex), shown: filterSets(sets, sorting.dex).length };
+    }
+    if (tab !== "binder") return null;
+    // the cards the choices apply to: the open binder's, or all of them (the shelf shows the matches)
+    const own = binderOpen && binderOpen !== ALL && collection.binders.find((b) => b.id === binderOpen);
+    const ids = own && new Set(own.cards);
+    const list = (ids ? collection.cards.filter((c) => ids.has(c.id)) : collection.cards).filter((c) => matchCard(c, search));
+    const rarities = [...new Set(list.map(rarityOf).filter(Boolean))].sort();
+    if (sorting.binder.rarity && !rarities.includes(sorting.binder.rarity)) rarities.push(sorting.binder.rarity);
+    return { page: "binder", f: sorting.binder, on: binderFilters(sorting.binder), shown: filterCards(list, sorting.binder).length, rarities };
+  })();
   const putInBinder = (binderId, cardIds, on = true) =>
     setCollection((c) => ({
       ...c,
@@ -419,6 +466,7 @@ export default function App() {
       card: {
         id: base.cardId, cardId: base.cardId, lang: base.lang, name: d?.name || base.name, set: d?.s1 || base.set, s2: d?.s2 || `#${base.number}`, img: d?.img || base.img,
         number: base.number, link: d?.link || "", qty: 0, rarity: d?.rarity || "", rarityName: d?.rarityName || "", year: d?.year || "", illustrator: d?.illustrator || "",
+        category: d?.category || "", types: d?.types || [],
       },
       missing: {
         place: base.setCount ? `${base.number} of ${base.setCount} in ${base.set}` : `#${base.number} in ${base.set}`,
@@ -640,11 +688,30 @@ export default function App() {
           )
         ) : (
           <>
-            {collection.cards.length > 0 && <SearchBar value={search} onChange={setSearch} />}
+            {collection.cards.length > 0 && (
+              <SearchBar
+                value={search}
+                onChange={setSearch}
+                tools={sf && <SortFilterButton count={sf.on} onClick={() => setSortOpen(true)} />}
+                below={sf && <FilterChips page={sf.page} f={sf.f} onChange={(patch) => changeSort(sf.page, patch)} />}
+              />
+            )}
+            {sortOpen && sf && (
+              <SortFilterSheet
+                page={sf.page}
+                f={sf.f}
+                shown={sf.shown}
+                rarities={sf.rarities}
+                onChange={(patch) => changeSort(sf.page, patch)}
+                onReset={() => resetSort(sf.page)}
+                onClose={() => setSortOpen(false)}
+              />
+            )}
             {page === "dex" ? (
               <MyDex
                 collection={collection}
                 query={search}
+                filters={sorting.dex}
                 open={dexOpen}
                 setOpen={setDexOpen}
                 onOpenCard={(id) => setCardOpen({ id })}
@@ -654,6 +721,7 @@ export default function App() {
               <MyBinder
                 collection={collection}
                 query={search}
+                filters={sorting.binder}
                 open={binderOpen}
                 setOpen={setBinderOpen}
                 onOpenCard={(id, binder) => setCardOpen({ id, binder })}

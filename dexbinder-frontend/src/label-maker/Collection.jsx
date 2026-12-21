@@ -11,6 +11,7 @@ import { PricePage } from "./PricePage";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices, loadPricing } from "./MarketPrices";
 import { rarityFromCode } from "./cards";
+import { binderFilters, filterCards, sortCards } from "./SortFilter";
 
 // A card's picture with a loading shimmer. No picture (or a broken one) shows the name instead.
 // faded: a card you don't own (My Dex). Only the picture is faded, so its loading spinner still shows clearly
@@ -72,10 +73,12 @@ export function CardTile({ card, onClick, missing, selected }) {
 }
 
 // The search bar of My Collection. It stays pinned under the header while the page scrolls.
-export function SearchBar({ value, onChange }) {
+// tools: shown beside the search box (the Sort and filter button); below: under it (the filters that are on)
+export function SearchBar({ value, onChange, tools, below }) {
   return (
     <div className="sticky top-[var(--head,0px)] z-10 -mx-3 mb-3 bg-background/95 px-3 py-2 backdrop-blur">
-      <div className="relative">
+      <div className="flex gap-2">
+      <div className="relative min-w-0 flex-1">
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           type="search"
@@ -93,19 +96,25 @@ export function SearchBar({ value, onChange }) {
           </Button>
         )}
       </div>
+      {tools}
+      </div>
+      {below}
     </div>
   );
 }
 
-// Searching from the main list of My Dex or My Binder: every card you own that matches
-export function SearchResults({ cards, query, onOpenCard }) {
-  const found = cards.filter((c) => matchCard(c, query)).sort((a, b) => a.name.localeCompare(b.name) || a.set.localeCompare(b.set) || byNumber(a, b));
+// Searching from the main list of My Dex or My Binder: every card you own that matches. From My Binder (filters:
+// its Sort and filter choices) also when only filters are on, sorted the way chosen; otherwise by name.
+export function SearchResults({ cards, query, onOpenCard, filters }) {
+  const matching = cards.filter((c) => matchCard(c, query));
+  const found = filters ? sortCards(filterCards(matching, filters), filters.sort) : matching.sort((a, b) => a.name.localeCompare(b.name) || a.set.localeCompare(b.set) || byNumber(a, b));
+  const what = query.trim() ? `“${query.trim()}”${filters && binderFilters(filters) ? " and your filters" : ""}` : "your filters";
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground" role="status">
-        {found.length ? `${found.length} ${found.length === 1 ? "card matches" : "cards match"} “${query.trim()}”` : `No cards match “${query.trim()}”.`}
+        {found.length ? `${found.length} ${found.length === 1 ? "card matches" : "cards match"} ${what}` : `No cards match ${what}.`}
       </p>
-      <GrowingGrid items={found} resetKey={query}>
+      <GrowingGrid items={found} resetKey={`${query}|${JSON.stringify(filters || "")}`}>
         {(c) => <CardTile key={c.id} card={c} onClick={() => onOpenCard(c.id)} />}
       </GrowingGrid>
     </div>
@@ -206,13 +215,14 @@ export function CardSheet({ card, binders = [], binderId, online = true, missing
   // A card saved before rarity names and illustrators were kept: look them up once (the same answer the
   // TCGplayer and Cardmarket tabs use) and save them with the card
   useEffect(() => {
-    if (missing || !onInfo || !online || !card.cardId || (card.illustrator && card.rarityName)) return;
+    if (missing || !onInfo || !online || !card.cardId || (card.illustrator && card.rarityName && card.category)) return;
     let live = true;
     loadPricing(card.cardId, card.lang)
       .then(({ info = {} }) => {
         const patch = {};
         if (!card.illustrator && info.illustrator) patch.illustrator = info.illustrator;
         if (!card.rarityName && info.rarityName) patch.rarityName = info.rarityName;
+        if (!card.category && info.category) Object.assign(patch, { category: info.category, types: info.types || [] });
         if (live && Object.keys(patch).length) onInfo(patch);
       })
       .catch(() => {}); // offline or not found: the info shows what is already known

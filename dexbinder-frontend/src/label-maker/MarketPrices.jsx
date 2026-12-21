@@ -49,8 +49,11 @@ export function loadPricing(cardId, lang = "en") {
     .then((r) => {
       if (r.status === 404) return { tcgplayer: null, cardmarket: null, info: {} };
       if (!r.ok) throw new Error(r.status);
-      // the same answer also has the card's rarity and illustrator (the card window fills in older cards with them)
-      return r.json().then((c) => ({ ...readPricing(c.pricing), info: { rarityName: rarityName(c.rarity), illustrator: String(c.illustrator || "") } }));
+      // the same answer also has the card's rarity, illustrator and types (older cards are filled in with them)
+      return r.json().then((c) => ({
+        ...readPricing(c.pricing),
+        info: { rarityName: rarityName(c.rarity), illustrator: String(c.illustrator || ""), category: String(c.category || ""), types: (c.types || []).map(String).slice(0, 2) },
+      }));
     })
     .catch((e) => {
       delete asked[key]; // try again next time
