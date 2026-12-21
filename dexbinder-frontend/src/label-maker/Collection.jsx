@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookmarkPlus, CircleCheck, ExternalLink, Loader2, Lock, Minus, Plus, Search, Tag, Trash2, WifiOff, X, ZoomIn } from "lucide-react";
+import { BookmarkPlus, CircleCheck, ExternalLink, Loader2, Lock, Minus, Plus, Search, Tag, Trash2, Wifi, WifiOff, X, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "cn";
@@ -218,6 +218,37 @@ function CardFacts({ card, owned }) {
           ))}
         </dl>
       )}
+    </div>
+  );
+}
+
+// The PriceCharting tab without internet: what the page will show once back online
+const PC_HAS = [
+  ["Ungraded (raw) price", "the card as it is, not graded"],
+  ["Graded prices", "PSA, BGS, CGC and more, grade by grade"],
+  ["Price history", "a chart of how the price moved"],
+  ["POP report", "how many copies were graded at each grade (on cards that have one)"],
+  ["Recent sales", "what the card actually sold for"],
+];
+function PriceChartingOffline() {
+  return (
+    <div className="m-auto w-full max-w-sm space-y-3 p-5">
+      <div className="space-y-1 text-center">
+        <WifiOff className="mx-auto size-7 text-muted-foreground" />
+        <p className="font-extrabold">PriceCharting needs internet</p>
+        <p className="text-sm text-muted-foreground">When you're back online, this tab shows the card's PriceCharting page with:</p>
+      </div>
+      <ul className="space-y-2 rounded-lg border bg-card p-3">
+        {PC_HAS.map(([what, hint]) => (
+          <li key={what} className="flex items-start gap-2.5 text-sm">
+            <Wifi className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <span>
+              <b>{what}</b> <span className="text-muted-foreground">· {hint}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-center text-xs text-muted-foreground">It opens here by itself once you're online.</p>
     </div>
   );
 }
@@ -443,14 +474,11 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
             <div className={cn("flex min-h-0 flex-1 flex-col", market !== "price" && "hidden")}>
             {missing && !missing.ready && !missing.error && online ? (
               <div className="relative min-h-0 flex-1"><TabLoading /></div>
+            ) : !online && (card.link || missing) ? (
+              <PriceChartingOffline />
             ) : !card.link ? (
               <p className="m-auto max-w-xs p-6 text-center text-sm text-muted-foreground">
-                {missing ? (online ? "No PriceCharting page for this card." : "PriceCharting needs internet.") : viewOnly ? "No PriceCharting page for this card." : "No PriceCharting page for this card. Cards found with Find card get one."}
-              </p>
-            ) : !online ? (
-              <p className="m-auto max-w-xs p-6 text-center text-sm text-muted-foreground">
-                <WifiOff className="mx-auto mb-2 size-6" />
-                PriceCharting needs internet. It shows here again when you're back online.
+                {missing || viewOnly ? "No PriceCharting page for this card." : "No PriceCharting page for this card. Cards found with Find card get one."}
               </p>
             ) : (
               <>
