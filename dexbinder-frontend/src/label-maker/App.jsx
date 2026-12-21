@@ -485,7 +485,7 @@ export default function App() {
     const have = collection.cards.filter((c) => c.setId === base.setId && c.lang === base.lang).length;
     return {
       card: {
-        id: base.cardId, cardId: base.cardId, lang: base.lang, name: d?.name || base.name, set: d?.s1 || base.set, s2: d?.s2 || `#${base.number}`, img: d?.img || base.img,
+        id: base.cardId, cardId: base.cardId, setId: base.setId || d?.setId || "", lang: base.lang, name: d?.name || base.name, set: d?.s1 || base.set, s2: d?.s2 || `#${base.number}`, img: d?.img || base.img,
         number: base.number, link: d?.link || "", qty: 0, rarity: d?.rarity || "", rarityName: d?.rarityName || "", year: d?.year || "", illustrator: d?.illustrator || "",
         category: d?.category || "", types: d?.types || [],
       },
