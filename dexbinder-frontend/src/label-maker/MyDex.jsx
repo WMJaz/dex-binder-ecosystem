@@ -160,7 +160,7 @@ function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
       <Button variant="ghost" className="-ml-2.5 h-10 gap-1 px-2.5 font-semibold" onClick={onBack} aria-label="Back to all sets">
         <ChevronLeft className="size-5" /> All sets
       </Button>
-      <Card className="gap-3 px-4 py-4 sm:max-w-xl">
+      <Card className="gap-3 px-4 py-4 sm:mx-auto sm:w-full sm:max-w-xl">
         <SetArt key={group.key} art={art} name={group.name} setId={group.setId} big />
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="min-w-0 truncate text-lg leading-tight font-extrabold">
@@ -171,7 +171,7 @@ function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
         {total > 0 && <Progress have={have} total={total} />}
       </Card>
       {group.setId ? (
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 sm:justify-center">
           <div className="grid max-w-sm flex-1 grid-cols-3 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Show">
             {SHOW.map(([v, name]) => (
               <Button key={v} type="button" variant={show === v ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={show === v} onClick={() => setShow(v)}>
