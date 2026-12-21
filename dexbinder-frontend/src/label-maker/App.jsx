@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Menu, Plus, Printer, Search, Settings2 } from "lucide-react";
+import { Camera, Menu, Plus, Printer, Search, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -126,7 +126,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false); // the phone's slide-out menu
   const [installOpen, setInstallOpen] = useState(false);
   const install = useInstallState(); // "app" | "installed" | "no"
-  const [finding2, setFinding2] = useState(false); // Find card opened from My Dex or My Binder
+  const [finding2, setFinding2] = useState(false); // Find card opened from My Dex or My Binder: "find" | "scan" (its Scan tab)
   // The page on screen: "labels" or "preview" (Slab Label Maker: Edit / Preview), "dex" (My Dex) or "binder" (My Binder). Kept for next time.
   const [tab, setTab] = useState(loadView);
   const lastLabels = useRef(tab === "preview" ? "preview" : "labels"); // each main tab reopens its last view
@@ -787,11 +787,17 @@ export default function App() {
             </Button>
           </div>
         ) : (
-          // My Collection: the same Find card window (Scan is inside it), ending with "Add to My Collection"
+          // My Collection: the same Find card window (Scan is inside it), ending with "Add to My Collection".
+          // Beside it, a smaller Scan button (camera only) that opens the window on its Scan tab
           <div className="mx-auto max-w-6xl p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
-            <Button className="h-12 w-full text-base font-bold sm:mx-auto sm:flex sm:max-w-md" disabled={!online} onClick={() => setFinding2(true)}>
-              <Search /> Find card
-            </Button>
+            <div className="grid grid-cols-[7fr_3fr] gap-3 sm:mx-auto sm:max-w-md">
+              <Button className="h-12 text-base font-bold" disabled={!online} onClick={() => setFinding2("find")}>
+                <Search /> Find card
+              </Button>
+              <Button className="h-12 [&_svg:not([class*='size-'])]:size-6" disabled={!online} aria-label="Scan a card" title="Scan a card" onClick={() => setFinding2("scan")}>
+                <Camera />
+              </Button>
+            </div>
             {!online && <p className="mt-1 text-center text-xs text-muted-foreground">Find card needs internet.</p>}
           </div>
         )}
@@ -799,6 +805,7 @@ export default function App() {
 
       {finding2 && (
         <FindCard
+          startScan={finding2 === "scan"}
           onClose={() => setFinding2(false)}
           owned={ownedOf}
           collect={{ add: addFound, binder: intoBinder?.name }}

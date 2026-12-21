@@ -64,10 +64,11 @@ function CardPicture({ src }) {
 // collect (from My Collection): the final button is "Add to My Collection" instead of "Use this Card".
 //   { add(details) -> the card entry (with qty), binder: the binder's name if you are inside one of yours }
 //   The window stays open after adding, so the next card can be searched or scanned straight away.
-export default function FindCard({ onUse, onClose, collect, owned }) {
+// startScan: open on the Scan tab (the camera button next to Find card in My Binder and My Dex)
+export default function FindCard({ onUse, onClose, collect, owned, startScan = false }) {
   const [added, setAdded] = useState(null); // the last card added to the collection: { name, qty }
   const [lang, setLang] = useState("en"); // "en" English cards, "ja" Japanese cards
-  const [scan, setScan] = useState(false); // the Scan tab (works for every language)
+  const [scan, setScan] = useState(startScan); // the Scan tab (works for every language)
   const [text, setText] = useState("");
   const [set, setSet] = useState("");
   const [rarity, setRarity] = useState("");
@@ -81,7 +82,7 @@ export default function FindCard({ onUse, onClose, collect, owned }) {
   const [own, setOwn] = useState("");
   const [enName, setEnName] = useState(""); // English name typed for a card that has none (Trainer, Energy)
   const [loadedUrl, setLoadedUrl] = useState(null); // the preview that has finished loading
-  const [message, setMessage] = useState("Type a card name, or choose a set or rarity.");
+  const [message, setMessage] = useState(startScan ? "Scan a card. It works for English and Japanese cards." : "Type a card name, or choose a set or rarity.");
   const searchNo = useRef(0);
   const pickNo = useRef(0);
   const [view, setView] = useState("details"); // phone: the tab on screen
