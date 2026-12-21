@@ -4,12 +4,25 @@ import { cn } from "cn";
 import { TrainerFooter } from "./Trainer";
 import { useBackLayer } from "./back";
 
+// Advance Finder's icon: a little radar with a sweep and a ping (the app's own design)
+export function FinderIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={className} aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="4.5" opacity=".5" />
+      <path d="M12 12 18.4 5.6" />
+      <circle cx="16" cy="9.2" r="1.7" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 // The app's pages and settings. The same list is the sidebar on a computer and the slide-out menu on a phone.
 export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, onOffline, onInstall, installed, trainer, onTrainer }) {
   const item = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold transition-colors hover:bg-muted";
   const pages = [
     ["binder", "My Binder", FolderOpen, counts.binder],
     ["dex", "My Dex", BookOpen, counts.dex],
+    ["finder", "Advance Finder", FinderIcon, ""],
     ["labels", "Slab Label Maker", Tag, counts.labels],
   ];
   return (

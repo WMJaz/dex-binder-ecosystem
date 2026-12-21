@@ -54,8 +54,8 @@ export function CardImage({ src, name, number, plain, faded }) {
 
 // One card in a grid. Missing cards (My Dex) are greyed out.
 // price: in a For Sale binder, the card's price there ("$450"), "" for none yet (a "+ Price" tag), or null for
-// none in a locked binder (no tag)
-export function CardTile({ card, onClick, missing, selected, price }) {
+// none in a locked binder (no tag). owned: Advance Finder's mark for a card in your collection.
+export function CardTile({ card, onClick, missing, selected, price, owned }) {
   const sale = price !== undefined;
   return (
     <button type="button" onClick={onClick} disabled={!onClick} aria-pressed={selected} className="flex min-w-0 flex-col gap-1 text-left disabled:cursor-default">
@@ -77,6 +77,11 @@ export function CardTile({ card, onClick, missing, selected, price }) {
           ) : (
             <span className="absolute top-1 left-1 rounded-md border border-dashed border-primary bg-card/95 px-1.5 text-[11px] font-bold text-primary">+ Price</span>
           ))}
+        {owned && (
+          <span className="absolute top-1 right-1 flex size-6 items-center justify-center rounded-full bg-[#3f9b3f] text-xs font-extrabold text-white shadow-sm" title="In your collection">
+            ✓<span className="sr-only"> In your collection</span>
+          </span>
+        )}
         {selected && <span className="absolute inset-0 flex items-start justify-start bg-primary/15 p-1"><span className="rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground">✓</span></span>}
       </span>
       <span className={cn("truncate text-xs font-semibold", missing && "text-muted-foreground")}>{card.name}</span>

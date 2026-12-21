@@ -1,0 +1,49 @@
+# Advance Finder's offline card databases (docs/finder/): rebuilt from TCGdex once a week, and when the builder
+# changes. Only new or recent sets are asked again. The files are committed, so GitHub Pages serves them with the app.
+name: Finder database
+
+on:
+  schedule:
+    - cron: "17 19 * * 0" # Sundays 19:17 UTC (Mondays 3:17 in Manila)
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - tools/finder-db.mjs
+      - .github/workflows/finder-db.yml
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: finder-db
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build the databases
+        run: node tools/finder-db.mjs en ja
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add docs/finder
+          if git diff --cached --quiet; then
+            echo "No change"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Finder database: weekly update"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          # ask GitHub Pages to publish the new files (a push from this job may not start it by itself)
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true

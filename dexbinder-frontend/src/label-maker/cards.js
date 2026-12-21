@@ -134,9 +134,14 @@ export async function loadCard(id,lang="en"){
   if(lang==="ja")card.image=jaPicture(card);
   const set=await getSet(card.set.id,lang).catch(()=>({})); // asked once per set (a shared binder opens many cards of one set)
   const year=(set.releaseDate||"").slice(0,4);
+  const pokemon=lang==="ja"&&card.dexId?.length?(await loadSpecies())[card.dexId[0]-1]:"";
+  return pickOf(card,year,lang,pokemon);
+}
+// loadCard's answer from a card (TCGdex's shape) that is already known, e.g. from Advance Finder's database.
+// pokemon: the English name of a Japanese Pokémon card ("" when not known: the name stays Japanese)
+export function pickOf(card,year,lang,pokemon=""){
   if(lang!=="ja")return {card,year,name:card.name,setName:card.set.name,language:"English",url:chartingURL(card)};
   // Trainer and Energy cards have no Pokédex number: the name stays Japanese until the user types it in English
-  const pokemon=card.dexId?.length?(await loadSpecies())[card.dexId[0]-1]:"";
   const name=pokemon?englishName(card.name,pokemon):card.name;
   // A new set's PriceCharting link is a search until the set gets its PriceCharting name (japaneseURL)
   return {card,year,name,needsName:!pokemon,setName:jaName(card.set.id)?.[0]||card.set.name,language:"Japanese",

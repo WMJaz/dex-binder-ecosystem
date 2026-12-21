@@ -64,15 +64,31 @@ const SPECIAL = {
 const title = (s) => SPECIAL[s] || s.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 
 let species = null; // English Pokémon names; position + 1 is the Pokédex number
+// A copy is kept in this browser, so English names of Japanese cards also work offline (Advance Finder)
+const SPECIES = "dexSpecies";
 export function loadSpecies() {
   return species || (species = fetch("https://pokeapi.co/api/v2/pokemon-species?limit=2000")
     .then((r) => {
       if (!r.ok) throw new Error(r.status);
       return r.json();
     })
-    .then((d) => d.results.map((x) => title(x.name)))
+    .then((d) => {
+      const names = d.results.map((x) => title(x.name));
+      try {
+        localStorage.setItem(SPECIES, JSON.stringify(names));
+      } catch {
+        /* full: only online then */
+      }
+      return names;
+    })
     .catch((e) => {
       species = null;
+      try {
+        const kept = JSON.parse(localStorage.getItem(SPECIES) || "null");
+        if (Array.isArray(kept) && kept.length > 800) return kept;
+      } catch {
+        /* none kept */
+      }
       throw e;
     }));
 }

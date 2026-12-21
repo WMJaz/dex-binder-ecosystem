@@ -11,6 +11,7 @@ import MyBinder from "./MyBinder";
 import MyDex from "./MyDex";
 import Preview from "./Preview";
 import { CardSheet, SearchBar } from "./Collection";
+import Finder from "./Finder";
 import { FilterChips, SortFilterButton, SortFilterSheet, binderFilters, dexFilters, filterCards, filterSets, rarityOf, useSortFilter } from "./SortFilter";
 import { ALL, addCard, cardFromLabel, dexSets, loadCollection, matchCard, mergeCollection, newId as entryId, readSaved, sameCard, saveCollection } from "./collection";
 import BackupDialog from "./BackupDialog";
@@ -37,7 +38,7 @@ const text = (v) => (v == null ? "" : String(v));
 
 // Same storage key and shape as the old page, so saved labels carry over.
 // Only a first visit (or unreadable data) gets the samples: a list you emptied stays empty.
-const VIEWS = ["labels", "preview", "dex", "binder"];
+const VIEWS = ["labels", "preview", "dex", "binder", "finder"];
 function loadView() {
   try {
     const v = localStorage.getItem("dexView");
@@ -646,13 +647,14 @@ export default function App() {
 
   // Pages: Labels (Edit / Preview on a phone; side by side on a computer), My Dex, My Binder.
   // A sidebar on a computer, a slide-out menu (☰) on a phone.
-  const page = tab === "dex" || tab === "binder" ? tab : "labels";
+  const page = tab === "dex" || tab === "binder" || tab === "finder" ? tab : "labels";
   const cardCount = collection.cards.reduce((n, c) => n + c.qty, 0);
   const go = (p) => setTab(p === "labels" ? lastLabels.current : p);
   const titles = {
     labels: ["Slab Label Maker", `${items.length} ${items.length === 1 ? "label" : "labels"}`],
     dex: ["My Dex", `${cardCount} ${cardCount === 1 ? "card" : "cards"}`],
     binder: ["My Binder", `${collection.binders.length + 1} binders`],
+    finder: ["Advance Finder", "Search every card"],
   };
   const nav = (
     <NavList
@@ -706,6 +708,14 @@ export default function App() {
             </>
           )
         ) : (
+          page === "finder" ? (
+            <Finder
+              collection={collection}
+              online={online}
+              onOpenOwned={(id) => setCardOpen({ id })}
+              onOpenMissing={(open) => setMissingOpen(open)}
+            />
+          ) : (
           <>
             {collection.cards.length > 0 && (
               <SearchBar
@@ -754,6 +764,7 @@ export default function App() {
               />
             )}
           </>
+          )
         )}
       </main>
 
