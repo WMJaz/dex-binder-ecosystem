@@ -1,6 +1,6 @@
 // Share a binder as a view-only link (share.js), and the page that link opens: the binder, read-only.
 import { useEffect, useMemo, useState } from "react";
-import { Check, Copy, Eye, Lock, MessageCircle, Share2 } from "lucide-react";
+import { Check, Copy, Download, Eye, Images, Loader2, Lock, MessageCircle, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -14,15 +14,22 @@ import { qrSVG } from "./label";
 import { hideSplash } from "./LoadingScreen";
 import { loadTrainer } from "./Trainer";
 import { readShare, shareLink } from "./share";
+import { makePictures, pageCount } from "./pictures";
 
 const QR_MAX = 1200; // longer links make a QR code too dense to scan off a phone screen
 const OPTS = "dexShare"; // the share choices, remembered: { prices, copies, contact }
 function loadOpts() {
   try {
     const o = JSON.parse(localStorage.getItem(OPTS) || "{}") || {};
-    return { prices: o.prices !== false, copies: o.copies !== false, contact: typeof o.contact === "string" ? o.contact.slice(0, 120) : "" };
+    return {
+      prices: o.prices !== false,
+      copies: o.copies !== false,
+      contact: typeof o.contact === "string" ? o.contact.slice(0, 120) : "",
+      style: o.style === "list" ? "list" : "grid",
+      per: [9, 20, 30].includes(o.per) ? o.per : 20,
+    };
   } catch {
-    return { prices: true, copies: true, contact: "" };
+    return { prices: true, copies: true, contact: "", style: "grid", per: 20 };
   }
 }
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -114,9 +121,114 @@ export function ShareSheet({ binder, cards, onLock, onClose }) {
             <Input id="share-contact" className="h-11 text-base md:text-sm" maxLength={120} value={opts.contact} onChange={(e) => set({ contact: e.target.value })} placeholder="e.g. FB: Jas M. · Meet-ups in Makati" />
           </div>
           <p className="rounded-lg border border-gold bg-gold/15 px-3 py-2 text-xs">This is a snapshot. Changes after now need a new link. Anyone with the link can view it.</p>
+          <Pictures binder={binder} cards={cards} opts={opts} set={set} />
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// ---- Share as pictures (pictures.js): for posting where a link isn't enough
+const fileName = (name) => name.replace(/[^\p{L}\p{N} ._-]/gu, "").replace(/\s+/g, " ").trim() || "Binder";
+function Segments({ label, value, options, onChange }) {
+  return (
+    <div className="grid gap-1 rounded-lg bg-muted p-1" style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }} role="group" aria-label={label}>
+      {options.map(([v, name]) => (
+        <Button key={v} type="button" variant={value === v ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={value === v} onClick={() => onChange(v)}>
+          {name}
+        </Button>
+      ))}
+    </div>
+  );
+}
+function Pictures({ binder, cards, opts, set }) {
+  const [made, setMade] = useState(null); // { blobs, urls, sig }
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const sale = binder.type === "sale" && opts.prices;
+  const sig = JSON.stringify([binder.name, binder.prices, binder.currency, cards.map((c) => [c.id, c.qty, c.img, c.name]), opts]);
+  const pages = pageCount(cards.length, opts);
+  useEffect(() => () => made?.urls.forEach((u) => URL.revokeObjectURL(u)), [made]);
+  const fresh = made && made.sig === sig;
+  const make = async () => {
+    setError("");
+    setBusy("Making pictures…");
+    try {
+      const priced = cards.filter((c) => typeof binder.prices?.[c.id] === "number");
+      const sum = priced.reduce((n, c) => n + binder.prices[c.id], 0);
+      const info = {
+        name: binder.name,
+        trainer: loadTrainer(),
+        sale,
+        total: sale && priced.length ? `total ${formatPrice(Math.round(sum * 100) / 100, binder.currency)}` : "",
+        contact: opts.contact,
+        count: opts.copies ? cards.reduce((n, c) => n + c.qty, 0) : cards.length,
+        date: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+      };
+      const list = cards.map((c) => ({
+        name: c.name,
+        number: c.number,
+        set: c.set,
+        img: c.img,
+        qty: opts.copies ? c.qty : 1,
+        price: sale && typeof binder.prices?.[c.id] === "number" ? formatPrice(binder.prices[c.id], binder.currency) : "",
+      }));
+      const blobs = await makePictures(info, list, opts, (n, of) => setBusy(`Making pictures… ${n} of ${of}`));
+      if (blobs.some((b) => !b)) throw new Error("no picture");
+      setMade({ blobs, urls: blobs.map((b) => URL.createObjectURL(b)), sig });
+    } catch {
+      setError("The pictures couldn't be made. Check your internet and try again.");
+    }
+    setBusy("");
+  };
+  const files = () =>
+    made.blobs.map((b, i) => new File([b], `${fileName(binder.name)}${made.blobs.length > 1 ? ` ${i + 1} of ${made.blobs.length}` : ""}.jpg`, { type: "image/jpeg" }));
+  const save = async () => {
+    for (const f of files()) {
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(f), download: f.name });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      await new Promise((r) => setTimeout(r, 350)); // one at a time, so the browser keeps them all
+    }
+  };
+  const share = async () => {
+    const list = files();
+    if (!navigator.canShare?.({ files: list })) return save();
+    try {
+      await navigator.share({ files: list, title: binder.name });
+    } catch (e) {
+      if (e?.name !== "AbortError") save();
+    }
+  };
+  return (
+    <section className="space-y-2 border-t pt-3" aria-label="Share as pictures">
+      <p className="flex items-center gap-2 text-sm font-extrabold"><Images className="size-4" /> Share as pictures</p>
+      <Segments label="Picture style" value={opts.style} options={[["grid", "Cards"], ["list", "Price list"]]} onChange={(style) => set({ style })} />
+      {opts.style === "grid" && (
+        <Segments label="Cards per picture" value={opts.per} options={[[9, "Big · 9"], [20, "Normal · 20"], [30, "More · 30"]]} onChange={(per) => set({ per })} />
+      )}
+      <p className="text-xs text-muted-foreground">
+        {pages} picture{pages > 1 ? "s" : ""}, {opts.style === "list" ? "15" : opts.per} cards each{pages > 1 ? `, the last with ${cards.length - (pages - 1) * (opts.style === "list" ? 15 : opts.per)}` : ""}. Needs internet for the card pictures.
+      </p>
+      {fresh ? (
+        <>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {made.urls.map((u, i) => (
+              <img key={u} src={u} alt={`Picture ${i + 1} of ${made.urls.length}`} className="h-40 w-auto shrink-0 rounded-md border" />
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" className="h-11 font-bold" onClick={save}><Download /> Save</Button>
+            <Button className="h-11 font-bold" onClick={share}><Share2 /> Share pictures…</Button>
+          </div>
+        </>
+      ) : (
+        <Button variant="secondary" className="h-11 w-full font-bold" disabled={Boolean(busy) || !navigator.onLine} onClick={make}>
+          {busy ? <Loader2 className="animate-spin" /> : <Images />} {busy || (navigator.onLine ? `Make ${pages} picture${pages > 1 ? "s" : ""}` : "Pictures need internet")}
+        </Button>
+      )}
+      {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+    </section>
   );
 }
 
