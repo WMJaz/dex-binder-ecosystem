@@ -406,12 +406,24 @@ export default function App() {
         ),
     });
   };
-  const createBinder = (name) => {
+  const createBinder = (name, type = "collection") => {
     const id = entryId();
-    setCollection((c) => ({ ...c, binders: [...c.binders, { id, name, cards: [], created: Date.now() }] }));
+    setCollection((c) => ({ ...c, binders: [...c.binders, { id, name, cards: [], created: Date.now(), type, currency: "$", prices: {} }] }));
     return id;
   };
-  const renameBinder = (id, name) => setCollection((c) => ({ ...c, binders: c.binders.map((b) => (b.id === id ? { ...b, name } : b)) }));
+  const changeBinder = (id, change) => setCollection((c) => ({ ...c, binders: c.binders.map((b) => (b.id === id ? change(b) : b)) }));
+  const editBinder = (id, { name, type }) => changeBinder(id, (b) => ({ ...b, name, type }));
+  // For Sale prices, only for that binder: { card entry id: price, or null to take the price off }
+  const setPrices = (id, prices) =>
+    changeBinder(id, (b) => {
+      const next = { ...b.prices };
+      for (const [card, price] of Object.entries(prices)) {
+        if (typeof price === "number") next[card] = price;
+        else delete next[card];
+      }
+      return { ...b, prices: next };
+    });
+  const setCurrency = (id, currency) => changeBinder(id, (b) => ({ ...b, currency }));
   const deleteBinder = (id) => setCollection((c) => ({ ...c, binders: c.binders.filter((b) => b.id !== id) }));
   // A new label filled from a card you own
   const makeLabel = (card) => {
@@ -421,6 +433,8 @@ export default function App() {
     setTab("labels");
   };
   const openCard = cardOpen && collection.cards.find((c) => c.id === cardOpen.id);
+  // opened from a For Sale binder (and still in it): the card window gets that binder's price box
+  const saleBinder = openCard && collection.binders.find((b) => b.id === cardOpen.binder && b.type === "sale" && b.cards.includes(openCard.id));
 
   // The print sheet is only rebuilt when the labels or the cut lines change, not on every tap elsewhere
   const sheetHTML = useMemo(() => items.flatMap((it) => Array(copies(it)).fill(labelHTML(it, sheet.cut))).join(""), [items, sheet.cut]);
@@ -726,7 +740,9 @@ export default function App() {
                 setOpen={setBinderOpen}
                 onOpenCard={(id, binder) => setCardOpen({ id, binder })}
                 onCreate={createBinder}
-                onRename={renameBinder}
+                onEdit={editBinder}
+                onPrices={setPrices}
+                onCurrency={setCurrency}
                 onDelete={deleteBinder}
                 onAddCards={(binder, ids) => putInBinder(binder, ids)}
               />
@@ -831,6 +847,13 @@ export default function App() {
           binders={collection.binders}
           binderId={cardOpen.binder}
           online={online}
+          sale={
+            saleBinder && {
+              binder: saleBinder,
+              onPrice: (price) => setPrices(saleBinder.id, { [openCard.id]: price }),
+              onCurrency: (currency) => setCurrency(saleBinder.id, currency),
+            }
+          }
           onClose={() => setCardOpen(null)}
           onQty={(qty) => updateCard(openCard.id, { qty })}
           onInfo={(patch) => updateCard(openCard.id, patch)}

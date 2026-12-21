@@ -2,7 +2,10 @@
 //
 // { cards:   [{ id, cardId, setId, lang, name, set, number, setCount, s2, img, link, rarity, style, qty, added,
 //              rarityName, year, illustrator, category ("Pokemon" | "Trainer" | "Energy"), types (["Fire"]) }],
-//   binders: [{ id, name, cards: [card entry ids], created }] }
+//   binders: [{ id, name, cards: [card entry ids], created,
+//              type: "collection" | "sale" (For Sale), currency: "$", prices: { card entry id: price } }] }
+// A For Sale binder's prices are its own: the same card in another binder has no price there. Prices stay when a
+// binder is switched back to Collection (hidden), so switching back brings them back.
 //
 // "All collection" is not stored: it is simply every card. My Dex is worked out from the cards, grouped by set.
 
@@ -66,8 +69,32 @@ export function cleanCollection(saved) {
     name: text(b.name).trim() || "Binder",
     cards: [...new Set((Array.isArray(b.cards) ? b.cards : []).map(text))].filter((id) => seen.has(id)),
     created: +b.created || Date.now(),
-  }));
+    type: b.type === "sale" ? "sale" : "collection",
+    currency: CURRENCIES.includes(b.currency) ? b.currency : "$",
+    prices: cleanPrices(b.prices),
+  })).map((b) => ({ ...b, prices: Object.fromEntries(Object.entries(b.prices).filter(([id]) => b.cards.includes(id))) }));
   return { cards, binders };
+}
+
+// ---- For Sale binders
+export const CURRENCIES = ["$", "₱", "€", "£", "¥"];
+const MAX_PRICE = 1e8;
+// A price as typed ("1,250", "$12.5", " 40 "): a number with at most 2 decimals, null for empty, NaN if not a price
+export function parsePrice(typed) {
+  const t = String(typed ?? "").replace(/[\s,$₱€£¥]/g, "");
+  if (!t) return null;
+  if (!/^\d+(\.\d*)?$|^\.\d+$/.test(t)) return NaN;
+  const n = Math.round(Number(t) * 100) / 100;
+  return n <= MAX_PRICE ? n : NaN;
+}
+export const formatPrice = (n, currency = "$") =>
+  `${currency}${n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+function cleanPrices(x) {
+  return Object.fromEntries(
+    Object.entries(isObj(x) ? x : {})
+      .filter(([id, v]) => text(id) && typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= MAX_PRICE)
+      .map(([id, v]) => [text(id), Math.round(v * 100) / 100])
+  );
 }
 
 // false when the browser refused (usually: storage full)
@@ -162,9 +189,13 @@ export function mergeCollection(mine, theirs) {
   const binders = mine.binders.map((b) => ({ ...b }));
   for (const b of theirs.binders) {
     const list = b.cards.map((id) => ids.get(id)).filter(Boolean);
+    const prices = Object.fromEntries(Object.entries(b.prices || {}).map(([id, v]) => [ids.get(id), v]).filter(([id]) => id));
     const same = binders.find((x) => norm(x.name) === norm(b.name));
-    if (same) same.cards = [...new Set([...same.cards, ...list])];
-    else binders.push({ ...b, id: binders.some((x) => x.id === b.id) ? newId() : b.id, cards: list });
+    if (same) {
+      // joined: this device's type, currency and prices win; the backup fills in prices this one doesn't have
+      same.cards = [...new Set([...same.cards, ...list])];
+      same.prices = { ...prices, ...(same.prices || {}) };
+    } else binders.push({ ...b, id: binders.some((x) => x.id === b.id) ? newId() : b.id, cards: list, prices });
   }
   return { cards, binders };
 }

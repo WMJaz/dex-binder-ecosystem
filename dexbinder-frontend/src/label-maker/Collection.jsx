@@ -12,6 +12,7 @@ import { TabLoading } from "./LoadingScreen";
 import { MarketPrices, loadPricing } from "./MarketPrices";
 import { rarityFromCode } from "./cards";
 import { binderFilters, filterCards, sortCards } from "./SortFilter";
+import { PriceBox, TypePicker } from "./ForSale";
 
 // A card's picture with a loading shimmer. No picture (or a broken one) shows the name instead.
 // faded: a card you don't own (My Dex). Only the picture is faded, so its loading spinner still shows clearly
@@ -52,7 +53,9 @@ export function CardImage({ src, name, number, plain, faded }) {
 }
 
 // One card in a grid. Missing cards (My Dex) are greyed out.
-export function CardTile({ card, onClick, missing, selected }) {
+// price: in a For Sale binder, the card's price there ("$450"), or "" for none yet (a "+ Price" tag)
+export function CardTile({ card, onClick, missing, selected, price }) {
+  const sale = typeof price === "string";
   return (
     <button type="button" onClick={onClick} disabled={!onClick} aria-pressed={selected} className="flex min-w-0 flex-col gap-1 text-left disabled:cursor-default">
       <span
@@ -63,7 +66,15 @@ export function CardTile({ card, onClick, missing, selected }) {
         )}
       >
         <CardImage key={card.img} src={card.img} name={card.name} number={card.number} faded={missing} />
-        {card.qty > 1 && <span className="absolute top-1 right-1 rounded-full bg-gold px-1.5 text-[11px] font-bold text-[#3a2a00]">×{card.qty}</span>}
+        {card.qty > 1 && (
+          <span className={cn("absolute top-1 right-1 rounded-full px-1.5 text-[11px] font-bold", sale ? "bg-primary text-primary-foreground" : "bg-gold text-[#3a2a00]")}>×{card.qty}</span>
+        )}
+        {sale &&
+          (price ? (
+            <span className="absolute top-1 left-1 max-w-[calc(100%-2.75rem)] truncate rounded-md bg-gold px-1.5 py-px text-xs font-extrabold text-[#3a2a00] shadow-sm">{price}</span>
+          ) : (
+            <span className="absolute top-1 left-1 rounded-md border border-dashed border-primary bg-card/95 px-1.5 text-[11px] font-bold text-primary">+ Price</span>
+          ))}
         {selected && <span className="absolute inset-0 flex items-start justify-start bg-primary/15 p-1"><span className="rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground">✓</span></span>}
       </span>
       <span className={cn("truncate text-xs font-semibold", missing && "text-muted-foreground")}>{card.name}</span>
@@ -209,7 +220,8 @@ function CardFacts({ card, owned }) {
   );
 }
 
-export function CardSheet({ card, binders = [], binderId, online = true, missing, note, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo }) {
+// sale: opened from a For Sale binder: { binder, onPrice(price | null), onCurrency } (its price box, ForSale.jsx)
+export function CardSheet({ card, binders = [], binderId, online = true, missing, note, sale, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo }) {
   const [confirm, setConfirm] = useState(false);
   const [zoom, setZoom] = useState(false);
   // A card saved before rarity names and illustrators were kept: look them up once (the same answer the
@@ -333,6 +345,7 @@ export function CardSheet({ card, binders = [], binderId, online = true, missing
                   <CircleCheck className="size-4 shrink-0" /> {note}
                 </p>
               )}
+              {sale && <PriceBox card={card} binder={sale.binder} onPrice={sale.onPrice} onCurrency={sale.onCurrency} />}
               <CardFacts card={card} owned={!missing} />
               {missing ? (
                 <div className="space-y-3">
@@ -442,14 +455,16 @@ export function CardSheet({ card, binders = [], binderId, online = true, missing
 }
 
 // Asks for a binder name (new binder, or rename)
-export function NameDialog({ title, initial = "", action, taken, onSave, onClose }) {
+// type: also choose the binder's type (Collection or For Sale); onSave(name, type)
+export function NameDialog({ title, initial = "", action, taken, onSave, onClose, type: startType, typeNote }) {
   const [name, setName] = useState(initial);
+  const [type, setType] = useState(startType);
   const [tried, setTried] = useState(false);
   const clean = name.trim();
   const error = !clean ? "Type a name." : clean.length > 40 ? "Keep it to 40 letters or fewer." : taken(clean) ? "You already have a binder with that name." : "";
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="top-[30%] gap-4 p-4 sm:p-6">
+      <DialogContent className={cn("gap-4 p-4 sm:p-6", !startType && "top-[30%]")}>
         <DialogTitle className="font-extrabold">{title}</DialogTitle>
         <DialogDescription className="sr-only">Type the binder's name.</DialogDescription>
         <form
@@ -457,10 +472,12 @@ export function NameDialog({ title, initial = "", action, taken, onSave, onClose
           onSubmit={(e) => {
             e.preventDefault();
             setTried(true);
-            if (!error) onSave(clean);
+            if (!error) onSave(clean, type);
           }}
         >
-          <Field label="Binder name" value={name} autoFocus maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="e.g. Eeveelutions, For trade" error={tried ? error : ""} />
+          <Field label="Binder name" value={name} autoFocus={!startType} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="e.g. Eeveelutions, Card show" error={tried ? error : ""} />
+          {startType && <TypePicker value={type} onChange={setType} />}
+          {typeNote && type !== startType && <p className="text-xs text-muted-foreground">{typeNote(type)}</p>}
           <div className="grid grid-cols-2 gap-2">
             <Button type="button" variant="outline" className="h-11" onClick={onClose}>Cancel</Button>
             <Button className="h-11 font-bold">{action}</Button>

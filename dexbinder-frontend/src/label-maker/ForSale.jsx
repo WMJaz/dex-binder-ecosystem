@@ -1,0 +1,223 @@
+// For Sale binders: the type picker (new binder, Edit binder), the price box in the card window, and Set prices
+// (every card of the binder in one list). Prices belong to one binder only (collection.js).
+import { useEffect, useRef, useState } from "react";
+import { BookOpen, Tag } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { cn } from "cn";
+import { CURRENCIES, formatPrice, parsePrice } from "./collection";
+import { loadPricing } from "./MarketPrices";
+
+export const isSale = (b) => b?.type === "sale";
+export const TYPES = [
+  ["collection", "Collection", "Cards you keep", BookOpen],
+  ["sale", "For Sale", "Set a price on each card, just for this binder", Tag],
+];
+
+// The binder's total (each priced card once) and how many cards have no price yet
+export function saleTotals(binder, cardIds) {
+  const priced = cardIds.filter((id) => typeof binder.prices?.[id] === "number");
+  const sum = priced.reduce((n, id) => n + binder.prices[id], 0);
+  return { total: formatPrice(Math.round(sum * 100) / 100, binder.currency), priced: priced.length, unpriced: cardIds.length - priced.length };
+}
+
+export function TypePicker({ value, onChange }) {
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-1.5 text-sm font-semibold">Type</legend>
+      {TYPES.map(([v, name, hint, Icon]) => (
+        <label
+          key={v}
+          className={cn(
+            "flex cursor-pointer items-start gap-3 rounded-xl border-2 p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+            value === v ? "border-primary bg-primary/5" : "hover:bg-muted"
+          )}
+        >
+          <input type="radio" name="binder-type" value={v} checked={value === v} onChange={() => onChange(v)} className="sr-only" />
+          <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", v === "sale" ? "bg-gold text-[#3a2a00]" : "bg-primary/10 text-primary")}>
+            <Icon className="size-5" />
+          </span>
+          <span className="min-w-0">
+            <span className="block font-bold">{name}</span>
+            <span className="block text-xs text-muted-foreground">{hint}</span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+// The card's market prices as they are (no conversion): "TCGplayer $41.20 · Cardmarket €38.50"
+const money = (v, unit) => new Intl.NumberFormat("en-US", { style: "currency", currency: unit }).format(v);
+const num = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
+function marketText({ tcgplayer, cardmarket }) {
+  const tp = tcgplayer?.variants.find((v) => num(v.market)) || tcgplayer?.variants.find((v) => num(v.mid));
+  const cm = cardmarket && [cardmarket.normal?.trend, cardmarket.holo?.trend, cardmarket.normal?.avg30].find(num);
+  return [tp && `TCGplayer ${money(tp.market ?? tp.mid, tcgplayer.unit)}`, cm && `Cardmarket ${money(cm, cardmarket.unit)}`].filter(Boolean).join(" · ");
+}
+// The market line for a card: asked only when wanted (on screen) and online; the answer is shared with the price tabs
+export function useMarket(card, wanted) {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    if (!wanted || !card.cardId || !navigator.onLine) return;
+    let live = true;
+    loadPricing(card.cardId, card.lang)
+      .then((p) => live && setText(marketText(p) || "No market price yet"))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [wanted, card.cardId, card.lang]);
+  return text;
+}
+
+function CurrencySelect({ value, onChange, className }) {
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label="Currency"
+      className={cn("h-11 rounded-md border bg-card px-2 text-base font-bold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", className)}
+    >
+      {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+    </select>
+  );
+}
+
+// In the card window, when it was opened from a For Sale binder
+export function PriceBox({ card, binder, onPrice, onCurrency }) {
+  const saved = binder.prices?.[card.id];
+  const [typed, setTyped] = useState(typeof saved === "number" ? String(saved) : "");
+  const [note, setNote] = useState("");
+  const market = useMarket(card, true);
+  const value = parsePrice(typed);
+  const bad = Number.isNaN(value);
+  const save = (e) => {
+    e.preventDefault();
+    if (bad) return;
+    onPrice(value);
+    setNote(value === null ? "Price cleared." : `Saved: ${formatPrice(value, binder.currency)}`);
+  };
+  return (
+    <form onSubmit={save} className="space-y-2 rounded-xl border-2 border-gold/70 bg-gold/10 p-3">
+      <label htmlFor="sale-price" className="block text-sm font-bold">
+        Price in “{binder.name}”
+      </label>
+      <div className="flex gap-2">
+        <CurrencySelect value={binder.currency} onChange={onCurrency} />
+        <Input
+          id="sale-price"
+          inputMode="decimal"
+          autoComplete="off"
+          className="h-11 flex-1 text-base"
+          placeholder="No price yet"
+          value={typed}
+          aria-invalid={bad}
+          onChange={(e) => (setTyped(e.target.value), setNote(""))}
+        />
+        <Button className="h-11 font-bold" disabled={bad}>Save</Button>
+      </div>
+      {bad ? (
+        <p className="text-xs text-destructive" role="alert">Use numbers only, like 450 or 12.50.</p>
+      ) : (
+        <p className="text-xs text-muted-foreground" aria-live="polite">
+          {note || (market ? `Market: ${market}` : card.cardId ? "Only for this binder. Other binders don't show it." : "")}
+        </p>
+      )}
+      {typeof saved === "number" && !note && (
+        <button type="button" className="text-xs font-semibold text-destructive hover:underline" onClick={() => (setTyped(""), onPrice(null), setNote("Price cleared."))}>
+          Clear the price
+        </button>
+      )}
+    </form>
+  );
+}
+
+// One row of Set prices. Its market line is asked once the row comes on screen.
+function PriceRow({ card, typed, bad, currency, onType }) {
+  const ref = useRef(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || near) return;
+    const io = new IntersectionObserver((seen) => seen.some((x) => x.isIntersecting) && setNear(true), { rootMargin: "200px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [near]);
+  const market = useMarket(card, near);
+  return (
+    <li ref={ref} className="flex items-center gap-3 border-b py-2 last:border-b-0">
+      <span className="block aspect-[63/88] w-10 shrink-0 overflow-hidden rounded border bg-muted">
+        {card.img && <img src={card.img} alt="" loading="lazy" className="size-full object-cover" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-bold">{card.name}</span>
+        <span className="block truncate text-xs text-muted-foreground">{market ? `Market: ${market}` : [card.number && `#${card.number}`, card.set].filter(Boolean).join(" · ")}</span>
+      </span>
+      <span className="relative w-28 shrink-0">
+        <span className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-sm font-bold text-muted-foreground">{currency}</span>
+        <Input
+          inputMode="decimal"
+          autoComplete="off"
+          className={cn("h-10 pl-7 text-base", bad && "border-destructive")}
+          placeholder="—"
+          value={typed}
+          aria-invalid={bad}
+          aria-label={`Price of ${card.name}`}
+          onChange={(e) => onType(e.target.value)}
+        />
+      </span>
+    </li>
+  );
+}
+
+// Every card of the binder with a price box. Done saves them all; prices that aren't numbers are pointed out.
+export function SetPrices({ binder, cards, onSave, onCurrency, onClose }) {
+  const [typed, setTyped] = useState(() => Object.fromEntries(cards.map((c) => [c.id, typeof binder.prices?.[c.id] === "number" ? String(binder.prices[c.id]) : ""])));
+  const [tried, setTried] = useState(false);
+  const values = Object.fromEntries(cards.map((c) => [c.id, parsePrice(typed[c.id])]));
+  const bad = cards.filter((c) => Number.isNaN(values[c.id]));
+  const priced = cards.filter((c) => typeof values[c.id] === "number" && !Number.isNaN(values[c.id])).length;
+  const done = () => {
+    setTried(true);
+    if (bad.length) return;
+    onSave(values);
+    onClose();
+  };
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        className="inset-0 m-auto flex h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:h-[88vh] sm:max-w-2xl sm:rounded-xl"
+      >
+        <div className="shrink-0 space-y-2 border-b p-3">
+          <DialogTitle className="truncate pr-10 text-base font-extrabold">Set prices: “{binder.name}”</DialogTitle>
+          <DialogDescription className="text-xs">These prices are only for this binder. Leave a box empty for no price.</DialogDescription>
+          <div className="flex items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              Currency <CurrencySelect value={binder.currency} onChange={onCurrency} className="h-9" />
+            </label>
+            <span className="text-xs font-semibold text-muted-foreground" aria-live="polite">{priced} of {cards.length} priced</span>
+          </div>
+        </div>
+        <ul className="min-h-0 flex-1 overflow-y-auto px-3">
+          {cards.map((c) => (
+            <PriceRow key={c.id} card={c} typed={typed[c.id]} bad={Number.isNaN(values[c.id])} currency={binder.currency} onType={(v) => setTyped((t) => ({ ...t, [c.id]: v }))} />
+          ))}
+        </ul>
+        <div className="shrink-0 space-y-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+          {tried && bad.length > 0 && (
+            <p className="text-sm text-destructive" role="alert">
+              {bad.length === 1 ? `${bad[0].name}'s price isn't a number.` : `${bad.length} prices aren't numbers.`} Use numbers only, like 450 or 12.50.
+            </p>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" className="h-12" onClick={onClose}>Cancel</Button>
+            <Button className="h-12 font-bold" onClick={done}>Save prices</Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { ChevronLeft, FolderPlus, Library, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ChevronLeft, FolderPlus, Library, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ALL, ALL_NAME, matchCard } from "./collection";
+import { cn } from "cn";
+import { ALL, ALL_NAME, formatPrice, matchCard } from "./collection";
+import { SetPrices, isSale, saleTotals } from "./ForSale";
 import { CardImage, CardTile, ConfirmDialog, GrowingGrid, NameDialog, SearchCount, SearchResults } from "./Collection";
 import { binderFilters, filterCards, sortCards } from "./SortFilter";
 
@@ -76,9 +78,9 @@ function AddCards({ binder, cards, onAdd, onClose }) {
   );
 }
 
-// filters: the Sort and filter choices (SortFilter.jsx)
-export default function MyBinder({ collection, query = "", filters, open, setOpen, onOpenCard, onCreate, onRename, onDelete, onAddCards }) {
-  const [dialog, setDialog] = useState(null); // "new" | "rename" | "delete" | "add"
+// filters: the Sort and filter choices (SortFilter.jsx). onEdit(id, { name, type }); onPrices(id, { card id: price | null })
+export default function MyBinder({ collection, query = "", filters, open, setOpen, onOpenCard, onCreate, onEdit, onDelete, onAddCards, onPrices, onCurrency }) {
+  const [dialog, setDialog] = useState(null); // "new" | "edit" | "delete" | "add" | "prices"
   const { cards, binders } = collection;
   const byId = new Map(cards.map((c) => [c.id, c]));
   const newest = [...cards].sort((a, b) => b.added - a.added);
@@ -91,10 +93,11 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
     <NameDialog
       title="New binder"
       action="Create"
+      type="collection"
       taken={(n) => taken(n)}
       onClose={() => setDialog(null)}
-      onSave={(name) => {
-        const id = onCreate(name);
+      onSave={(name, type) => {
+        const id = onCreate(name, type);
         setDialog(null);
         setOpen(id);
       }}
@@ -123,11 +126,15 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
             return (
               <Card key={b.id} className="gap-0 overflow-hidden py-0">
                 <button type="button" className="flex flex-col gap-2 p-2.5 text-left" onClick={() => setOpen(b.id)}>
-                  <Cover cards={list} />
+                  <span className="relative block">
+                    <Cover cards={list} />
+                    {isSale(b) && <span className="absolute top-1.5 right-1.5 rounded bg-gold px-1.5 py-px text-[10px] font-extrabold tracking-wide text-[#3a2a00] shadow-sm">FOR SALE</span>}
+                  </span>
                   <span className="min-w-0">
                     <span className="block truncate font-bold">{b.name}</span>
                     <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       {plural(copiesOf(list), "card")}
+                      {isSale(b) && saleTotals(b, list.map((c) => c.id)).priced > 0 && ` · ${saleTotals(b, list.map((c) => c.id)).total}`}
                       {b.id === ALL && <span className="rounded bg-accent px-1 text-[10px] font-bold text-accent-foreground">DEFAULT</span>}
                     </span>
                   </span>
@@ -155,6 +162,8 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
   const place = new Map(binder.cards.map((id, i) => [id, i]));
   const matching = list.filter((c) => matchCard(c, query));
   const shown = filters ? sortCards(filterCards(matching, filters), filters.sort, own ? (c) => place.get(c.id) : undefined) : matching;
+  const sale = isSale(binder);
+  const sums = sale && saleTotals(binder, list.map((c) => c.id));
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-1">
@@ -163,11 +172,17 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
         </Button>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-lg leading-tight font-extrabold">{binder.name}</h2>
-          <p className="text-xs text-muted-foreground">{plural(copiesOf(list), "card")}{list.length !== copiesOf(list) ? ` · ${list.length} different` : ""}</p>
+          <p className="text-xs text-muted-foreground">
+            {sale && <span className="mr-1.5 rounded bg-gold px-1 text-[10px] font-extrabold text-[#3a2a00]">FOR SALE</span>}
+            {plural(copiesOf(list), "card")}
+            {list.length !== copiesOf(list) ? ` · ${list.length} different` : ""}
+            {sale && sums.priced > 0 && <span className="font-bold text-foreground"> · {sums.total}</span>}
+            {sale && sums.unpriced > 0 && list.length > 0 && ` · ${sums.unpriced} not priced`}
+          </p>
         </div>
         {own && (
           <>
-            <Button variant="ghost" size="icon" className="size-11" onClick={() => setDialog("rename")} aria-label="Rename binder" title="Rename">
+            <Button variant="ghost" size="icon" className="size-11" onClick={() => setDialog("edit")} aria-label="Edit binder (name and type)" title="Edit binder">
               <Pencil />
             </Button>
             <Button variant="ghost" size="icon" className="size-11 text-destructive" onClick={() => setDialog("delete")} aria-label="Delete binder" title="Delete">
@@ -178,9 +193,16 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
       </div>
 
       {own && (
-        <Button className="h-11 w-full font-bold" onClick={() => setDialog("add")}>
-          <Plus /> Add cards
-        </Button>
+        <div className={cn("grid gap-2", sale && list.length > 0 && "grid-cols-2")}>
+          <Button className="h-11 font-bold" onClick={() => setDialog("add")}>
+            <Plus /> Add cards
+          </Button>
+          {sale && list.length > 0 && (
+            <Button variant="secondary" className="h-11 font-bold" onClick={() => setDialog("prices")}>
+              <Tag /> Set prices
+            </Button>
+          )}
+        </div>
       )}
       {query.trim() && list.length > 0 && <SearchCount shown={shown.length} total={list.length} query={query} onAll={() => setOpen(null)} />}
       {!query.trim() && filtering && list.length > 0 && (
@@ -195,21 +217,41 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
         </Card>
       )}
       <GrowingGrid items={shown} resetKey={`${binder.id}|${query}|${JSON.stringify(filters || "")}`}>
-        {(c) => <CardTile key={c.id} card={c} onClick={() => onOpenCard(c.id, binder.id)} />}
+        {(c) => (
+          <CardTile
+            key={c.id}
+            card={c}
+            price={sale ? (typeof binder.prices[c.id] === "number" ? formatPrice(binder.prices[c.id], binder.currency) : "") : undefined}
+            onClick={() => onOpenCard(c.id, binder.id)}
+          />
+        )}
       </GrowingGrid>
 
-      {dialog === "rename" && (
+      {dialog === "edit" && (
         <NameDialog
-          title="Rename binder"
+          title="Edit binder"
           action="Save"
           initial={binder.name}
+          type={binder.type}
+          typeNote={(type) =>
+            type === "sale"
+              ? Object.keys(binder.prices).length
+                ? "The prices you set before come back."
+                : "Each card gets a price tag. Tap a card, or use Set prices."
+              : Object.keys(binder.prices).length
+                ? "The prices are kept, hidden. Switch back to For Sale to see them again."
+                : ""
+          }
           taken={(n) => taken(n, binder.id)}
           onClose={() => setDialog(null)}
-          onSave={(name) => {
-            onRename(binder.id, name);
+          onSave={(name, type) => {
+            onEdit(binder.id, { name, type });
             setDialog(null);
           }}
         />
+      )}
+      {dialog === "prices" && (
+        <SetPrices binder={binder} cards={list} onSave={(prices) => onPrices(binder.id, prices)} onCurrency={(c) => onCurrency(binder.id, c)} onClose={() => setDialog(null)} />
       )}
       {dialog === "delete" && (
         <ConfirmDialog
