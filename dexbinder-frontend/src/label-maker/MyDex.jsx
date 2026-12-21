@@ -2,28 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { cn } from "cn";
-import { loadSet, loadSetDates, loadSetLogos, savedSetDates, savedSetEras } from "./cards";
+import { eraOf, loadSet, loadSetDates, savedSetDates } from "./cards";
+import { SetArt, artOf, useSetLogos } from "./SetArt";
 import { dexSets, matchCard } from "./collection";
 import { CardTile, GrowingGrid, Progress, SearchCount, SearchResults } from "./Collection";
 import { filterSets, sortSets } from "./SortFilter";
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-// ---- Set logos (from TCGdex, only to show which set it is). English sets only: TCGdex has no Japanese logos.
-function useSetLogos() {
-  const [logos, setLogos] = useState({});
-  useEffect(() => {
-    let live = true;
-    loadSetLogos()
-      .then((map) => live && setLogos(map))
-      .catch(() => {}); // offline the first time, or TCGdex down: the sets show without logos
-    return () => {
-      live = false;
-    };
-  }, []);
-  return logos;
-}
 // ---- Order of the sets: newest release first. Dates come from TCGdex once per set (cards.js); until a set's date
 // is known, and for cards typed by hand, sets go after the dated ones, the most recently added first.
 function useSetOrder(sets) {
@@ -47,76 +33,18 @@ function useSetOrder(sets) {
   });
 }
 
-const artOf = (logos, g) => (g.setId && g.lang !== "ja" ? logos[g.setId] || {} : {});
-
-// The series a set belongs to, from its id (English and Japanese ids), for the name badge
-const SERIES = [
-  [/^(me\d|m\d|m-p$|mbg$|mc$|mep$|mee$)/i, "Mega Evolution"],
-  [/^sv/i, "Scarlet & Violet"],
-  [/^(swsh|s\d|cel25|fut20)/i, "Sword & Shield"],
-  [/^(sm|det1$)/i, "Sun & Moon"],
-  [/^(xy|g1$|dc1$|cp\d)/i, "XY"],
-  [/^(bw|dv1$|ebb$)/i, "Black & White"],
-  [/^(hgss|col1$|l\d|ll$)/i, "HeartGold & SoulSilver"],
-  [/^(pl\d|ru1$)/i, "Platinum"],
-  [/^dp/i, "Diamond & Pearl"],
-  [/^(ex\d|pcg|adv|pop\d|np$)/i, "EX"],
-  [/^(ecard|e\d$)/i, "e-Card"],
-  [/^(neo|si1$)/i, "Neo"],
-  [/^gym/i, "Gym"],
-  [/^(base|pmcg)/i, "Original series"],
-];
-const seriesOf = (setId) => (setId ? SERIES.find(([re]) => re.test(setId))?.[1] || "" : "");
 // The list under era headings: eras in the order of their newest set (the list is already newest first), the
 // sets keep their order inside an era. Sets with no known era (typed by hand) go under "Other sets" at the end.
 function byEra(sets) {
-  const eras = savedSetEras();
   const groups = new Map();
   for (const g of sets) {
-    const era = seriesOf(g.setId) || (g.setId && eras[`${g.lang}:${g.setId}`]) || "";
+    const era = eraOf(g.setId, g.lang);
     if (!groups.has(era)) groups.set(era, []);
     groups.get(era).push(g);
   }
   const named = [...groups].filter(([era]) => era);
   return groups.has("") ? [...named, ["Other sets", groups.get("")]] : named;
 }
-// Two letters for the badge: a number in the name if it has one (151), else the first letters of two words
-function initials(name) {
-  const words = String(name || "").split(/[\s\-–:&]+/).filter(Boolean);
-  const number = words.find((w) => /^\d+$/.test(w));
-  if (number) return number.slice(0, 3);
-  const letters = words.length > 1 ? words[0][0] + words[1][0] : Array.from(words[0] || "?").slice(0, 2).join("");
-  return letters.toUpperCase();
-}
-
-// The app's own badge for a set with no logo (new sets, Japanese sets, cards typed by hand): never an imitation
-// of an official logo, just the set's name in the app's colors
-function SetBadge({ name, series, big }) {
-  if (!big)
-    return (
-      <span className="flex h-9 w-14 items-center justify-center rounded-lg border-2 border-gold bg-primary text-sm font-extrabold tracking-wide text-primary-foreground">
-        {initials(name)}
-      </span>
-    );
-  return (
-    <span className="mx-auto block w-full max-w-60 rounded-xl border-[3px] border-gold bg-primary px-3 py-2.5 text-center text-primary-foreground">
-      {series && <span className="block text-[10px] font-bold tracking-[0.14em] uppercase opacity-90">{series}</span>}
-      <span className="block text-xl leading-tight font-extrabold break-words">{name}</span>
-    </span>
-  );
-}
-
-// A set's picture: its logo; else its symbol (list only); else the app's badge. A picture that fails to load
-// moves on to the next one.
-function SetArt({ art, name, setId, big }) {
-  const [bad, setBad] = useState({});
-  const fail = (src) => () => setBad((b) => ({ ...b, [src]: true }));
-  const img = (src, className) => <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onError={fail(src)} className={cn("object-contain", className)} />;
-  if (art.logo && !bad[art.logo]) return img(art.logo, big ? "mx-auto h-20 w-full max-w-60" : "h-10 w-16");
-  if (!big && art.symbol && !bad[art.symbol]) return img(art.symbol, "size-8");
-  return <SetBadge name={name} series={seriesOf(setId)} big={big} />;
-}
-
 // One set: the cards you have, and (when the set is known to the card database) the ones you are missing
 const SHOW = [["all", "All"], ["have", "Have"], ["missing", "Missing"]];
 function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {

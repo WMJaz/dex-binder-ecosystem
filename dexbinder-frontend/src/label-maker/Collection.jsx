@@ -10,7 +10,8 @@ import Lightbox from "./Lightbox";
 import { PricePage } from "./PricePage";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices, loadPricing } from "./MarketPrices";
-import { rarityFromCode } from "./cards";
+import { eraOf, rarityFromCode } from "./cards";
+import { SetLine } from "./SetArt";
 import { binderFilters, filterCards, sortCards } from "./SortFilter";
 import { PriceBox, TypePicker } from "./ForSale";
 
@@ -201,7 +202,8 @@ const addedAt = (t) => (t > 946684800000 /* after 2000: a real date, not a broke
 function CardFacts({ card, owned }) {
   const parts = String(card.s2 || "").split("·").map((p) => p.trim()).filter(Boolean);
   const facts = [
-    ["Set", card.set],
+    ["Set", card.set && <SetLine setId={card.setId} lang={card.lang} name={card.set} />],
+    ["Era", eraOf(card.setId, card.lang)],
     ["Number", parts.find((p) => p.startsWith("#")) || (card.number ? `#${card.number}` : "")],
     ["Year", card.year || parts.find((p) => /^\d{4}$/.test(p))],
     ["Rarity", card.rarityName || rarityFromCode(card.rarity)],

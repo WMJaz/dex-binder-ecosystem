@@ -133,6 +133,7 @@ export async function loadCard(id,lang="en"){
   const card=await getJSON("cards/"+encodeURIComponent(id),lang);
   if(lang==="ja")card.image=jaPicture(card);
   const set=await getSet(card.set.id,lang).catch(()=>({})); // asked once per set (a shared binder opens many cards of one set)
+  rememberEra(lang,card.set.id,set.serie?.name); // its era, from the same answer: no extra download
   const year=(set.releaseDate||"").slice(0,4);
   const pokemon=lang==="ja"&&card.dexId?.length?(await loadSpecies())[card.dexId[0]-1]:"";
   return pickOf(card,year,lang,pokemon);
@@ -170,6 +171,30 @@ const ERAS="dexSetEras"; // the era TCGdex names for an English set, for sets th
 const saved=(key)=>{try{const x=JSON.parse(localStorage.getItem(key)||"{}");return x&&typeof x==="object"&&!Array.isArray(x)?x:{}}catch{return {}}};
 export const savedSetDates=()=>saved(DATES);
 export const savedSetEras=()=>saved(ERAS);
+// The era of a set from its id (English and Japanese ids), with no download: covers nearly every set. The few it
+// can't tell (Miscellaneous promos, Legendary Collection, …) use the era TCGdex named when the set was last asked.
+const SERIES=[
+  [/^(me\d|m\d|mf$|m-p$|mbg$|mc$|mep$|mee$|30th)/i,"Mega Evolution"],
+  [/^(sv|mfb$|wcs23$|\d{4}sv$)/i,"Scarlet & Violet"],
+  [/^(swsh|s\d|cel25|fut20|\d{4}swsh$)/i,"Sword & Shield"],
+  [/^(sm|det1$|tk-sm|\d{4}sm$)/i,"Sun & Moon"],
+  [/^(xy|g1$|dc1$|cp\d|tk-xy|\d{4}xy$)/i,"XY"],
+  [/^(bw|dv1$|ebb$|tk-bw|\d{4}bw$)/i,"Black & White"],
+  [/^(hgss|col1$|l\d|ll$|tk-hs)/i,"HeartGold & SoulSilver"],
+  [/^(pl\d|ru1$)/i,"Platinum"],
+  [/^(dp|tk-dp)/i,"Diamond & Pearl"],
+  [/^(ex\d|exu$|pcg|adv|pop\d|np$|tk-ex)/i,"EX"],
+  [/^(ecard|e\d$|bog$)/i,"e-Card"],
+  [/^(neo|si1$)/i,"Neo"],
+  [/^gym/i,"Gym"],
+  [/^(base|pmcg)/i,"Original series"],
+];
+export const seriesOf=(setId)=>(setId?SERIES.find(([re])=>re.test(setId))?.[1]||"":"");
+export const eraOf=(setId,lang="en")=>seriesOf(setId)||(setId&&savedSetEras()[(lang||"en")+":"+setId])||"";
+function rememberEra(lang,setId,name){
+  if(lang==="ja"||!setId||!name||seriesOf(setId)||savedSetEras()[lang+":"+setId])return;
+  try{localStorage.setItem(ERAS,JSON.stringify({...savedSetEras(),[lang+":"+setId]:String(name)}))}catch{/* not kept */}
+}
 export async function loadSetDates(groups){
   const want=groups.filter(g=>g.setId&&!savedSetDates()[g.lang+":"+g.setId]);
   if(!want.length)return savedSetDates();

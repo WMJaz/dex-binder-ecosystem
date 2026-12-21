@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import { Select } from "./fields";
 import { cardLink, qrSVG } from "./label";
-import { cardDetails, checkedAt, loadCard, loadLists, markSeen, num, searchCards, setIdOf, rarityName } from "./cards";
+import { cardDetails, checkedAt, eraOf, loadCard, loadLists, markSeen, num, searchCards, setIdOf, rarityName } from "./cards";
+import { SetLine } from "./SetArt";
 import { japaneseURL } from "./japan";
 import Scanner from "./Scanner";
 import { TabLoading } from "./LoadingScreen";
@@ -284,7 +285,8 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const MARKETS = [["price", "PriceCharting"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
 
   const facts = pick && [
-    ["Set", pick.setName],
+    ["Set", pick.setName && <SetLine setId={pick.card.set?.id} lang={chosenLang} name={pick.setName} />],
+    ["Era", eraOf(pick.card.set?.id, chosenLang)],
     ["Number", `#${pick.card.localId}${pick.card.set?.cardCount?.official && /^\d+$/.test(pick.card.localId) ? `/${pick.card.set.cardCount.official}` : ""}`],
     ["Year", pick.year],
     ["Rarity", rarityName(pick.card.rarity)],
