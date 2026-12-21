@@ -572,6 +572,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
               <Button className="h-auto min-h-11 shrink-0 flex-col gap-0 py-1.5 font-bold" disabled={!pick} onClick={use}>
                 <span className="flex items-center gap-2"><BookmarkPlus /> {action}</span>
                 {collect.binder && <span className="text-xs font-normal opacity-90">+ {collect.binder}</span>}
+                {collect.locked && <span className="text-xs font-normal opacity-90">“{collect.locked}” is locked: not added there</span>}
               </Button>
               {added && <Button variant="secondary" className="h-11 shrink-0 font-bold" onClick={onClose}>Done</Button>}
             </>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronLeft, FolderPlus, Library, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
+import { ChevronLeft, FolderPlus, Library, Lock, LockOpen, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -79,7 +79,8 @@ function AddCards({ binder, cards, onAdd, onClose }) {
 }
 
 // filters: the Sort and filter choices (SortFilter.jsx). onEdit(id, { name, type }); onPrices(id, { card id: price | null })
-export default function MyBinder({ collection, query = "", filters, open, setOpen, onOpenCard, onCreate, onEdit, onDelete, onAddCards, onPrices, onCurrency }) {
+// onLock(id, locked): a locked binder hides every action but the lock, until it is unlocked
+export default function MyBinder({ collection, query = "", filters, open, setOpen, onOpenCard, onCreate, onEdit, onDelete, onAddCards, onPrices, onCurrency, onLock }) {
   const [dialog, setDialog] = useState(null); // "new" | "edit" | "delete" | "add" | "prices"
   const { cards, binders } = collection;
   const byId = new Map(cards.map((c) => [c.id, c]));
@@ -129,6 +130,11 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
                   <span className="relative block">
                     <Cover cards={list} />
                     {isSale(b) && <span className="absolute top-1.5 right-1.5 rounded bg-gold px-1.5 py-px text-[10px] font-extrabold tracking-wide text-[#3a2a00] shadow-sm">FOR SALE</span>}
+                    {b.locked && (
+                      <span className="absolute top-1.5 left-1.5 flex size-6 items-center justify-center rounded-full bg-gold text-[#3a2a00] shadow-sm" title="Locked">
+                        <Lock className="size-3.5" aria-label="Locked" />
+                      </span>
+                    )}
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate font-bold">{b.name}</span>
@@ -163,6 +169,8 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
   const matching = list.filter((c) => matchCard(c, query));
   const shown = filters ? sortCards(filterCards(matching, filters), filters.sort, own ? (c) => place.get(c.id) : undefined) : matching;
   const sale = isSale(binder);
+  const locked = own && binder.locked;
+  const editable = own && !locked;
   const sums = sale && saleTotals(binder, list.map((c) => c.id));
   return (
     <div className="space-y-3">
@@ -181,6 +189,19 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
           </p>
         </div>
         {own && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className={cn("size-11", locked && "bg-gold text-[#3a2a00] hover:bg-gold/85 hover:text-[#3a2a00]")}
+            onClick={() => onLock(binder.id, !locked)}
+            aria-pressed={locked}
+            aria-label={locked ? "Unlock binder" : "Lock binder"}
+            title={locked ? "Locked: tap to unlock" : "Lock: no changes until unlocked"}
+          >
+            {locked ? <Lock /> : <LockOpen />}
+          </Button>
+        )}
+        {editable && (
           <>
             <Button variant="ghost" size="icon" className="size-11" onClick={() => setDialog("edit")} aria-label="Edit binder (name and type)" title="Edit binder">
               <Pencil />
@@ -192,7 +213,7 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
         )}
       </div>
 
-      {own && (
+      {editable && (
         <div className={cn("grid gap-2", sale && list.length > 0 && "grid-cols-2")}>
           <Button className="h-11 font-bold" onClick={() => setDialog("add")}>
             <Plus /> Add cards
@@ -213,7 +234,7 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
 
       {!list.length && (
         <Card className="items-center gap-1 px-4 text-center text-sm text-muted-foreground">
-          {own ? <p>This binder is empty. Press “Add cards” to fill it from your collection, or “Find card” below to add a new one.</p> : <p>No cards yet. Tap “Find card” below to add your first one.</p>}
+          {locked ? <p>This binder is empty and locked. Unlock it to add cards.</p> : own ? <p>This binder is empty. Press “Add cards” to fill it from your collection, or “Find card” below to add a new one.</p> : <p>No cards yet. Tap “Find card” below to add your first one.</p>}
         </Card>
       )}
       <GrowingGrid items={shown} resetKey={`${binder.id}|${query}|${JSON.stringify(filters || "")}`}>
@@ -221,7 +242,7 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
           <CardTile
             key={c.id}
             card={c}
-            price={sale ? (typeof binder.prices[c.id] === "number" ? formatPrice(binder.prices[c.id], binder.currency) : "") : undefined}
+            price={sale ? (typeof binder.prices[c.id] === "number" ? formatPrice(binder.prices[c.id], binder.currency) : locked ? null : "") : undefined}
             onClick={() => onOpenCard(c.id, binder.id)}
           />
         )}

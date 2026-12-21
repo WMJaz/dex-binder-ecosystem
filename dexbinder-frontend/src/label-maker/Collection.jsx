@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookmarkPlus, CircleCheck, ExternalLink, Loader2, Minus, Plus, Search, Tag, Trash2, WifiOff, X, ZoomIn } from "lucide-react";
+import { BookmarkPlus, CircleCheck, ExternalLink, Loader2, Lock, Minus, Plus, Search, Tag, Trash2, WifiOff, X, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "cn";
@@ -53,9 +53,10 @@ export function CardImage({ src, name, number, plain, faded }) {
 }
 
 // One card in a grid. Missing cards (My Dex) are greyed out.
-// price: in a For Sale binder, the card's price there ("$450"), or "" for none yet (a "+ Price" tag)
+// price: in a For Sale binder, the card's price there ("$450"), "" for none yet (a "+ Price" tag), or null for
+// none in a locked binder (no tag)
 export function CardTile({ card, onClick, missing, selected, price }) {
-  const sale = typeof price === "string";
+  const sale = price !== undefined;
   return (
     <button type="button" onClick={onClick} disabled={!onClick} aria-pressed={selected} className="flex min-w-0 flex-col gap-1 text-left disabled:cursor-default">
       <span
@@ -70,6 +71,7 @@ export function CardTile({ card, onClick, missing, selected, price }) {
           <span className={cn("absolute top-1 right-1 rounded-full px-1.5 text-[11px] font-bold", sale ? "bg-primary text-primary-foreground" : "bg-gold text-[#3a2a00]")}>×{card.qty}</span>
         )}
         {sale &&
+          price !== null &&
           (price ? (
             <span className="absolute top-1 left-1 max-w-[calc(100%-2.75rem)] truncate rounded-md bg-gold px-1.5 py-px text-xs font-extrabold text-[#3a2a00] shadow-sm">{price}</span>
           ) : (
@@ -220,8 +222,9 @@ function CardFacts({ card, owned }) {
   );
 }
 
-// sale: opened from a For Sale binder: { binder, onPrice(price | null), onCurrency } (its price box, ForSale.jsx)
-export function CardSheet({ card, binders = [], binderId, online = true, missing, note, sale, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo }) {
+// sale: opened from a For Sale binder: { binder, onPrice(price | null), onCurrency } (its price box, ForSale.jsx).
+// lockedHere: opened from a locked binder: no copies buttons, price editing or taking it out.
+export function CardSheet({ card, binders = [], binderId, lockedHere, online = true, missing, note, sale, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo }) {
   const [confirm, setConfirm] = useState(false);
   const [zoom, setZoom] = useState(false);
   // A card saved before rarity names and illustrators were kept: look them up once (the same answer the
@@ -257,7 +260,10 @@ export function CardSheet({ card, binders = [], binderId, online = true, missing
   const MARKETS = [["price", "PriceCharting"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
   const tabClass = (on) => cn("h-9 rounded-full px-1 text-[13px] font-semibold tracking-tight transition-colors", on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted");
 
-  const copies = (
+  const locks = binders.filter((b) => b.locked && b.cards.includes(card.id)); // locked binders this card is in
+  const copies = lockedHere ? (
+    <span className="px-2 text-lg font-bold tabular-nums">{card.qty}</span>
+  ) : (
     <div className="flex items-center gap-1">
       <Button variant="outline" size="icon" className="size-10" disabled={card.qty <= 1} onClick={() => onQty(card.qty - 1)} aria-label="One copy less">
         <Minus />
@@ -345,7 +351,12 @@ export function CardSheet({ card, binders = [], binderId, online = true, missing
                   <CircleCheck className="size-4 shrink-0" /> {note}
                 </p>
               )}
-              {sale && <PriceBox card={card} binder={sale.binder} onPrice={sale.onPrice} onCurrency={sale.onCurrency} />}
+              {lockedHere && (
+                <p className="flex items-center gap-2 rounded-lg border border-gold bg-gold/20 px-3 py-2 text-sm font-semibold">
+                  <Lock className="size-4 shrink-0" /> “{binders.find((b) => b.id === binderId)?.name}” is locked. Unlock it to change this card there.
+                </p>
+              )}
+              {sale && <PriceBox card={card} binder={sale.binder} locked={lockedHere} onPrice={sale.onPrice} onCurrency={sale.onCurrency} />}
               <CardFacts card={card} owned={!missing} />
               {missing ? (
                 <div className="space-y-3">
@@ -364,9 +375,10 @@ export function CardSheet({ card, binders = [], binderId, online = true, missing
                   <input type="checkbox" checked disabled className="size-5 accent-primary" /> {ALL_NAME} (always)
                 </label>
                 {binders.map((b) => (
-                  <label key={b.id} className="flex min-h-10 items-center gap-3 text-sm">
-                    <input type="checkbox" className="size-5 accent-primary" checked={b.cards.includes(card.id)} onChange={(e) => onBinder(b.id, e.target.checked)} />
+                  <label key={b.id} className={cn("flex min-h-10 items-center gap-3 text-sm", b.locked && "text-muted-foreground")}>
+                    <input type="checkbox" className="size-5 accent-primary" disabled={b.locked} checked={b.cards.includes(card.id)} onChange={(e) => onBinder(b.id, e.target.checked)} />
                     <span className="truncate">{b.name}</span>
+                    {b.locked && <Lock className="size-3.5 shrink-0" aria-label="locked" />}
                   </label>
                 ))}
                 {!binders.length && <p className="text-xs text-muted-foreground">Make a binder in My Binder to sort your cards.</p>}
@@ -374,12 +386,16 @@ export function CardSheet({ card, binders = [], binderId, online = true, missing
 
               <div className="grid gap-2">
                 <div className="max-sm:hidden">{label}</div>
-                {inside && (
+                {inside && !lockedHere && (
                   <Button variant="secondary" className="h-11" onClick={onLeaveBinder}>
                     Take out of “{inside.name}”
                   </Button>
                 )}
-                {confirm ? (
+                {locks.length ? (
+                  <p className="flex items-start gap-2 px-1 text-xs text-muted-foreground">
+                    <Lock className="mt-0.5 size-3.5 shrink-0" /> This card can't be removed while it is in {locks.map((b) => `“${b.name}”`).join(", ")}, which {locks.length > 1 ? "are" : "is"} locked.
+                  </p>
+                ) : confirm ? (
                   <div className="space-y-2 rounded-lg border border-destructive/40 p-3">
                     <p className="text-sm">Remove this card from your collection? It also leaves every binder and My Dex.</p>
                     <div className="grid grid-cols-2 gap-2">

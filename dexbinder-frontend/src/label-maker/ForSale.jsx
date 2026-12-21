@@ -86,13 +86,22 @@ function CurrencySelect({ value, onChange, className }) {
 }
 
 // In the card window, when it was opened from a For Sale binder
-export function PriceBox({ card, binder, onPrice, onCurrency }) {
+// locked: the binder is locked: the price is shown, not edited
+export function PriceBox({ card, binder, locked, onPrice, onCurrency }) {
   const saved = binder.prices?.[card.id];
   const [typed, setTyped] = useState(typeof saved === "number" ? String(saved) : "");
   const [note, setNote] = useState("");
   const market = useMarket(card, true);
   const value = parsePrice(typed);
   const bad = Number.isNaN(value);
+  if (locked) {
+    return (
+      <div className="flex items-baseline justify-between gap-3 rounded-xl border-2 border-gold/70 bg-gold/10 p-3">
+        <span className="text-sm font-bold">Price in “{binder.name}”</span>
+        <span className="text-lg font-extrabold tabular-nums">{typeof saved === "number" ? formatPrice(saved, binder.currency) : "No price"}</span>
+      </div>
+    );
+  }
   const save = (e) => {
     e.preventDefault();
     if (bad) return;

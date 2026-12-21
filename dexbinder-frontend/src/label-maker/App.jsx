@@ -377,17 +377,18 @@ export default function App() {
     if (sorting.binder.rarity && !rarities.includes(sorting.binder.rarity)) rarities.push(sorting.binder.rarity);
     return { page: "binder", f: sorting.binder, on: binderFilters(sorting.binder), shown: filterCards(list, sorting.binder).length, rarities };
   })();
+  // A locked binder's cards, prices and name stay as they are until it is unlocked
   const putInBinder = (binderId, cardIds, on = true) =>
     setCollection((c) => ({
       ...c,
       binders: c.binders.map((b) =>
-        b.id !== binderId ? b : { ...b, cards: on ? [...b.cards, ...cardIds.filter((id) => !b.cards.includes(id))] : b.cards.filter((id) => !cardIds.includes(id)) }
+        b.id !== binderId || b.locked ? b : { ...b, cards: on ? [...b.cards, ...cardIds.filter((id) => !b.cards.includes(id))] : b.cards.filter((id) => !cardIds.includes(id)) }
       ),
     }));
   const removeCard = (id) => {
     const at = collection.cards.findIndex((x) => x.id === id);
     const card = collection.cards[at];
-    if (!card) return;
+    if (!card || collection.binders.some((b) => b.locked && b.cards.includes(id))) return;
     const places = collection.binders.filter((b) => b.cards.includes(id)).map((b) => [b.id, b.cards.indexOf(id)]);
     setCollection((c) => ({ cards: c.cards.filter((x) => x.id !== id), binders: c.binders.map((b) => ({ ...b, cards: b.cards.filter((x) => x !== id) })) }));
     setCardOpen(null);
@@ -411,7 +412,8 @@ export default function App() {
     setCollection((c) => ({ ...c, binders: [...c.binders, { id, name, cards: [], created: Date.now(), type, currency: "$", prices: {} }] }));
     return id;
   };
-  const changeBinder = (id, change) => setCollection((c) => ({ ...c, binders: c.binders.map((b) => (b.id === id ? change(b) : b)) }));
+  const changeBinder = (id, change) => setCollection((c) => ({ ...c, binders: c.binders.map((b) => (b.id === id && !b.locked ? change(b) : b)) }));
+  const lockBinder = (id, locked) => setCollection((c) => ({ ...c, binders: c.binders.map((b) => (b.id === id ? { ...b, locked } : b)) }));
   const editBinder = (id, { name, type }) => changeBinder(id, (b) => ({ ...b, name, type }));
   // For Sale prices, only for that binder: { card entry id: price, or null to take the price off }
   const setPrices = (id, prices) =>
@@ -424,7 +426,7 @@ export default function App() {
       return { ...b, prices: next };
     });
   const setCurrency = (id, currency) => changeBinder(id, (b) => ({ ...b, currency }));
-  const deleteBinder = (id) => setCollection((c) => ({ ...c, binders: c.binders.filter((b) => b.id !== id) }));
+  const deleteBinder = (id) => setCollection((c) => ({ ...c, binders: c.binders.filter((b) => b.id !== id || b.locked) }));
   // A new label filled from a card you own
   const makeLabel = (card) => {
     const { name, s2, img, link, cardId, setId, lang, number, setCount } = card;
@@ -435,6 +437,8 @@ export default function App() {
   const openCard = cardOpen && collection.cards.find((c) => c.id === cardOpen.id);
   // opened from a For Sale binder (and still in it): the card window gets that binder's price box
   const saleBinder = openCard && collection.binders.find((b) => b.id === cardOpen.binder && b.type === "sale" && b.cards.includes(openCard.id));
+  // opened from a locked binder: read-only there (no copies, price or taking it out)
+  const lockedHere = Boolean(openCard && collection.binders.find((b) => b.id === cardOpen.binder && b.locked && b.cards.includes(openCard.id)));
 
   // The print sheet is only rebuilt when the labels or the cut lines change, not on every tap elsewhere
   const sheetHTML = useMemo(() => items.flatMap((it) => Array(copies(it)).fill(labelHTML(it, sheet.cut))).join(""), [items, sheet.cut]);
@@ -444,7 +448,8 @@ export default function App() {
   // latest collection, so a quick second add never counts from an old copy.
   const colRef = useRef(collection);
   colRef.current = collection;
-  const intoBinder = tab === "binder" && binderOpen && binderOpen !== ALL ? collection.binders.find((b) => b.id === binderOpen) : null;
+  const openBinder = tab === "binder" && binderOpen && binderOpen !== ALL ? collection.binders.find((b) => b.id === binderOpen) : null;
+  const intoBinder = openBinder && !openBinder.locked ? openBinder : null; // a locked binder gets no new cards
   // ---- A card you don't own yet, opened from My Dex's missing cards. Its full details load from the card
   // database (as in Find card), then it can be added or made into a label.
   const [missingOpen, setMissingOpen] = useState(null); // { base: what the set list knows, details, error }
@@ -743,6 +748,7 @@ export default function App() {
                 onEdit={editBinder}
                 onPrices={setPrices}
                 onCurrency={setCurrency}
+                onLock={lockBinder}
                 onDelete={deleteBinder}
                 onAddCards={(binder, ids) => putInBinder(binder, ids)}
               />
@@ -846,6 +852,7 @@ export default function App() {
           card={openCard}
           binders={collection.binders}
           binderId={cardOpen.binder}
+          lockedHere={lockedHere}
           online={online}
           sale={
             saleBinder && {
@@ -899,7 +906,7 @@ export default function App() {
           startScan={finding2 === "scan"}
           onClose={() => setFinding2(false)}
           owned={ownedOf}
-          collect={{ add: addFound, binder: intoBinder?.name }}
+          collect={{ add: addFound, binder: intoBinder?.name, locked: openBinder?.locked ? openBinder.name : "" }}
         />
       )}
 

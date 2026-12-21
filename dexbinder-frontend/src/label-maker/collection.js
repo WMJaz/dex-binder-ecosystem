@@ -3,7 +3,8 @@
 // { cards:   [{ id, cardId, setId, lang, name, set, number, setCount, s2, img, link, rarity, style, qty, added,
 //              rarityName, year, illustrator, category ("Pokemon" | "Trainer" | "Energy"), types (["Fire"]) }],
 //   binders: [{ id, name, cards: [card entry ids], created,
-//              type: "collection" | "sale" (For Sale), currency: "$", prices: { card entry id: price } }] }
+//              type: "collection" | "sale" (For Sale), currency: "$", prices: { card entry id: price },
+//              locked (true: its cards, prices and name can't be changed until it is unlocked) }] }
 // A For Sale binder's prices are its own: the same card in another binder has no price there. Prices stay when a
 // binder is switched back to Collection (hidden), so switching back brings them back.
 //
@@ -72,6 +73,7 @@ export function cleanCollection(saved) {
     type: b.type === "sale" ? "sale" : "collection",
     currency: CURRENCIES.includes(b.currency) ? b.currency : "$",
     prices: cleanPrices(b.prices),
+    locked: b.locked === true,
   })).map((b) => ({ ...b, prices: Object.fromEntries(Object.entries(b.prices).filter(([id]) => b.cards.includes(id))) }));
   return { cards, binders };
 }
