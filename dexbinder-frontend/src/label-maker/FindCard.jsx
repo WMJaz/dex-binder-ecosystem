@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookmarkPlus, Camera, ChevronLeft, CircleCheck, Eye, Loader2, Search, ZoomIn } from "lucide-react";
+import { BookmarkPlus, Camera, ChevronLeft, CircleCheck, Eye, Loader2, RefreshCw, Search, Sparkles, X, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import { Select } from "./fields";
 import { cardLink, qrSVG } from "./label";
-import { cardDetails, loadCard, loadLists, num, searchCards, setIdOf, rarityName } from "./cards";
+import { cardDetails, checkedAt, loadCard, loadLists, markSeen, num, searchCards, setIdOf, rarityName } from "./cards";
 import { japaneseURL } from "./japan";
 import Scanner from "./Scanner";
 import { TabLoading } from "./LoadingScreen";
@@ -14,6 +14,14 @@ import { MarketPrices } from "./MarketPrices";
 import Lightbox from "./Lightbox";
 
 const OFFLINE = "The card search did not answer. Check your internet, or paste the link below.";
+// "Checked today", "Checked yesterday", "Checked Dec 3"
+function checkedText(t) {
+  if (!t) return "";
+  const day = (d) => new Date(d).toDateString();
+  if (day(t) === day(Date.now())) return "Checked today";
+  if (day(t) === day(Date.now() - 864e5)) return "Checked yesterday";
+  return `Checked ${new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+}
 
 // A card's small picture. It shows a loading spinner until the picture arrives, and says so when it cannot be loaded
 function CardPicture({ src }) {
@@ -64,6 +72,9 @@ export default function FindCard({ onUse, onClose, collect, owned }) {
   const [set, setSet] = useState("");
   const [rarity, setRarity] = useState("");
   const [lists, setLists] = useState(null);
+  const [checking, setChecking] = useState(false); // Check for new sets is asking
+  const [checkNote, setCheckNote] = useState(""); // its answer when nothing new turned up
+  const [told, setTold] = useState([]); // new sets closed or shown in this window
   const [hits, setHits] = useState([]);
   const [chosen, setChosen] = useState(null); // the tapped result
   const [pick, setPick] = useState(null); // its full details
@@ -153,11 +164,42 @@ export default function FindCard({ onUse, onClose, collect, owned }) {
     };
   }, [lang]);
 
+  // Check for new sets: the set list again, straight from the internet
+  const checkSets = async () => {
+    if (!navigator.onLine) return setCheckNote("You're offline. Connect to the internet to check.");
+    const forLang = lang;
+    setChecking(true);
+    setCheckNote("");
+    try {
+      const l = await loadLists(forLang, true);
+      if (forLang !== lang) return;
+      setLists(l);
+      if (!l.fresh.length) setCheckNote("No new sets. You have the latest list.");
+    } catch {
+      setCheckNote("Couldn't check right now. Try again later.");
+    } finally {
+      setChecking(false);
+    }
+  };
+  const fresh = (lists?.fresh || []).filter((s) => !told.includes(s.id));
+  const closeFresh = () => {
+    markSeen(lang, fresh.map((s) => s.id));
+    setTold((t) => [...t, ...fresh.map((s) => s.id)]);
+  };
+  const showFresh = () => {
+    const first = fresh[0];
+    closeFresh();
+    setSet(first.id);
+    search({ set: first.id });
+  };
+  const unnamed = lists?.sets.filter((s) => s.unnamed) || [];
+
   // Sets, rarities and results differ per language, so start over
   const changeLang = (next) => {
     if (next === lang) return setScan(false);
     setScan(false);
     setLang(next);
+    setCheckNote("");
     setSet("");
     setRarity("");
     setHits([]);
@@ -352,12 +394,43 @@ export default function FindCard({ onUse, onClose, collect, owned }) {
           <div hidden={scan} className={cn("grid grid-cols-2 gap-2", viewing && "max-sm:hidden")}>
             <Select aria-label="Set" value={set} onChange={(e) => { setSet(e.target.value); search({ set: e.target.value }); }}>
               <option value="">All sets</option>
-              {lists?.sets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {unnamed.length ? (
+                <>
+                  <optgroup label="New, English name coming">
+                    {unnamed.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </optgroup>
+                  <optgroup label="All Japanese sets">
+                    {lists.sets.filter((s) => !s.unnamed).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </optgroup>
+                </>
+              ) : (
+                lists?.sets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)
+              )}
             </Select>
             <Select aria-label="Rarity" value={rarity} onChange={(e) => { setRarity(e.target.value); search({ rarity: e.target.value }); }}>
               <option value="">All rarities</option>
               {lists?.rarities.map((r) => <option key={r}>{r}</option>)}
             </Select>
+          </div>
+          <div hidden={scan} className={cn("space-y-2", viewing && "max-sm:hidden")}>
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <button type="button" onClick={checkSets} disabled={checking} className="inline-flex items-center gap-1.5 rounded font-bold text-primary hover:underline disabled:opacity-60">
+                <RefreshCw className={cn("size-3.5", checking && "animate-spin")} /> {checking ? "Checking…" : "Check for new sets"}
+              </button>
+              <span className="text-muted-foreground" aria-live="polite">{checkNote || checkedText(lists && checkedAt(lang))}</span>
+            </div>
+            {fresh.length > 0 && (
+              <div className="flex items-center gap-2 rounded-lg border border-[var(--gold)] bg-[var(--gold)]/20 py-1.5 pr-1.5 pl-3 text-sm text-foreground" role="status">
+                <Sparkles className="size-4 shrink-0" />
+                <span className="min-w-0 flex-1">
+                  {fresh.length} new {lang === "ja" ? "Japanese" : "English"} set{fresh.length > 1 ? "s" : ""}:{" "}
+                  {fresh.slice(0, 3).map((s) => (s.unnamed ? s.id : s.name)).join(", ")}
+                  {fresh.length > 3 ? ` +${fresh.length - 3} more` : ""}
+                </span>
+                <Button type="button" size="sm" variant="ghost" className="h-8 shrink-0 font-bold" onClick={showFresh}>Show</Button>
+                <Button type="button" size="icon" variant="ghost" className="size-8 shrink-0" aria-label="Close" onClick={closeFresh}><X /></Button>
+              </div>
+            )}
           </div>
           {scan && hits.length > 0 && (
             <Button type="button" variant="secondary" className={cn("h-10", viewing && "max-sm:hidden")} onClick={scanAgain}>
@@ -457,6 +530,11 @@ export default function FindCard({ onUse, onClose, collect, owned }) {
                 <div className="min-h-0 flex-1">
                   <MarketPrices key={`${right}-${chosenLang}-${chosen}`} site={right} card={priceCard} active={wide || pane !== "details"} />
                 </div>
+              )}
+              {right === "price" && pick?.searchLink && preview && !own.trim() && (
+                <p className="shrink-0 border-b bg-[var(--gold)]/20 px-3 py-2 text-xs text-foreground">
+                  New set: this is a PriceCharting search. Tap your card there, or paste its link below. The exact page comes once the set gets its English name.
+                </p>
               )}
               <div className={cn("relative min-h-40 flex-1 bg-white", right !== "price" && "hidden")}>
                 {/* Added only once the address is known, so it loads at its final size */}

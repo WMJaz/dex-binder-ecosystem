@@ -43,6 +43,17 @@ export const JA_SETS = {
   M6a: ["30th Celebration", "30th-celebration"],
 };
 
+// Sets added after this build: names from ja-sets.json next to index.html (cards.js fills this in), so a new
+// set gets its English name and exact PriceCharting page without a new build. Same shape as JA_SETS.
+export const JA_MORE = {};
+
+// Every Japanese set id TCGdex listed when this was built (Dec 2026). A set not in here, not in JA_SETS and
+// recently released is a new one: shown in Find card with its Japanese name until it gets an English one.
+export const KNOWN_JA = new Set(
+  "PMCG1 PMCG2 PMCG3 PMCG4 PMCG5 PMCG6 neo1 neo2 neo3 neo4 VS1 web1 E1 E2 E3 E4 E5 ADV1 ADV2 ADV3 ADV4 ADV5 PCG1 PCG2 PCG3 PCG4 PCG5 PCG6 PCG7 PCG8 PCG9 PCG10 L1a L1b L2 LL L3 BW1b BW1a BW2 BW3a BW3b BW4 DS BW5b BW5a BW6a BW6b BW7 BW8a BW8b SC BW9 EBB XY1b XY1a XY2 XY3 XY4 XY5b XY5a CP1 XY6 XY7 CP2 XY8b XY8a XY9 CP3 XY10 CP4 XY11a XY11b CP5 CP6 SM0 SM1S SM1M SM1+ SM2K SM2L sm2+ SM3H SM3N SM3p SM4A SM4S SM4+ SM5M SM5S SM5+ SM6 SM6a SM6b SM7 SM7b SM7a SM8 SM8a SM8b SM9 SM9a SM9b SM10 SM10a SMP2 SM10b SM11 SM11a SM11b SM12 SM12a S1H S1W S1a S2 S3 S3a CS3b CS1.5 CS2b CS4a CS2a CS3.5 CS3D CSA CS3a CS4 CS4b CS1b CS4Da CS2.5 CS1a SM5p SM2p SM1p SM4p M1L M3 MF M4 MBG MC M-P M2a M5 M6 M2 M6a M1S SV1V SV2P SV7 SV4K SV8 SV11W SV2D SV3a SVLS SV6 SV11B SV-P SV7a SV4M SV9a SV3 SV8a SV10 SVK WCS23 SV2a SV1a SV1S SV4a SV5a SV9 SV5K SV5M SV6a SVLN S4 S10a S10P S6K S12 S6a S7R S8a S8b S8 S5a S5R S11 S4a S5I S10b S2a S10D S9a S7D S11a S6H S9 S12a".split(" ")
+);
+
+
 // PokeAPI writes names as "mr-mime"; these need more than capital letters
 const SPECIAL = {
   "nidoran-f": "Nidoran F", "nidoran-m": "Nidoran M", "mr-mime": "Mr. Mime", "mime-jr": "Mime Jr.", "mr-rime": "Mr. Rime",
@@ -128,9 +139,10 @@ export function matchSpecies(names, text) {
   return { found, fits };
 }
 
+// A new set with no PriceCharting name yet gets a PriceCharting search for the card instead of its page
 export function japaneseURL(setId, name, number) {
-  const set = JA_SETS[setId];
-  if (!set) return "";
+  const set = JA_SETS[setId] || JA_MORE[setId];
+  if (!set?.[1]) return name ? `https://www.pricecharting.com/search-products?type=prices&q=${encodeURIComponent(`${name} ${number} japanese`)}` : "";
   const slug = name.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9&'’]+/g, "-").replace(/^-+|-+$/g, "");
   return `https://www.pricecharting.com/game/pokemon-japanese-${set[1]}/${slug}-${number}`;
 }

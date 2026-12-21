@@ -1,0 +1,4 @@
+{
+  "how": "English names for Japanese sets that came out after the app was built. Add one line per set inside \"sets\": the TCGdex set code, then [\"English name\", \"PriceCharting address part\"]. The address part is the bit after pokemon-japanese- in the set's PriceCharting link, e.g. pricecharting.com/console/pokemon-japanese-abyss-eye gives abyss-eye. Leave it as \"\" if you don't know it yet. Example: \"M7\": [\"Some Set Name\", \"some-set-name\"]",
+  "sets": {}
+}

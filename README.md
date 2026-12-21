@@ -13,6 +13,9 @@ A personal cert-lookup style app for ungraded Pokémon cards.
 - `docs/sw.js`, `docs/manifest.webmanifest` and the icons make it work offline and installable. They are copied
   from `dexbinder-frontend/label-maker/public/` by the same build
 - `docs/scan/` the card scanner's picture index, downloaded the first time Scan is used
+- `docs/ja-sets.json` English names for Japanese sets released after the last build. Edit it straight on GitHub
+  (no build): Find card picks it up the next time it opens. New Japanese sets show up in Find card on their own,
+  with their Japanese name, until they get a line here
 
 ## Run it
 

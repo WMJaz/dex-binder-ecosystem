@@ -1,26 +1,93 @@
 import { STYLES } from "./label";
-import { JA_SETS, englishName, japaneseURL, loadSpecies, matchSpecies } from "./japan";
+import { JA_MORE, JA_SETS, KNOWN_JA, englishName, japaneseURL, loadSpecies, matchSpecies } from "./japan";
 
 // TCGdex has some Scarlet & Violet pictures it does not list. A wrong guess just shows "No picture".
 const jaPicture = (c) => c.image || (/^SV/.test(c.id) && !/^SV-P/.test(c.id) ? `https://assets.tcgdex.net/ja/SV/${setIdOf(c)}/${c.localId}` : "");
 
 const API="https://api.tcgdex.net/v2/";
-const getJSON=async(u,lang="en")=>{const r=await fetch(API+lang+"/"+u);if(!r.ok)throw new Error(r.status);return r.json()};
+// fresh: skip the browser's own saved copy (Check for new sets)
+const getJSON=async(u,lang="en",fresh)=>{const r=await fetch(API+lang+"/"+u,fresh?{cache:"no-cache"}:undefined);if(!r.ok)throw new Error(r.status);return r.json()};
 export const num=id=>String(id).replace(/^0+(?=\d)/,"");
 export const setIdOf=c=>c.id.slice(0,-(String(c.localId).length+1));
 const RARITY={"common":"c","uncommon":"u","rare":"r","rare holo":"r","holo rare":"r","double rare":"rr","illustration rare":"ir","ultra rare":"ur",
   "special illustration rare":"sir","hyper rare":"hr","mega hyper rare":"mhr","shiny rare":"shr","shiny ultra rare":"shur",
   "ace spec rare":"ace","futuristic rare":"fur","black white rare":"bwr","mega attack rare":"ma","promo":"promo"};
 const PHONE=/^(A\d|B\d|P-)/;   // set ids of the phone game (A1, B1, P-A)
-// Set and rarity lists, loaded once per language. Japanese only offers the sets in JA_SETS.
+// Set and rarity lists, loaded once per language (again with fresh, from Check for new sets), newest set first.
+// English: TCGdex's list as it is. Japanese: the sets in JA_SETS and ja-sets.json, plus new ones (jaSetList).
+// fresh in the answer: sets this browser hasn't been shown yet (Find card's gold notice).
 const lists={};
-export function loadLists(lang="en"){
-  return lists[lang]||(lists[lang]=Promise.all([lang==="ja"?Object.entries(JA_SETS).map(([id,[name]])=>({id,name})):getJSON("sets"),getJSON("rarities",lang)]).then(([sets,rarities])=>({
-    setNames:Object.fromEntries(sets.map(s=>[s.id,s.name])),
-    sets:sets.filter(s=>!PHONE.test(s.id)).reverse(),
-    rarities:rarities.filter(r=>!/diamond|star$|crown|(one|two) shiny|^none$/i.test(r)),
-  })).catch(e=>{delete lists[lang];throw e}));
+export function loadLists(lang="en",fresh=false){
+  if(fresh)delete lists[lang];
+  return lists[lang]||(lists[lang]=Promise.all([lang==="ja"?jaSetList(fresh):getJSON("sets","en",fresh),getJSON("rarities",lang,fresh)]).then(([sets,rarities])=>{
+    const list=lang==="ja"?sets:sets.filter(s=>!PHONE.test(s.id)).reverse();
+    if(navigator.onLine)writeNew({checked:{...readNew().checked,[lang]:Date.now()}});
+    return {
+      setNames:Object.fromEntries(list.map(s=>[s.id,s.name])),
+      sets:list,
+      fresh:freshSets(lang,list),
+      rarities:rarities.filter(r=>!/diamond|star$|crown|(one|two) shiny|^none$/i.test(r)),
+    };
+  }).catch(e=>{delete lists[lang];throw e}));
 }
+
+// ---- New sets. Kept in this browser: { jaMore, jaNew, seen: {en, ja}, checked: {en, ja} }
+const NEW="dexNewSets";
+const readNew=()=>{try{const x=JSON.parse(localStorage.getItem(NEW)||"{}");return x&&typeof x==="object"&&!Array.isArray(x)?x:{}}catch{return {}}};
+const writeNew=(change)=>{try{localStorage.setItem(NEW,JSON.stringify({...readNew(),...change}))}catch{/* full: the lists still work */}};
+// ja-sets.json: { "sets": { "M7": ["English name", "pricecharting-address-part"] } }. Anything else is ignored.
+const cleanMore=(x)=>Object.fromEntries(Object.entries(x&&typeof x==="object"&&!Array.isArray(x)?x:{})
+  .filter(([id,v])=>/^[\w.+-]{1,12}$/.test(id)&&Array.isArray(v)&&typeof v[0]==="string"&&v[0].trim())
+  .map(([id,[name,slug]])=>[id,[name.trim().slice(0,80),typeof slug==="string"&&/^[a-z0-9&'’.-]+$/.test(slug)?slug:""]]));
+// Japanese sets newer than this build that have no English name yet: [{ id, name (Japanese), date }], newest first
+let jaNew=[];
+{
+  const kept=readNew();
+  Object.assign(JA_MORE,cleanMore(kept.jaMore));
+  jaNew=Array.isArray(kept.jaNew)?kept.jaNew.filter(s=>s&&typeof s.id==="string"&&typeof s.name==="string"):[];
+}
+const jaName=(id)=>JA_MORE[id]||JA_SETS[id];
+async function jaSetList(fresh){
+  const [live,file]=await Promise.all([
+    getJSON("sets","ja",fresh).catch(()=>null),
+    fetch("ja-sets.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).catch(()=>null),
+  ]);
+  if(file){
+    const more=cleanMore(file.sets);
+    for(const id of Object.keys(JA_MORE))delete JA_MORE[id];
+    Object.assign(JA_MORE,more);
+    writeNew({jaMore:more});
+  }
+  if(Array.isArray(live)){
+    // not known when this was built, not named yet, has numbered cards (not a promo list), out in the last year
+    const found=live.filter(s=>s&&typeof s.id==="string"&&!KNOWN_JA.has(s.id)&&!jaName(s.id)&&s.cardCount?.official>0);
+    const dated=await Promise.all(found.map(s=>getSet(s.id,"ja").then(x=>String(x.releaseDate||"").slice(0,10)).catch(()=>"")
+      .then(date=>({id:s.id,name:String(s.name||s.id).slice(0,80),date}))));
+    jaNew=dated.filter(s=>!s.date||Date.now()-Date.parse(s.date)<365*864e5).sort((a,b)=>b.date.localeCompare(a.date));
+    writeNew({jaNew});
+  }
+  jaNew=jaNew.filter(s=>!jaName(s.id));
+  const named=[...Object.keys(JA_SETS),...Object.keys(JA_MORE).filter(id=>!JA_SETS[id])].map(id=>({id,name:jaName(id)[0]})).reverse();
+  return [...jaNew.map(s=>({id:s.id,name:`${s.id} · ${s.name}`,unnamed:true})),...named];
+}
+// The sets to tell about: English ones that weren't in the list the first time this browser saw it, Japanese
+// ones that came after this build. Each is told about until Show or the close button (markSeen).
+function freshSets(lang,list){
+  const kept=readNew();
+  const seen=kept.seen?.[lang];
+  if(lang==="en"&&!Array.isArray(seen)){
+    writeNew({seen:{...kept.seen,en:list.map(s=>s.id)}});
+    return [];
+  }
+  const told=new Set(Array.isArray(seen)?seen:[]);
+  return list.filter(s=>(lang==="en"||s.unnamed||!JA_SETS[s.id])&&!told.has(s.id));
+}
+export function markSeen(lang,ids){
+  const kept=readNew();
+  const seen=Array.isArray(kept.seen?.[lang])?kept.seen[lang]:[];
+  writeNew({seen:{...kept.seen,[lang]:[...new Set([...seen,...ids])]}});
+}
+export const checkedAt=(lang)=>Number(readNew().checked?.[lang])||0;
 // PriceCharting's address: /game/pokemon-<set>/<card name>-<number>
 const slug=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9&'’]+/g,"-").replace(/^-+|-+$/g,"");
 const SETSLUG={"151":"scarlet-&-violet-151"};
@@ -56,8 +123,9 @@ async function searchJapanese(name,want,set,rarity){
     fits=match.fits;
     all=(await Promise.all(match.found.map(async s=>(await ask("dexId=eq:"+s.dex)).map(c=>({...c,en:englishName(c.name,s.name)}))))).flat();
   }
-  const order=Object.keys(JA_SETS);
-  all=all.filter(c=>JA_SETS[setIdOf(c)]&&fits(c.name)&&(!want||num(c.localId).toLowerCase()===want)).map(c=>({...c,image:jaPicture(c)}));
+  const order=[...Object.keys(JA_SETS),...Object.keys(JA_MORE),...jaNew.map(s=>s.id).reverse()];
+  const offered=new Set(order);
+  all=all.filter(c=>offered.has(setIdOf(c))&&fits(c.name)&&(!want||num(c.localId).toLowerCase()===want)).map(c=>({...c,image:jaPicture(c)}));
   if(name)all.sort((a,b)=>order.indexOf(setIdOf(b))-order.indexOf(setIdOf(a)));   // newest first
   return {found:all.length,list:all.slice(0,300)};
 }
@@ -70,8 +138,9 @@ export async function loadCard(id,lang="en"){
   // Trainer and Energy cards have no Pokédex number: the name stays Japanese until the user types it in English
   const pokemon=card.dexId?.length?(await loadSpecies())[card.dexId[0]-1]:"";
   const name=pokemon?englishName(card.name,pokemon):card.name;
-  return {card,year,name,needsName:!pokemon,setName:JA_SETS[card.set.id]?.[0]||card.set.name,language:"Japanese",
-    url:pokemon?japaneseURL(card.set.id,name,num(card.localId)):""};
+  // A new set's PriceCharting link is a search until the set gets its PriceCharting name (japaneseURL)
+  return {card,year,name,needsName:!pokemon,setName:jaName(card.set.id)?.[0]||card.set.name,language:"Japanese",
+    searchLink:!jaName(card.set.id)?.[1],url:pokemon?japaneseURL(card.set.id,name,num(card.localId)):""};
 }
 // Every card of one set, for My Dex (to show the ones you are missing)
 const sets={};
