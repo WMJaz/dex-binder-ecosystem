@@ -57,8 +57,8 @@ export function SetArt({ art, name, setId, big }) {
   return <SetBadge name={name} series={seriesOf(setId)} big={big} />;
 }
 
-// The Set line of a card's info: the set's logo with its name small underneath. Japanese sets and sets with no
-// logo get the app's badge; a card typed by hand (no set id) keeps the plain name.
+// The Set line of a card's info: the set's name (on the Set line, like the other rows), its logo underneath.
+// Japanese sets and sets with no logo get the app's badge; a card typed by hand (no set id) keeps the plain name.
 export function SetLine({ setId, lang, name }) {
   const logos = useSetLogos();
   const [bad, setBad] = useState(false);
@@ -66,13 +66,13 @@ export function SetLine({ setId, lang, name }) {
   const logo = !bad && artOf(logos, { setId, lang }).logo;
   if (logos === null && lang !== "ja") return name; // the logo list is on its way: the name until then, no flicker
   return (
-    <span className="flex flex-col items-start gap-1">
+    <span className="flex flex-col items-start gap-1.5">
+      <span>{name}</span>
       {logo ? (
         <img src={logo} alt="" decoding="async" draggable={false} onError={() => setBad(true)} className="h-12 w-auto max-w-44 object-contain object-left" />
       ) : (
         <SetBadge name={name} />
       )}
-      <span className="text-xs font-semibold text-muted-foreground">{name}</span>
     </span>
   );
 }
