@@ -1,7 +1,7 @@
 // Advance Finder: search every card with detailed filters (finder.js). Online it asks TCGdex; once a card database
 // is downloaded it searches that, instantly and also offline. Tapping a card opens its window (prices, add, label).
 import { useEffect, useMemo, useState } from "react";
-import { Camera, CircleCheck, Download, Loader2, RefreshCw, Search, SlidersHorizontal, Trash2, WifiOff, X } from "lucide-react";
+import { Camera, ChevronDown, CircleCheck, Download, Loader2, RefreshCw, Search, SlidersHorizontal, Trash2, WifiOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -31,6 +31,7 @@ function loadPrefs() {
   }
 }
 const mb = (bytes) => `${Math.max(0.1, bytes / 1e6).toFixed(1)} MB`;
+const short = (iso) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "");
 const label = (list, v) => list.find(([k]) => k === v)?.[1] || v;
 const opSign = { gte: "≥", lte: "≤", eq: "=" };
@@ -241,6 +242,61 @@ function DatabaseCard({ lang, online, entry, kept, busy, onAsk, onRemove }) {
   );
 }
 
+// Phones: the database as a small chip beside Sort (green: downloaded, gold: update or download ready) ...
+function DbChip({ kept, entry, useDb, open, onClick }) {
+  if (!kept && !entry) return null;
+  const newer = kept && entry && entry.built > kept.built;
+  const Icon = newer ? RefreshCw : kept ? CircleCheck : Download;
+  const text = newer ? "Update" : kept ? (useDb ? "Offline" : "Online") : "Offline use";
+  const more = newer ? `ready, ${mb(entry.bytes)}` : kept ? `downloaded ${short(kept.built)}${useDb ? "" : ", searching online"}` : `download, about ${mb(entry.bytes)}`;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={open}
+      aria-label={`Card database: ${text}, ${more}`}
+      className={cn(
+        "inline-flex h-8 shrink-0 items-center gap-1 rounded-full border pr-2 pl-2.5 text-xs font-bold",
+        kept && !newer ? "border-[#3f9b3f]/45 bg-[#3f9b3f]/10" : "border-gold bg-gold/20"
+      )}
+    >
+      <Icon className={cn("size-4", kept && !newer && "text-[#3f9b3f]")} aria-hidden="true" />
+      {text}
+      <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} aria-hidden="true" />
+    </button>
+  );
+}
+// ... and its details, shown when the chip is tapped
+function DbPanel({ lang, online, entry, kept, busy, useDb, onAsk, onRemove, onSwitch }) {
+  const what = label(LANGS, lang);
+  const newer = kept && entry && entry.built > kept.built;
+  if (!kept)
+    return (
+      <div className="space-y-2 rounded-xl border border-gold bg-gold/15 px-3 py-2.5 text-sm">
+        <p className="font-bold">Use it without internet</p>
+        <p className="text-xs text-muted-foreground">
+          {entry ? `Download the ${what} card database · about ${mb(entry.bytes)}. Search then works offline, and instantly.` : "Connect to the internet to download the card database."}
+        </p>
+        <Button size="sm" className="h-9 font-bold" disabled={!entry || !online || busy} onClick={onAsk}>Download</Button>
+      </div>
+    );
+  return (
+    <div className="space-y-2 rounded-xl border bg-card px-3 py-2.5 text-sm">
+      <p>
+        <span className="font-bold">Works offline</span> · {kept.cards.toLocaleString()} {what} cards · {mb(kept.bytes)}
+      </p>
+      <p className="text-xs text-muted-foreground">
+        {useDb ? "Searching the download." : "Searching online."} Updated {day(kept.built)}.{newer && ` A newer one is ready (${mb(entry.bytes)}).`}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {newer && <Button size="sm" className="h-9 font-bold" disabled={!online || busy} onClick={onAsk}><RefreshCw /> Update</Button>}
+        {online && <Button size="sm" variant="secondary" className="h-9 font-semibold" onClick={onSwitch}>{useDb ? "Search online instead" : "Use the download"}</Button>}
+        <Button size="sm" variant="outline" className="h-9 font-semibold text-destructive" onClick={onRemove} aria-label={`Remove the ${what} card database`}><Trash2 /> Remove</Button>
+      </div>
+    </div>
+  );
+}
+
 export default function Finder({ collection, online, onOpenOwned, onOpenMissing }) {
   const [prefs] = useState(loadPrefs);
   const [lang, setLang] = useState(prefs.lang);
@@ -262,6 +318,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
   const [scanning, setScanning] = useState(false); // the scan window is open
   const [scanned, setScanned] = useState(null); // { list, clear }: the scanner's matches, shown instead of the search
   const [scanReady, setScanReady] = useState(false); // the scanner is downloaded, so it also works offline
+  const [dbOpen, setDbOpen] = useState(false); // phones: the database chip's details are open
   const set = (patch) => (setScanned(null), setF((x) => ({ ...x, ...patch })));
   const here = db[lang];
   const useDb = Boolean(here) && !(forceOnline && online);
@@ -355,6 +412,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
       setDb((x) => ({ ...x, [l]: d }));
       setKept(keptDb());
       setForceOnline(false);
+      setDbOpen(false);
     } catch (e) {
       if (e.name !== "AbortError") setRes((r) => ({ ...r, note: "The download didn't finish. Check your internet and try again." }));
     }
@@ -376,17 +434,19 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
     setDb((x) => ({ ...x, [lang]: null }));
     setKept(keptDb());
     setRemoving(false);
+    setDbOpen(false);
   };
 
   const count = filterCount(f);
   const chips = chipsOf(f, listsHere);
   const sorts = SORTS.filter(([, , needsDb]) => !needsDb || useDb);
   const what = label(LANGS, lang);
+  const keptHere = kept[lang] && here !== null ? kept[lang] : null;
   const filtersBody = <Filters f={f} set={set} db={useDb} lists={listsHere} />;
 
   return (
     <div className="space-y-3">
-      <DatabaseCard lang={lang} online={online} entry={manifest?.[lang]} kept={kept[lang] && here !== null ? kept[lang] : null} busy={Boolean(loading)} onAsk={askDownload} onRemove={() => setRemoving(true)} />
+      {wide && <DatabaseCard lang={lang} online={online} entry={manifest?.[lang]} kept={keptHere} busy={Boolean(loading)} onAsk={askDownload} onRemove={() => setRemoving(true)} />}
       {res.note && <p className="text-sm text-destructive" role="alert">{res.note}</p>}
 
       <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Language">
@@ -455,8 +515,9 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
               <button type="button" onClick={() => set({ ...EMPTY, name: f.name })} className="h-7 px-2 text-xs font-semibold text-primary hover:underline">Clear all</button>
             </div>
           )}
-          <div className="flex items-center justify-between gap-2 text-sm">
-            <span className="text-muted-foreground" role="status" aria-live="polite">
+          <div className="flex items-center gap-2 text-sm">
+            {!wide && <DbChip kept={keptHere} entry={manifest?.[lang]} useDb={useDb} open={dbOpen} onClick={() => setDbOpen(!dbOpen)} />}
+            <span className="mr-auto shrink-0 whitespace-nowrap text-muted-foreground" role="status" aria-live="polite">
               {res.state === "loading" ? (
                 <span className="inline-flex items-center gap-1.5"><Loader2 className="size-4 animate-spin" /> Searching…</span>
               ) : res.state === "ok" ? (
@@ -467,12 +528,15 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
             </span>
             <label className="flex items-center gap-1.5 text-sm font-semibold">
               <span className="sr-only sm:not-sr-only">Sort</span>
-              <select className={selectClass} value={sorts.some(([k]) => k === sort) ? sort : "new"} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
+              <select className={cn(selectClass, "max-w-[9.5rem] min-w-0 sm:max-w-none")} value={sorts.some(([k]) => k === sort) ? sort : "new"} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
                 {sorts.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
               </select>
             </label>
           </div>
-          {here && (
+          {!wide && dbOpen && (keptHere || manifest?.[lang]) && (
+            <DbPanel lang={lang} online={online} entry={manifest?.[lang]} kept={keptHere} busy={Boolean(loading)} useDb={useDb} onAsk={askDownload} onRemove={() => setRemoving(true)} onSwitch={() => setForceOnline(!forceOnline)} />
+          )}
+          {wide && here && (
             <p className="text-xs text-muted-foreground">
               {useDb ? `Searching the downloaded ${what} database (${day(kept[lang]?.built)}).` : `Searching ${what} cards online.`}{" "}
               {online && (
@@ -494,7 +558,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
             <Card className="items-center gap-1 px-4 py-6 text-center text-sm text-muted-foreground">
               <WifiOff className="size-6" />
               <p className="font-bold text-foreground">Advance Finder needs internet</p>
-              <p>Or download the {what} card database above (while online) to use it offline.</p>
+              <p>Or, while online, download the {what} card database{wide ? " above" : " (the button beside Sort)"} to use it offline.</p>
             </Card>
           )}
           {res.state === "error" && (

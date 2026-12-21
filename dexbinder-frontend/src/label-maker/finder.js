@@ -18,7 +18,7 @@ export const SUFFIXES = [["ex", "ex"], ["EX", "EX"], ["V", "V"], ["GX", "GX"], [
 export const MARKS = ["D", "E", "F", "G", "H", "I", "J"];
 export const OPS = [["gte", "at least"], ["lte", "at most"], ["eq", "exactly"]];
 // db: only with the database (TCGdex can't sort or search by these)
-export const SORTS = [["new", "Newest set"], ["old", "Oldest set"], ["name", "Name A–Z"], ["name-z", "Name Z–A"], ["hp", "HP, highest", true], ["hp-low", "HP, lowest", true], ["dex", "Pokédex number", true]];
+export const SORTS = [["new", "Newest set"], ["old", "Oldest set"], ["name", "Name A–Z"], ["name-z", "Name Z–A"], ["hp", "HP, highest", true], ["hp-low", "HP, lowest", true], ["dex", "Pokédex no.", true]];
 export const EMPTY = { name: "", cat: "", trainer: "", energy: "", types: [], stage: "", suffix: "", hpOp: "gte", hp: "", rtOp: "lte", rt: "", dex: "", set: "", rarity: "", illus: "", reg: "", weak: [], resist: [], ability: "", cost: "" };
 const DB_ONLY = ["weak", "resist", "ability", "cost"];
 const on = (f, k) => (Array.isArray(f[k]) ? f[k].length > 0 : f[k] !== "" && f[k] != null);
