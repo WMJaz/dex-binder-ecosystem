@@ -1,7 +1,7 @@
 // Advance Finder: search every card with detailed filters (finder.js). Online it asks TCGdex; once a card database
 // is downloaded it searches that, instantly and also offline. Tapping a card opens its window (prices, add, label).
 import { useEffect, useMemo, useState } from "react";
-import { CircleCheck, Download, Loader2, RefreshCw, Search, SlidersHorizontal, Trash2, WifiOff, X } from "lucide-react";
+import { Camera, CircleCheck, Download, Loader2, RefreshCw, Search, SlidersHorizontal, Trash2, WifiOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -10,7 +10,9 @@ import { cn } from "cn";
 import { CardTile, GrowingGrid } from "./Collection";
 import { Binder } from "./LoadingScreen";
 import { TYPES as TYPE_COLORS } from "./SortFilter";
-import { loadSpecies } from "./japan";
+import Scanner from "./Scanner";
+import { scannerStatus } from "./scan";
+import { englishName, loadSpecies } from "./japan";
 import {
   CATEGORIES, EMPTY, ENERGIES, MARKS, OPS, SORTS, STAGES, SUFFIXES, TRAINERS,
   dbManifest, dbOnlyOn, detailsFromRow, downloadDb, filterCount, keptDb, loadDb, onlineLists, removeDb, searchDb, searchOnline, searchable,
@@ -32,6 +34,24 @@ const mb = (bytes) => `${Math.max(0.1, bytes / 1e6).toFixed(1)} MB`;
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "");
 const label = (list, v) => list.find(([k]) => k === v)?.[1] || v;
 const opSign = { gte: "≥", lte: "≤", eq: "=" };
+// A scanner match as a result in the list (the same shape as a search result)
+const fromScan = (m) => ({
+  key: m.key,
+  cardId: m.id,
+  lang: m.lang,
+  name: m.lang === "ja" && m.en ? englishName(m.name, m.en) : m.name,
+  number: String(m.localId),
+  img: m.image ? `${m.image}/low.webp` : "",
+  setId: m.id.slice(0, Math.max(0, m.id.length - String(m.localId).length - 1)),
+  setName: m.setName,
+  en: m.en || m.name,
+});
+// The card's row in a downloaded database, if it is there
+function rowOf(d, r) {
+  if (r.row) return r.row;
+  const i = d.sets.findIndex((x) => x[0] === r.setId);
+  return i < 0 ? null : d.rows.find((c) => c[0] === i && String(c[1]) === r.number) || null;
+}
 
 function Chip({ on, onClick, color, children }) {
   return (
@@ -239,7 +259,10 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
   const [res, setRes] = useState({ state: "idle", list: [] });
   const [tries, setTries] = useState(0); // Try again
   const [wide] = useState(() => window.matchMedia("(min-width: 1024px)").matches);
-  const set = (patch) => setF((x) => ({ ...x, ...patch }));
+  const [scanning, setScanning] = useState(false); // the scan window is open
+  const [scanned, setScanned] = useState(null); // { list, clear }: the scanner's matches, shown instead of the search
+  const [scanReady, setScanReady] = useState(false); // the scanner is downloaded, so it also works offline
+  const set = (patch) => (setScanned(null), setF((x) => ({ ...x, ...patch })));
   const here = db[lang];
   const useDb = Boolean(here) && !(forceOnline && online);
 
@@ -259,6 +282,9 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
   useEffect(() => {
     if (lang === "ja" && !species) loadSpecies().then(setSpecies, () => {});
   }, [lang, species, online]);
+  useEffect(() => {
+    scannerStatus().then((st) => setScanReady(Boolean(st.ready)), () => {});
+  }, [scanning]);
   // what can be downloaded (sizes, dates)
   useEffect(() => {
     if (online && !manifest) dbManifest().then(setManifest, () => {});
@@ -297,10 +323,12 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
   const open = async (r) => {
     const mine = owned.get(r.key);
     if (mine) return onOpenOwned(mine.id);
-    const setName = here && r.row ? here.sets[r.row[0]][1] : listsHere.setNames[r.setId] || "";
-    const setCount = here && r.row ? here.sets[r.row[0]][4] : 0;
+    const d = db[r.lang];
+    const row = d ? rowOf(d, r) : null;
+    const setName = row ? d.sets[row[0]][1] : r.setName || listsHere.setNames[r.setId] || "";
+    const setCount = row ? d.sets[row[0]][4] : 0;
     const base = { cardId: r.cardId, lang: r.lang, name: r.name, number: r.number, img: r.img, set: setName, setId: r.setId, setCount };
-    onOpenMissing(here && r.row ? { base, details: await detailsFromRow(here, r.row) } : { base });
+    onOpenMissing(row ? { base, details: await detailsFromRow(d, row) } : { base });
   };
 
   // Download: ask first (size, cards, date, free space), then the download screen
@@ -332,6 +360,17 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
     }
     setLoading(null);
   };
+  // The scanner's answer: its closest cards, best first, go in the list
+  const onScan = (matches, clear) => {
+    setScanned({ list: matches.map(fromScan), clear });
+    setScanning(false);
+  };
+  // "See every …": search for all the cards with the scanned card's name
+  const seeAll = (r) => {
+    setLang(r.lang);
+    setF({ ...EMPTY, name: r.lang === "ja" ? r.en : r.name });
+    setScanned(null);
+  };
   const remove = async () => {
     await removeDb(lang);
     setDb((x) => ({ ...x, [lang]: null }));
@@ -352,7 +391,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
 
       <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Language">
         {LANGS.map(([k, n]) => (
-          <Button key={k} type="button" variant={lang === k ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={lang === k} onClick={() => (setLang(k), set({ set: "", rarity: "" }))}>
+          <Button key={k} type="button" variant={lang === k ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={lang === k} onClick={() => (setLang(k), setScanned(null), setF((x) => ({ ...x, set: "", rarity: "" })))}>
             {n}
           </Button>
         ))}
@@ -372,7 +411,40 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
                 {count > 0 && <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">{count}</span>}
               </Button>
             )}
+            <Button size="icon" className="size-11 shrink-0" disabled={!online && !scanReady} onClick={() => setScanning(true)} aria-label="Scan a card" title={!online && !scanReady ? "Scanning needs internet the first time" : "Scan a card"}>
+              <Camera className="size-5" />
+            </Button>
           </div>
+          {scanned && (
+            <div className="space-y-2 rounded-xl border border-primary/40 bg-card px-3 py-2.5">
+              <div className="flex items-start gap-2">
+                <Camera className="mt-0.5 size-5 shrink-0 text-primary" />
+                <div className="min-w-0 flex-1 text-sm">
+                  <p className="font-bold">{scanned.list.length ? (scanned.clear ? "Scanned card · best match first" : "Not sure which one it is") : "No match found"}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {scanned.list.length ? (scanned.clear ? "Tap your card to open it." : "Pick your card from the closest matches below, or scan again.") : "Try again with the whole card in view and good light."}
+                  </p>
+                </div>
+                <Button variant="ghost" size="icon" className="-mt-1 -mr-1 size-9" onClick={() => setScanned(null)} aria-label="Close the scan results" title="Back to search">
+                  <X />
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" className="h-9 font-bold" onClick={() => setScanning(true)}><Camera /> Scan again</Button>
+                {scanned.list[0] && (
+                  <Button size="sm" variant="outline" className="h-9 max-w-full font-bold" onClick={() => seeAll(scanned.list[0])}>
+                    <Search /> <span className="truncate">See every {scanned.list[0].lang === "ja" ? scanned.list[0].en : scanned.list[0].name}</span>
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+          {scanned && scanned.list.length > 0 && (
+            <GrowingGrid items={scanned.list} resetKey={scanned.list.map((r) => r.key).join()}>
+              {(r) => <CardTile key={r.key} card={{ ...r, set: r.setName, qty: 0 }} owned={owned.has(r.key)} onClick={() => open(r)} />}
+            </GrowingGrid>
+          )}
+          {!scanned && (<>
           {chips.length > 0 && (
             <div className="flex flex-wrap gap-1.5" aria-label="Filters on">
               {chips.map(([n, off]) => (
@@ -380,7 +452,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
                   {n} <X className="size-3.5 text-muted-foreground" />
                 </button>
               ))}
-              <button type="button" onClick={() => setF({ ...EMPTY, name: f.name })} className="h-7 px-2 text-xs font-semibold text-primary hover:underline">Clear all</button>
+              <button type="button" onClick={() => set({ ...EMPTY, name: f.name })} className="h-7 px-2 text-xs font-semibold text-primary hover:underline">Clear all</button>
             </div>
           )}
           <div className="flex items-center justify-between gap-2 text-sm">
@@ -437,6 +509,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
               {(r) => <CardTile key={r.key} card={{ ...r, set: listsHere.setNames[r.setId] || r.setId, qty: 0 }} owned={owned.has(r.key)} onClick={() => open(r)} />}
             </GrowingGrid>
           )}
+          </>)}
         </div>
       </div>
 
@@ -455,6 +528,20 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
                   ? ((n) => `Show ${n.toLocaleString()} ${n === 1 ? "card" : "cards"}`)(searchDb(here, f, sort, species).length)
                   : "Show cards"}
               </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {scanning && (
+        <Dialog open onOpenChange={(o) => !o && setScanning(false)}>
+          <DialogContent className="flex max-h-[92dvh] flex-col gap-0 p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-none max-sm:translate-y-0 max-sm:rounded-none max-sm:rounded-t-2xl max-sm:border-x-0 max-sm:border-b-0">
+            <div className="border-b px-4 py-3 pr-12">
+              <DialogTitle className="text-base font-extrabold">Scan a card</DialogTitle>
+              <DialogDescription className="text-xs">English and Japanese cards. The closest matches show in Advance Finder.</DialogDescription>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+              <Scanner onResult={onScan} />
             </div>
           </DialogContent>
         </Dialog>

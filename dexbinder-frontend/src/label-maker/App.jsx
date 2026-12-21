@@ -4,6 +4,7 @@ import { Camera, Menu, Plus, Printer, Search, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
+import { cn } from "cn";
 import FindCard from "./FindCard";
 import LabelEditor from "./LabelEditor";
 import SortableLabels from "./SortableLabels";
@@ -676,7 +677,7 @@ export default function App() {
   return (
     <>
     {/* While the phone menu is open, the page behind it can't be reached */}
-    <div className="min-h-dvh pb-24 lg:pl-64" inert={menuOpen || undefined}>
+    <div className={cn("min-h-dvh lg:pl-64", page === "finder" ? "pb-[max(1rem,env(safe-area-inset-bottom))]" : "pb-24")} inert={menuOpen || undefined}>
       {wide && <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r bg-card">{nav}</aside>}
       <header ref={header} className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
         <StatusBar online={online} update={update} saveError={saveError} onInfo={() => setOfflineInfo(true)} onBackup={() => setBackupOpen(true)} />
@@ -770,7 +771,7 @@ export default function App() {
 
       {toast && (
         <div
-          className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-6xl justify-center px-3 lg:left-64"
+          className={cn("fixed inset-x-0 z-30", page === "finder" ? "bottom-[max(1rem,env(safe-area-inset-bottom))]" : "bottom-[calc(5.5rem+env(safe-area-inset-bottom))]", "mx-auto flex max-w-6xl justify-center px-3 lg:left-64")}
           role="status"
           aria-live="polite"
         >
@@ -885,7 +886,8 @@ export default function App() {
         />
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur lg:left-64">
+      {/* Advance Finder has no bottom bar: it searches and scans in the page itself */}
+      {page !== "finder" && <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur lg:left-64">
         {page === "labels" ? (
           <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
             <Button variant="secondary" className="h-12 text-base font-bold" onClick={add}>
@@ -910,7 +912,7 @@ export default function App() {
             {!online && <p className="mt-1 text-center text-xs text-muted-foreground">Find card needs internet.</p>}
           </div>
         )}
-      </div>
+      </div>}
 
       {finding2 && (
         <FindCard
