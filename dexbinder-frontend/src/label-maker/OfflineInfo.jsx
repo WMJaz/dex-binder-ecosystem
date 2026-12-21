@@ -6,17 +6,23 @@ import { checkForUpdate } from "./update";
 import { allowLeave } from "./back";
 
 const OFFLINE = [
-  "My Binder and My Dex: add cards, copies and binders",
+  "My Binder and My Dex: your cards, copies and binders",
+  "Sort and filter",
+  "For Sale binders: prices, Set prices and locking",
+  "Sharing a binder as a link or QR code (sending it needs internet)",
   "Slab Label Maker: add, edit, copy and remove labels",
   "Preview and Print",
   "Backup: save, send and restore",
-  "Card pictures and set lists you opened before while online",
+  "Card pictures, sets and prices you opened before while online",
 ];
 const ONLINE = [
-  "Find card (searching for cards)",
-  "Scan a card",
+  "Find card and Scan (adding new cards)",
   "The PriceCharting page of a card",
-  "TCGplayer and Cardmarket prices (ones you opened before still show offline)",
+  "TCGplayer and Cardmarket prices, and the market price when you set a price",
+  "A set's missing cards (All and Missing), unless you opened that set before",
+  "Share as pictures",
+  "Opening a binder someone shared with you",
+  "Check for new sets",
   "Card pictures and sets you haven't opened before",
   "Updates to the app",
 ];
