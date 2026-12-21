@@ -64,6 +64,7 @@ class Safety extends Component {
 
 // A shared binder's link opens the view-only page instead of the app (nothing of yours is shown or changed)
 const viewing = isShareLink();
+if (viewing) document.querySelector("#splash .msg")?.replaceChildren("Opening the binder…"); // a visitor: not their collection
 createRoot(document.getElementById("root")).render(<Safety>{viewing ? <SharedView /> : <App />}</Safety>);
 addEventListener("hashchange", () => (viewing || isShareLink()) && (allowLeave(), location.reload()));
 registerOffline();
