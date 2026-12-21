@@ -14,23 +14,21 @@ const PAPER = "#fff6f4";
 export const SIZES = { 9: { cols: 3, gap: 26, price: 38, name: 30 }, 20: { cols: 4, gap: 20, price: 32, name: 26 }, 30: { cols: 5, gap: 16, price: 26, name: 22 } };
 export const LIST_ROWS = 15;
 
-// A card picture, ready to draw (null when it can't load: a placeholder is drawn)
+// A card picture, ready to draw (null when it can't load: a placeholder is drawn). Asked for as a readable copy;
+// if the browser only has a copy it may not draw, it asks once more for a fresh one.
 const pictures = new Map();
+const load = (src) =>
+  new Promise((done) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.decoding = "async";
+    img.onload = () => done(img);
+    img.onerror = () => done(null);
+    img.src = src;
+  });
 function picture(src) {
   if (!src) return Promise.resolve(null);
-  if (!pictures.has(src)) {
-    pictures.set(
-      src,
-      new Promise((done) => {
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.decoding = "async";
-        img.onload = () => done(img);
-        img.onerror = () => done(null);
-        img.src = src;
-      })
-    );
-  }
+  if (!pictures.has(src)) pictures.set(src, load(src).then((img) => img || (/^https:/.test(src) ? load(`${src}${src.includes("?") ? "&" : "?"}draw=1`) : null)));
   return pictures.get(src);
 }
 // TCGdex pictures come in two sizes: the big one for the Big layout

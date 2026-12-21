@@ -445,7 +445,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
               <div className="relative min-h-0 flex-1"><TabLoading /></div>
             ) : !card.link ? (
               <p className="m-auto max-w-xs p-6 text-center text-sm text-muted-foreground">
-                {missing ? (online ? "No PriceCharting page for this card." : "PriceCharting needs internet.") : "No PriceCharting page for this card. Cards found with Find card get one."}
+                {missing ? (online ? "No PriceCharting page for this card." : "PriceCharting needs internet.") : viewOnly ? "No PriceCharting page for this card." : "No PriceCharting page for this card. Cards found with Find card get one."}
               </p>
             ) : !online ? (
               <p className="m-auto max-w-xs p-6 text-center text-sm text-muted-foreground">

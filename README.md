@@ -8,6 +8,11 @@ A personal cert-lookup style app for ungraded Pokémon cards.
 - `docs/index.html` the Dex-Binder App (https://wmjaz.github.io/dex-binder-ecosystem/), a single page served by
   GitHub Pages: My Binder, My Dex, the Slab Label Maker, card prices (PriceCharting, TCGplayer and Cardmarket,
   via TCGdex), backups and a Trainer name. Everything is saved only in the browser (localStorage), no server.
+  - My Binder: binders of type Collection or For Sale (a price per card, only in that binder), a lock that
+    freezes a binder, sort and filter (card type, Pokémon type, language, rarity, 2+ copies), and sharing
+  - Sharing a binder: a view-only link (the binder travels inside the link after `#view=`, a snapshot; no server),
+    a QR code for it, and pictures to post (`pictures.js`, drawn in the browser)
+  - My Dex: sets newest first under era headings, with sort and filter, and All / Have / Missing inside a set
   It is built from `dexbinder-frontend/src/label-maker/`, so do not edit it by hand:
   `npm run dev:labels` to work on it, `npm run build:labels` to rebuild it
 - `docs/sw.js`, `docs/manifest.webmanifest` and the icons make it work offline and installable. They are copied

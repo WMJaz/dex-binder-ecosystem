@@ -166,6 +166,8 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   }, [lang]);
 
   // Check for new sets: the set list again, straight from the internet
+  const langNow = useRef(lang); // the language on screen now (a check may finish after a switch)
+  langNow.current = lang;
   const checkSets = async () => {
     if (!navigator.onLine) return setCheckNote("You're offline. Connect to the internet to check.");
     const forLang = lang;
@@ -173,7 +175,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     setCheckNote("");
     try {
       const l = await loadLists(forLang, true);
-      if (forLang !== lang) return;
+      if (forLang !== langNow.current) return;
       setLists(l);
       if (!l.fresh.length) setCheckNote("No new sets. You have the latest list.");
     } catch {
