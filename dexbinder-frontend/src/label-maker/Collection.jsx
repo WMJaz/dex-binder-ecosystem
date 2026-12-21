@@ -224,7 +224,8 @@ function CardFacts({ card, owned }) {
 
 // sale: opened from a For Sale binder: { binder, onPrice(price | null), onCurrency } (its price box, ForSale.jsx).
 // lockedHere: opened from a locked binder: no copies buttons, price editing or taking it out.
-export function CardSheet({ card, binders = [], binderId, lockedHere, online = true, missing, note, sale, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo }) {
+// viewOnly: someone else's shared binder ({ copies: show the number }): only the card, its price and the price tabs.
+export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, online = true, missing, note, sale, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo }) {
   const [confirm, setConfirm] = useState(false);
   const [zoom, setZoom] = useState(false);
   // A card saved before rarity names and illustrators were kept: look them up once (the same answer the
@@ -324,7 +325,14 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, online = t
                   <CardImage src="" name={card.name} number={card.number} />
                 </span>
               )}
-              {missing ? (
+              {viewOnly ? (
+                viewOnly.copies && (
+                  <div className="flex min-w-0 flex-1 items-center justify-between gap-2 sm:rounded-lg sm:border sm:p-2 sm:pl-3">
+                    <span className="text-sm font-semibold">Copies</span>
+                    {copies}
+                  </div>
+                )
+              ) : missing ? (
                 <span className="self-center rounded-full bg-accent px-3 py-1 text-xs font-bold text-accent-foreground sm:mx-auto">Not in your collection</span>
               ) : (
                 <div className="flex min-w-0 flex-1 items-center justify-between gap-2 sm:rounded-lg sm:border sm:p-2 sm:pl-3">
@@ -351,14 +359,14 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, online = t
                   <CircleCheck className="size-4 shrink-0" /> {note}
                 </p>
               )}
-              {lockedHere && (
+              {lockedHere && !viewOnly && (
                 <p className="flex items-center gap-2 rounded-lg border border-gold bg-gold/20 px-3 py-2 text-sm font-semibold">
                   <Lock className="size-4 shrink-0" /> “{binders.find((b) => b.id === binderId)?.name}” is locked. Unlock it to change this card there.
                 </p>
               )}
               {sale && <PriceBox card={card} binder={sale.binder} locked={lockedHere} onPrice={sale.onPrice} onCurrency={sale.onCurrency} />}
-              <CardFacts card={card} owned={!missing} />
-              {missing ? (
+              <CardFacts card={card} owned={!missing && !viewOnly} />
+              {viewOnly ? null : missing ? (
                 <div className="space-y-3">
                   <div className="space-y-0.5 text-sm">
                     <p className="font-semibold">{missing.place}</p>
@@ -462,7 +470,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, online = t
         </div>
 
         {/* Phone: the main action stays at the bottom */}
-        <div className="grid shrink-0 gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:hidden">{missing ? addButtons : label}</div>
+        {!viewOnly && <div className="grid shrink-0 gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:hidden">{missing ? addButtons : label}</div>}
 
         {zoom && <Lightbox src={card.img} name={card.name} caption={[card.set, card.s2].filter(Boolean).join(" · ")} onClose={() => setZoom(false)} />}
       </DialogContent>

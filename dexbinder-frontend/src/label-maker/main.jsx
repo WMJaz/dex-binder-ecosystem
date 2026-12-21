@@ -1,6 +1,8 @@
 import { Component } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { SharedView } from "./Share";
+import { isShareLink } from "./share";
 import "./theme.css";
 import "./label.css";
 import { registerOffline } from "./update";
@@ -60,6 +62,9 @@ class Safety extends Component {
   }
 }
 
-createRoot(document.getElementById("root")).render(<Safety><App /></Safety>);
+// A shared binder's link opens the view-only page instead of the app (nothing of yours is shown or changed)
+const viewing = isShareLink();
+createRoot(document.getElementById("root")).render(<Safety>{viewing ? <SharedView /> : <App />}</Safety>);
+addEventListener("hashchange", () => (viewing || isShareLink()) && (allowLeave(), location.reload()));
 registerOffline();
 setTimeout(hideSplash, 15000); // the opening screen never stays forever

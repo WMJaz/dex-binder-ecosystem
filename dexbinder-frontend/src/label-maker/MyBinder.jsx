@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronLeft, FolderPlus, Library, Lock, LockOpen, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
+import { ChevronLeft, FolderPlus, Library, Lock, LockOpen, Pencil, Plus, Search, Share2, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import { ALL, ALL_NAME, formatPrice, matchCard } from "./collection";
 import { SetPrices, isSale, saleTotals } from "./ForSale";
+import { ShareSheet } from "./Share";
 import { CardImage, CardTile, ConfirmDialog, GrowingGrid, NameDialog, SearchCount, SearchResults } from "./Collection";
 import { binderFilters, filterCards, sortCards } from "./SortFilter";
 
@@ -188,6 +189,11 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
             {sale && sums.unpriced > 0 && list.length > 0 && ` · ${sums.unpriced} not priced`}
           </p>
         </div>
+        {own && list.length > 0 && (
+          <Button variant="ghost" size="icon" className="size-11" onClick={() => setDialog("share")} aria-label="Share binder (view only)" title="Share (view only)">
+            <Share2 />
+          </Button>
+        )}
         {own && (
           <Button
             variant="ghost"
@@ -271,6 +277,7 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
           }}
         />
       )}
+      {dialog === "share" && <ShareSheet binder={binder} cards={list} onLock={() => onLock(binder.id, true)} onClose={() => setDialog(null)} />}
       {dialog === "prices" && (
         <SetPrices binder={binder} cards={list} onSave={(prices) => onPrices(binder.id, prices)} onCurrency={(c) => onCurrency(binder.id, c)} onClose={() => setDialog(null)} />
       )}

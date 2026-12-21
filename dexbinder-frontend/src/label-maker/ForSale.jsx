@@ -97,7 +97,7 @@ export function PriceBox({ card, binder, locked, onPrice, onCurrency }) {
   if (locked) {
     return (
       <div className="flex items-baseline justify-between gap-3 rounded-xl border-2 border-gold/70 bg-gold/10 p-3">
-        <span className="text-sm font-bold">Price in “{binder.name}”</span>
+        <span className="text-sm font-bold">{binder.shared ? "Price" : `Price in “${binder.name}”`}</span>
         <span className="text-lg font-extrabold tabular-nums">{typeof saved === "number" ? formatPrice(saved, binder.currency) : "No price"}</span>
       </div>
     );

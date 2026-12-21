@@ -132,7 +132,7 @@ async function searchJapanese(name,want,set,rarity){
 export async function loadCard(id,lang="en"){
   const card=await getJSON("cards/"+encodeURIComponent(id),lang);
   if(lang==="ja")card.image=jaPicture(card);
-  const set=await getJSON("sets/"+encodeURIComponent(card.set.id),lang).catch(()=>({}));
+  const set=await getSet(card.set.id,lang).catch(()=>({})); // asked once per set (a shared binder opens many cards of one set)
   const year=(set.releaseDate||"").slice(0,4);
   if(lang!=="ja")return {card,year,name:card.name,setName:card.set.name,language:"English",url:chartingURL(card)};
   // Trainer and Energy cards have no Pokédex number: the name stays Japanese until the user types it in English

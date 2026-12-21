@@ -1,0 +1,234 @@
+// Share a binder as a view-only link (share.js), and the page that link opens: the binder, read-only.
+import { useEffect, useMemo, useState } from "react";
+import { Check, Copy, Eye, Lock, MessageCircle, Share2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "cn";
+import { cardDetails, loadCard } from "./cards";
+import { cardFromLabel, formatPrice } from "./collection";
+import { CardSheet, CardTile, GrowingGrid } from "./Collection";
+import { qrSVG } from "./label";
+import { hideSplash } from "./LoadingScreen";
+import { loadTrainer } from "./Trainer";
+import { readShare, shareLink } from "./share";
+
+const QR_MAX = 1200; // longer links make a QR code too dense to scan off a phone screen
+const OPTS = "dexShare"; // the share choices, remembered: { prices, copies, contact }
+function loadOpts() {
+  try {
+    const o = JSON.parse(localStorage.getItem(OPTS) || "{}") || {};
+    return { prices: o.prices !== false, copies: o.copies !== false, contact: typeof o.contact === "string" ? o.contact.slice(0, 120) : "" };
+  } catch {
+    return { prices: true, copies: true, contact: "" };
+  }
+}
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// ---- Your side: the share sheet of one binder
+export function ShareSheet({ binder, cards, onLock, onClose }) {
+  const [opts, setOpts] = useState(loadOpts);
+  const [link, setLink] = useState("");
+  const [copied, setCopied] = useState(false);
+  const sale = binder.type === "sale";
+  const set = (patch) => {
+    const next = { ...opts, ...patch };
+    setOpts(next);
+    setCopied(false);
+    try {
+      localStorage.setItem(OPTS, JSON.stringify(next));
+    } catch {
+      /* not remembered */
+    }
+  };
+  // made again only when something in it changes
+  const sig = JSON.stringify([binder.name, binder.type, binder.currency, binder.prices, cards.map((c) => [c.id, c.cardId, c.lang, c.qty, c.name, c.set, c.number]), opts]);
+  useEffect(() => {
+    let live = true;
+    shareLink(binder, cards, { ...opts, trainer: loadTrainer() }).then((l) => live && setLink(l));
+    return () => {
+      live = false;
+    };
+  }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  const qr = useMemo(() => (link && link.length <= QR_MAX ? qrSVG(link) : ""), [link]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      window.prompt("Copy this link:", link);
+    }
+  };
+  const share = async () => {
+    try {
+      await navigator.share({ title: binder.name, text: `${binder.name}${sale ? " (for sale)" : ""}: view my binder`, url: link });
+    } catch (e) {
+      if (e?.name !== "AbortError") copy();
+    }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="flex max-h-[92dvh] flex-col gap-0 p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-none max-sm:translate-y-0 max-sm:rounded-none max-sm:rounded-t-2xl max-sm:border-x-0 max-sm:border-b-0">
+        <div className="border-b px-4 py-3 pr-12">
+          <DialogTitle className="truncate text-base font-extrabold">Share “{binder.name}”</DialogTitle>
+          <DialogDescription className="text-xs">A view-only link. Nobody can change anything with it.</DialogDescription>
+        </div>
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+          {!binder.locked && (
+            <div className="flex items-center gap-3 rounded-lg border border-gold bg-gold/20 py-1.5 pr-1.5 pl-3 text-sm">
+              <Lock className="size-4 shrink-0" />
+              <span className="flex-1">Lock it while it's shared?</span>
+              <Button size="sm" variant="ghost" className="h-8 font-bold" onClick={onLock}>Lock</Button>
+            </div>
+          )}
+          {qr ? (
+            <div className="space-y-1 text-center">
+              <div className="mx-auto w-52 rounded-xl border bg-white p-2" role="img" aria-label="QR code of the link" dangerouslySetInnerHTML={{ __html: qr }} />
+              <p className="text-xs text-muted-foreground">Scan to view on another phone.</p>
+            </div>
+          ) : (
+            link && <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">This binder is too big for a QR code. Share the link instead.</p>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" className="h-11 font-bold" disabled={!link} onClick={copy}>
+              {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy link"}
+            </Button>
+            <Button className="h-11 font-bold" disabled={!link} onClick={navigator.share ? share : copy}>
+              <Share2 /> Share…
+            </Button>
+          </div>
+          <div className="divide-y rounded-lg border">
+            {sale && (
+              <label className="flex min-h-12 items-center justify-between gap-3 px-3 text-sm font-semibold">
+                Show prices <Switch checked={opts.prices} onCheckedChange={(prices) => set({ prices })} />
+              </label>
+            )}
+            <label className="flex min-h-12 items-center justify-between gap-3 px-3 text-sm font-semibold">
+              Show copies (×2) <Switch checked={opts.copies} onCheckedChange={(copies) => set({ copies })} />
+            </label>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="share-contact" className="text-sm font-semibold">Contact line <span className="font-normal text-muted-foreground">(optional)</span></label>
+            <Input id="share-contact" className="h-11 text-base md:text-sm" maxLength={120} value={opts.contact} onChange={(e) => set({ contact: e.target.value })} placeholder="e.g. FB: Jas M. · Meet-ups in Makati" />
+          </div>
+          <p className="rounded-lg border border-gold bg-gold/15 px-3 py-2 text-xs">This is a snapshot. Changes after now need a new link. Anyone with the link can view it.</p>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ---- Their side: the page a share link opens. Nothing here is saved or changed.
+export function SharedView() {
+  const [shared, setShared] = useState(null);
+  const [error, setError] = useState("");
+  const [found, setFound] = useState({}); // key -> the card as looked up (or { failed })
+  const [open, setOpen] = useState(null);
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    hideSplash();
+    readShare()
+      .then(setShared)
+      .catch((e) => setError(e.message === "old browser" ? "This browser is too old to open this link. Try Chrome or an updated Safari." : "This link is broken or cut off. Ask for the link again."));
+    const on = () => setOnline(navigator.onLine);
+    addEventListener("online", on);
+    addEventListener("offline", on);
+    return () => (removeEventListener("online", on), removeEventListener("offline", on));
+  }, []);
+  // Look the cards up, a few at a time
+  useEffect(() => {
+    if (!shared || !online) return;
+    let live = true;
+    const todo = shared.cards.filter((c) => c.cardId && !found[c.key]);
+    (async () => {
+      for (let i = 0; i < todo.length && live; i += 6) {
+        const got = await Promise.all(
+          todo.slice(i, i + 6).map((c) =>
+            loadCard(c.cardId, c.lang).then(
+              (pick) => [c.key, cardFromLabel(cardDetails(pick, c.name))],
+              () => [c.key, { failed: true }]
+            )
+          )
+        );
+        if (live) setFound((f) => ({ ...f, ...Object.fromEntries(got) }));
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [shared, online]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (error || !shared) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-3 p-6 text-center">
+        <p className="text-lg font-extrabold">{error ? "Can't open this binder" : "Opening the binder…"}</p>
+        {error && <p className="text-sm text-muted-foreground">{error}</p>}
+        <a href="./" className="text-sm font-semibold text-primary underline-offset-4 hover:underline">Open Dex-Binder</a>
+      </main>
+    );
+  }
+  // Each card as shown: what was looked up, with the name you gave Japanese cards, your copies and price
+  const cards = shared.cards.map((c) => {
+    const f = found[c.key];
+    const base = f && !f.failed ? f : { cardId: c.cardId, lang: c.lang, name: c.name || (f?.failed ? c.cardId : "Loading…"), set: c.set, number: c.number || "", img: "", link: "", s2: "" };
+    return { ...base, id: c.key, name: c.lang === "ja" && c.name ? c.name : base.name, qty: shared.copies ? c.qty : 1, price: c.price, added: 0 };
+  });
+  const priced = cards.filter((c) => c.price !== null);
+  const total = priced.reduce((n, c) => n + c.price, 0);
+  const copies = cards.reduce((n, c) => n + c.qty, 0);
+  const openCard = cards.find((c) => c.id === open);
+  const viewBinder = { shared: true, name: shared.name, currency: shared.currency, prices: Object.fromEntries(priced.map((c) => [c.id, c.price])) };
+  return (
+    <main className="mx-auto max-w-6xl space-y-3 p-3 pb-10">
+      <Card className="gap-1.5 px-4 py-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1 rounded-full bg-foreground px-2 py-0.5 text-[11px] font-bold text-background">
+            <Eye className="size-3.5" /> View only
+          </span>
+          {shared.sale && <span className="rounded bg-gold px-1.5 py-px text-[10px] font-extrabold tracking-wide text-[#3a2a00]">FOR SALE</span>}
+        </div>
+        <h1 className="text-xl leading-tight font-extrabold">{shared.name}</h1>
+        <p className="text-sm text-muted-foreground">
+          {shared.trainer && `by ${shared.trainer} · `}
+          {shared.copies ? plural(copies, "card") : plural(cards.length, "card")}
+          {shared.sale && priced.length > 0 && <span className="font-bold text-foreground"> · total {formatPrice(Math.round(total * 100) / 100, shared.currency)}</span>}
+        </p>
+        {shared.contact && (
+          <p className="flex items-start gap-2 text-sm font-semibold">
+            <MessageCircle className="mt-0.5 size-4 shrink-0 text-primary" /> {shared.contact}
+          </p>
+        )}
+      </Card>
+      {!online && <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">You're offline. The card pictures and details need internet.</p>}
+      <GrowingGrid items={cards} resetKey="shared">
+        {(c) => (
+          <CardTile
+            key={c.id}
+            card={c}
+            price={shared.sale ? (c.price !== null ? formatPrice(c.price, shared.currency) : null) : undefined}
+            onClick={() => setOpen(c.id)}
+          />
+        )}
+      </GrowingGrid>
+      <p className="pt-2 text-center text-xs text-muted-foreground">
+        {shared.at ? `Shared ${new Date(shared.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}. ` : ""}
+        {shared.sale ? "Prices may have changed since." : ""}
+        <br />
+        Made with <a href="./" className={cn("font-semibold text-primary underline-offset-4 hover:underline")}>Dex-Binder</a>
+      </p>
+      {openCard && (
+        <CardSheet
+          key={openCard.id}
+          card={openCard}
+          viewOnly={{ copies: shared.copies }}
+          online={online}
+          sale={shared.sale && { binder: viewBinder }}
+          lockedHere
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </main>
+  );
+}
