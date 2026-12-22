@@ -8,7 +8,7 @@ import { rarityName } from "./cards";
 // TCGplayer and Cardmarket prices of a card, drawn by the app.
 // Neither site lets other apps show its pages inside them (they send "frame-ancestors 'self'" / "X-Frame-Options:
 // SAMEORIGIN"), so the prices come from TCGdex (free, no key), which copies both sites' prices daily or hourly.
-// "Open on …" opens the site itself in a new tab.
+// "Open in browser" (in the footer, like the PriceCharting tab) opens the site itself in a new tab.
 
 const API = "https://api.tcgdex.net/v2/";
 const asked = {}; // one request per card, shared by both tabs: { at, answer }. Asked again after FRESH.
@@ -171,15 +171,20 @@ export function MarketPrices({ site, card, active, online = true }) {
   const [state, retry] = usePricing(card, active);
   const s = SITES[site];
   const data = state.status === "done" ? state.data[site === "tcg" ? "tcgplayer" : "cardmarket"] : null;
-  const open = (
-    <a
-      href={s.url(card, data)}
-      target="_blank"
-      rel="noreferrer"
-      className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border bg-card text-sm font-bold transition-colors hover:bg-muted"
-    >
-      Open on {s.name} <ExternalLink className="size-4" />
-    </a>
+  // The same footer as the PriceCharting tab: a bar at the bottom with the site's link on the right
+  const open = (card.cardId || card.name) && (
+    <div className="flex min-h-10 shrink-0 items-center justify-between gap-3 border-t px-4">
+      <span className="text-xs text-muted-foreground">{site === "cm" ? "Opens a search for this card's name" : ""}</span>
+      <a
+        href={s.url(card, data)}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={`Open on ${s.name}`}
+        className="flex shrink-0 items-center gap-1 py-2 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+      >
+        Open in browser <ExternalLink className="size-3.5" />
+      </a>
+    </div>
   );
 
   // Loading: the whole tab is the loading screen (a skeleton of this page under the binder)
@@ -210,7 +215,8 @@ export function MarketPrices({ site, card, active, online = true }) {
   else body = site === "tcg" ? <TCGplayerPrices data={data} /> : <CardmarketPrices data={data} />;
 
   return (
-    <div className="h-full overflow-y-auto">
+    <div className="flex h-full flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-md space-y-4 p-4">
         <div className="flex items-baseline justify-between gap-2">
           <h3 className="text-lg font-extrabold">{s.name}</h3>
@@ -218,9 +224,9 @@ export function MarketPrices({ site, card, active, online = true }) {
         </div>
         {body}
         {data?.updated && <p className="text-xs text-muted-foreground">Updated {day(data.updated)} · from TCGdex</p>}
-        {(card.cardId || card.name) && open}
-        {site === "cm" && <p className="text-xs text-muted-foreground">Opens Cardmarket's search for this card's name.</p>}
       </div>
+      </div>
+      {open}
     </div>
   );
 }
