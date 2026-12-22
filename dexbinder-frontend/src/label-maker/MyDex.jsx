@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -9,6 +9,7 @@ import { masterKey } from "./versions";
 import { SetArt, artOf, useSetLogos } from "./SetArt";
 import { dexSets, matchCard } from "./collection";
 import { CardTile, GrowingGrid, Progress, SearchCount, SearchResults } from "./Collection";
+import { Binder } from "./LoadingScreen";
 import { filterSets, sortSets } from "./SortFilter";
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -160,7 +161,6 @@ function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
               </Button>
             ))}
           </div>
-          {full.state === "loading" && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading the set" />}
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">These cards were typed by hand, so the full set list is not known. Use “Find card” on a label to link a card to its set.</p>
@@ -170,6 +170,9 @@ function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
       {show === "missing" && full.state === "ok" && !found.length && !query.trim() && (
         <p className="text-sm font-semibold text-primary">You have every card in this set!</p>
       )}
+      {missing && full.state === "loading" ? (
+        <SetLoading count={group.total} />
+      ) : (
       <GrowingGrid items={found} resetKey={`${group.key}|${query}|${show}|${missing && full.state}`}>
         {({ card, missing: gone }) => (
           <CardTile
@@ -180,6 +183,27 @@ function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
           />
         )}
       </GrowingGrid>
+      )}
+    </div>
+  );
+}
+
+// The whole set on its way (All, Missing): faded card shapes, with the binder animation and a line over them
+function SetLoading({ count }) {
+  const label = count ? `Loading all ${count} cards…` : "Loading the whole set…";
+  return (
+    <div role="status" aria-label={label} className="relative overflow-hidden rounded-xl">
+      <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6" aria-hidden="true">
+        {Array.from({ length: 6 }, (_, i) => (
+          <span key={i} className="block aspect-[63/88] animate-pulse rounded-md border bg-muted" />
+        ))}
+      </div>
+      <div className="absolute inset-0 flex flex-col items-center justify-start gap-3 bg-background/60 px-6 pt-8 text-center backdrop-blur-[1px]">
+        <Binder />
+        <p className="dex-dots text-sm font-bold" aria-hidden="true">
+          {label.replace(/…$/, "")}
+        </p>
+      </div>
     </div>
   );
 }

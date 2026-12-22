@@ -1,7 +1,7 @@
 import { STYLES } from "./label";
 import { JA_MORE, JA_SETS, KNOWN_JA, englishName, japaneseURL, loadSpecies, matchSpecies } from "./japan";
 import { chartingFix, chartingSure, chartingURL } from "./pricecharting";
-import { getCard } from "./cardstore";
+import { getCard, getKept } from "./cardstore";
 import { codeInSearch, jaSetOfCode, setsOfCode } from "./setcodes";
 
 // TCGdex has some Scarlet & Violet pictures it does not list. A wrong guess just shows "No picture".
@@ -185,9 +185,11 @@ export function loadSetLogos(){
 }
 // One set's full answer from TCGdex, asked once: its card list (loadSet) and its release date (loadSetDates)
 const setAnswers={};
+// Kept on this device too (cardstore.js): a set opened before opens at once, offline too; a newer answer is
+// asked in the background at most once a day.
 function getSet(setId,lang){
   const key=lang+":"+setId;
-  return setAnswers[key]||(setAnswers[key]=getJSON("sets/"+encodeURIComponent(setId),lang).catch(e=>{delete setAnswers[key];throw e}));
+  return setAnswers[key]||(setAnswers[key]=getKept("setlist:"+key,()=>getJSON("sets/"+encodeURIComponent(setId),lang)).catch(e=>{delete setAnswers[key];throw e}));
 }
 // Release dates of sets, for My Dex's order (newest first): { "en:me06": "2026-11-06" }. A release date never
 // changes, so each is asked once and kept in this browser; after that the order is instant, offline too.

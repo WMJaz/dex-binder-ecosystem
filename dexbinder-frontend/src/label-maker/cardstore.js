@@ -183,3 +183,26 @@ export function useSetInfo(setId, lang = "en", online = true) {
   }, [key, online]); // eslint-disable-line react-hooks/exhaustive-deps
   return info;
 }
+
+// ---- Anything else worth keeping the same way (a set's card list): the kept copy at once, even when old; when
+// online and older than fresh, a new one is asked in the background for next time. Asked and waited for only
+// when there is no copy yet.
+const keptAsking = new Map();
+export async function getKept(key, ask, fresh = SET_FRESH) {
+  const kept = await read(key);
+  const refresh = () => {
+    if (!keptAsking.has(key))
+      keptAsking.set(
+        key,
+        ask()
+          .then((value) => write(key, value).card)
+          .finally(() => keptAsking.delete(key))
+      );
+    return keptAsking.get(key);
+  };
+  if (kept) {
+    if (Date.now() - kept.at > fresh && navigator.onLine) refresh().catch(() => {});
+    return kept.card;
+  }
+  return refresh();
+}
