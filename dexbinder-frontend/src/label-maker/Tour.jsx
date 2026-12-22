@@ -38,11 +38,11 @@ const PAGES = [
   [FinderIcon, "Advance Finder", "search any card"],
   [Tag, "Slab Label Maker", "print slab labels"],
 ];
-const TOOLS = [
-  [DatabaseBackup, "Backup"],
-  [Moon, "Dark mode"],
-  [WifiOff, "What works offline?"],
-  [MonitorSmartphone, "Install the app"],
+const OTHERS = [
+  [DatabaseBackup, "Backup", "save your cards to a file"],
+  [Moon, "Dark mode", "easier on the eyes"],
+  [WifiOff, "What works offline?", "a quick guide"],
+  [MonitorSmartphone, "Install", "add it to your home screen"],
 ];
 
 // Each page's tips. "at" is the data-tour name of the part that lights up; a part that isn't on screen is left out.
@@ -71,10 +71,10 @@ export const PAGE_TIPS = {
 // The first tour: hello, the menu (its pages and tools), the page you are on, and where the ? is
 export function welcomeSteps(page, wide) {
   return [
-    { title: "Welcome to Dex-Binder!", body: "Your whole collection in one app. Want a quick look around? It takes under a minute.", button: "Start tour" },
-    ...(wide ? [] : [{ at: "menu", tap: true, title: "Your menu", body: "Tap here to open the menu." }]),
-    { at: "pages", title: "Your 4 pages", list: PAGES, foot: "Each page shows its own tips the first time you open it." },
-    { at: "tools", title: "Handy tools", grid: TOOLS, foot: "Backup saves your cards to a file. Do it often: your cards live only on this device." },
+    { title: "Hi Trainer, Welcome to Dex-Binder!", body: "Your all-in-one tool for Trainers: track, sort, sell and share your cards. Want a quick look around? It takes under a minute.", button: "Start tour" },
+    ...(wide ? [] : [{ at: "menu", tap: true, title: "The Menu", body: "Tap here to open the menu." }]),
+    { at: "pages", title: "Our features", list: PAGES },
+    { at: "tools", title: "Others", list: OTHERS },
     ...(wide ? [] : [{ at: `nav-${page}`, tap: true, title: `You're on ${NAMES[page]}`, body: "Tap it to close the menu and look around." }]),
     ...PAGE_TIPS[page],
     { at: "help", title: "Need help later?", body: "Tap ? on any page to see its tips again.", button: "Got it" },
@@ -88,6 +88,25 @@ const visible = (el) => {
   const r = el.getBoundingClientRect();
   return r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth;
 };
+
+// A see-through hand that keeps tapping the lit-up part: only on steps where you tap something yourself.
+// (x, y) is the middle of the part; the fingertip lands there.
+function TapHand({ x, y }) {
+  return (
+    <div aria-hidden="true" data-tour-hand="" className="pointer-events-none absolute z-10" style={{ left: x, top: y }}>
+      <span className="absolute -top-4 -left-4 size-8 rounded-full border-2 border-white bg-white/25 animate-[tour-ripple_1.4s_ease-out_infinite] motion-reduce:hidden" />
+      <svg viewBox="0 0 24 24" className="absolute size-11 opacity-85 drop-shadow-md animate-[tour-tap_1.4s_ease-in-out_infinite] motion-reduce:animate-none" style={{ left: -20, top: -1 }}>
+        <path
+          fill="#fff"
+          stroke="#2a1414"
+          strokeWidth="1.1"
+          strokeLinejoin="round"
+          d="M9 2.5a1.75 1.75 0 0 1 3.5 0V9c0-.9.7-1.5 1.6-1.5s1.6.6 1.6 1.5V10c0-.9.7-1.5 1.6-1.5s1.6.6 1.6 1.5v.8c0-.9.7-1.5 1.5-1.5s1.5.6 1.5 1.5V15c0 4-2.8 7-6.6 7h-1.4c-2.3 0-3.7-.8-5-2.2L3.3 15.4a1.6 1.6 0 0 1 2.3-2.2L9 15.6Z"
+        />
+      </svg>
+    </div>
+  );
+}
 
 // onDone("done" | "skip")
 export function Tour({ steps, onDone }) {
@@ -198,8 +217,9 @@ export function Tour({ steps, onDone }) {
   return createPortal(
     <div className="fixed inset-0 z-[60]" data-tour-layer="">
       <div className="absolute inset-0" style={spot ? undefined : { background: DIM }} onClick={onLayer} />
+      {spot && step.tap && <TapHand x={box.x + box.w / 2} y={box.y + box.h / 2} />}
       {spot && (
-        <div aria-hidden="true" className="pointer-events-none absolute rounded-xl transition-all duration-200 ease-out" style={{ ...spot, boxShadow: `0 0 0 9999px ${DIM}` }}>
+        <div aria-hidden="true" data-tour-spot="" className="pointer-events-none absolute rounded-xl transition-all duration-200 ease-out" style={{ ...spot, boxShadow: `0 0 0 9999px ${DIM}` }}>
           <span className="absolute -inset-1.5 rounded-2xl border-2 border-gold animate-[tour-pulse_1.3s_ease-out_infinite] motion-reduce:animate-none" />
         </div>
       )}
@@ -224,15 +244,6 @@ export function Tour({ steps, onDone }) {
                   <li key={name} className="flex gap-2">
                     <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
                     <span><b className="font-bold text-foreground">{name}</b>: {what}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {step.grid && (
-              <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">
-                {step.grid.map(([Icon, name]) => (
-                  <li key={name} className="flex items-start gap-1.5 font-bold text-foreground">
-                    <Icon className="mt-0.5 size-4 shrink-0 text-primary" /> {name}
                   </li>
                 ))}
               </ul>
