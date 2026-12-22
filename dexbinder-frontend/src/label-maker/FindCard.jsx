@@ -13,7 +13,7 @@ import { japaneseURL } from "./japan";
 import Scanner from "./Scanner";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices } from "./MarketPrices";
-import { CardText, LegalTags, hasLegal, useCardText } from "./CardText";
+import { CardText, LegalTags, useCardText } from "./CardText";
 import { VersionChips } from "./Versions";
 import { commonVersion, versionsOf } from "./versions";
 import Lightbox from "./Lightbox";
@@ -99,7 +99,6 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const [market, setMarket] = useState("price"); // the price page on screen: price (PriceCharting) | tcg | cm
   const [chosenLang, setChosenLang] = useState("en");
   const [zoom, setZoom] = useState(false);
-  const [wide] = useState(() => window.matchMedia("(min-width: 640px)").matches);
   const show = (v) => {
     setView(v);
     if (v !== "details") setMarket(v);
@@ -306,7 +305,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     ["Rarity", rarityName(pick.card.rarity)],
     ["Language", pick.language],
     ["Illustrator", pick.card.illustrator],
-    ["Legal", hasLegal(cardInfo, chosenLang) && <LegalTags state={cardInfo} lang={chosenLang} />],
+    ["Legal", <LegalTags key="legal" state={cardInfo} lang={chosenLang} />],
   ].filter(([, v]) => v);
 
   const detailsPanel = !pick ? (
@@ -550,7 +549,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
               )}
               {right !== "price" && (
                 <div className="min-h-0 flex-1">
-                  <MarketPrices key={`${right}-${chosenLang}-${chosen}`} site={right} card={priceCard} active={wide || pane !== "details"} />
+                  <MarketPrices key={`${right}-${chosenLang}-${chosen}`} site={right} card={priceCard} />
                 </div>
               )}
               {right === "price" && pick?.searchLink && preview && !own.trim() && (

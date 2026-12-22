@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Cog, Crown, Droplet, Eye, Flame, HandFist, Leaf, Loader2, Moon, Sparkles, Star, WifiOff, X, Zap } from "lucide-react";
 import { cn } from "cn";
-import { loadPricing } from "./MarketPrices";
+import { keepCard, useCard } from "./cardstore";
 import { TYPES } from "./SortFilter";
 import { STAGES } from "./finder";
 
@@ -57,38 +57,31 @@ function stageAfter(evolveFrom, lang) {
 const stageWrong = (t) => Boolean(t?.category === "Pokemon" && t.evolveFrom && (!t.stage || t.stage === "Basic"));
 
 // { status: "loading" | "done" | "offline" | "error", data, raw } for a card. known: TCGdex's card when already loaded
-// (Find card), else it is asked (the same answer as the TCGplayer and Cardmarket tabs, asked once).
+// (Find card: kept for later), else the card's kept copy (cardstore.js: at once, offline too; asked when old).
 export function useCardText(cardId, lang, online, known) {
-  const [state, setState] = useState({ status: "loading" });
+  const kept = useCard(known ? "" : cardId, lang, online);
   useEffect(() => {
+    if (known && cardId) keepCard(cardId, lang, known);
+  }, [known, cardId, lang]);
+  const raw = known || kept.card;
+  const data = useMemo(() => cardText(raw), [raw]);
+  // a wrong stage (see stageAfter) is left out until it is worked out
+  const wrong = stageWrong(data);
+  const [stages, setStages] = useState({});
+  const fixKey = wrong ? `${lang}:${data.evolveFrom}` : "";
+  useEffect(() => {
+    if (!fixKey || stages[fixKey] || !online) return;
     let live = true;
-    // a wrong stage (see stageAfter) is left out until it is worked out
-    // raw: TCGdex's whole answer (for the card's versions and their prices, Versions.jsx)
-    const show = (raw, id) => {
-      const data = cardText(raw);
-      const wrong = stageWrong(data);
-      setState({ status: "done", data: wrong ? { ...data, stage: "" } : data, id, raw });
-      if (wrong)
-        stageAfter(data.evolveFrom, lang).then(
-          (stage) => live && setState({ status: "done", data: { ...data, stage }, id, raw }),
-          () => {}
-        );
-    };
-    if (known) show(known, cardId);
-    else if (!cardId) setState({ status: "done", data: null });
-    else if (!online) setState((s) => (s.status === "done" && s.id === cardId ? s : { status: "offline" }));
-    else {
-      setState((s) => (s.status === "done" && s.id === cardId ? s : { status: "loading" }));
-      loadPricing(cardId, lang).then(
-        (d) => live && show(d.card, cardId),
-        () => live && setState({ status: "error" })
-      );
-    }
+    stageAfter(data.evolveFrom, lang).then(
+      (stage) => live && setStages((s) => ({ ...s, [fixKey]: stage })),
+      () => {}
+    );
     return () => {
       live = false;
     };
-  }, [cardId, lang, online, known]);
-  return state;
+  }, [fixKey, online]); // eslint-disable-line react-hooks/exhaustive-deps
+  const status = known ? "done" : kept.status;
+  return { status, data: wrong ? { ...data, stage: stages[fixKey] || "" } : data, raw };
 }
 
 // ---- Types: the same colors as the type filters (SortFilter's TYPES), each with its own picture.
@@ -213,9 +206,14 @@ export const hasLegal = (state, lang) => {
   const t = state.status === "done" ? state.data : null;
   return Boolean(t && (t.mark || (lang !== "ja" && t.legal)));
 };
+// Always shown for a card from the card database, so the facts don't jump about: while it loads, when it has never
+// been loaded (offline), or when TCGdex doesn't say, it says so.
 export function LegalTags({ state, lang }) {
   const t = state.status === "done" ? state.data : null;
-  if (!hasLegal(state, lang)) return null;
+  const quiet = (text) => <span className="font-normal text-muted-foreground">{text}</span>;
+  if (state.status === "loading") return quiet("Loading…");
+  if (state.status === "offline") return quiet("Needs internet once");
+  if (!hasLegal(state, lang)) return quiet("Not known");
   const tag = (name, ok) => (
     <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold", ok ? "bg-emerald-600/15 text-emerald-800 dark:text-emerald-300" : "bg-muted text-muted-foreground")}>
       {ok ? <Check className="size-3" /> : <X className="size-3" />}
@@ -261,7 +259,7 @@ export function CardText({ state }) {
   if (state.status === "offline")
     return (
       <p className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground">
-        <WifiOff className="size-4 shrink-0" /> Card text needs internet
+        <WifiOff className="size-4 shrink-0" /> Card text needs internet once. After that it's kept on this device.
       </p>
     );
   if (state.status === "error") return <p className="text-sm text-muted-foreground">The card text couldn't load. Try again later.</p>;

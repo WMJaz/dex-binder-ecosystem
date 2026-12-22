@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ExternalLink, RefreshCw, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { TabLoading } from "./LoadingScreen";
 import { rarityName } from "./cards";
+import { getCard, useCard } from "./cardstore";
 import { variantKey, variantOf, versionName, versionType } from "./versions";
 
 // TCGplayer and Cardmarket prices of a card, drawn by the app.
@@ -11,9 +12,6 @@ import { variantKey, variantOf, versionName, versionType } from "./versions";
 // SAMEORIGIN"), so the prices come from TCGdex (free, no key), which copies both sites' prices daily or hourly.
 // "Open in browser" (in the footer, like the PriceCharting tab) opens the site itself in a new tab.
 
-const API = "https://api.tcgdex.net/v2/";
-const asked = {}; // one request per card, shared by both tabs: { at, answer }. Asked again after FRESH.
-const FRESH = 30 * 60 * 1000; // the app can stay open for days: prices older than 30 minutes are asked again
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
 const NAMES = { normal: "Normal", holofoil: "Holofoil", reverse: "Reverse holo", reverseholofoil: "Reverse holo", "1steditionholofoil": "1st Edition holo", "1steditionnormal": "1st Edition", unlimitedholofoil: "Unlimited holo", unlimited: "Unlimited" };
@@ -88,43 +86,23 @@ export function versionPrice(card, key) {
 }
 export const moneyOf = (p) => (p ? new Intl.NumberFormat(undefined, { style: "currency", currency: p.unit }).format(p.value) : "");
 
-export function loadPricing(cardId, lang = "en") {
-  const key = `${lang}/${cardId}`;
-  if (asked[key] && Date.now() - asked[key].at < FRESH) return asked[key].answer;
-  const answer = fetch(`${API}${lang}/cards/${encodeURIComponent(cardId)}`)
-    .then((r) => {
-      if (r.status === 404) return { tcgplayer: null, cardmarket: null, info: {}, card: null };
-      if (!r.ok) throw new Error(r.status);
-      // the same answer also has the card's rarity, illustrator and types (older cards are filled in with them)
-      return r.json().then((c) => ({
+// A card's prices and info from TCGdex (cardstore.js: kept on this device, asked again when old)
+const shape = (c) =>
+  c
+    ? {
         ...readPricing(c.pricing),
+        // the same answer also has the card's rarity, illustrator and types (older cards are filled in with them)
         info: { rarityName: rarityName(c.rarity), illustrator: String(c.illustrator || ""), category: String(c.category || ""), types: (c.types || []).map(String).slice(0, 2) },
-        card: c, // the whole answer, for the card text on the Details tab (CardText.jsx)
-      }));
-    })
-    .catch((e) => {
-      delete asked[key]; // try again next time
-      throw e;
-    });
-  asked[key] = { at: Date.now(), answer };
-  return answer;
-}
+        card: c, // the whole answer, for the card text and versions
+      }
+    : { tcgplayer: null, cardmarket: null, info: {}, card: null };
+export const loadPricing = (cardId, lang = "en") => getCard(cardId, lang).then(shape);
 
-function usePricing(card, active) {
-  const [state, setState] = useState({ status: "idle" });
+// The price tabs: the kept copy at once (offline too), a newer one when it is old (cardstore.js)
+function usePricing(card, online) {
   const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (!active || !card.cardId) return;
-    let live = true;
-    setState((s) => (s.status === "done" ? s : { status: "loading" }));
-    loadPricing(card.cardId, card.lang).then(
-      (data) => live && setState({ status: "done", data }),
-      () => live && setState({ status: "error" })
-    );
-    return () => {
-      live = false;
-    };
-  }, [active, card.cardId, card.lang, attempt]);
+  const got = useCard(card.cardId, card.lang, online, attempt);
+  const state = got.status === "done" ? { status: "done", data: shape(got.card) } : { status: got.status === "offline" ? "error" : got.status };
   return [state, () => setAttempt((n) => n + 1)];
 }
 
@@ -213,10 +191,10 @@ function CardmarketPrices({ data }) {
   );
 }
 
-// One tab's page. site: "tcg" | "cm". active: the tab is on screen (prices load only then).
+// One tab's page. site: "tcg" | "cm". The prices come from the card's kept copy (cardstore.js), shared with Details.
 // card.version: the version's price comes first (versions.js); the card's other prices follow under "All versions".
-export function MarketPrices({ site, card, active, online = true }) {
-  const [state, retry] = usePricing(card, active);
+export function MarketPrices({ site, card, online = true }) {
+  const [state, retry] = usePricing(card, online);
   const s = SITES[site];
   const part = site === "tcg" ? "tcgplayer" : "cardmarket";
   const all = state.status === "done" ? state.data[part] : null;

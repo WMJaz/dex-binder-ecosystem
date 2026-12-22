@@ -10,7 +10,7 @@ import Lightbox from "./Lightbox";
 import { PricePage } from "./PricePage";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices, loadPricing } from "./MarketPrices";
-import { CardText, LegalTags, hasLegal, useCardText } from "./CardText";
+import { CardText, LegalTags, useCardText } from "./CardText";
 import { VersionBadge, VersionChips, VersionPicker } from "./Versions";
 import { commonVersion, versionName, versionsOf } from "./versions";
 import { eraOf, rarityFromCode } from "./cards";
@@ -382,7 +382,6 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
     if (v !== "details") setMarket(v);
     if (v === "price") setSeen(true);
   };
-  const onScreen = (m) => market === m && (wide || view !== "details");
   const MARKETS = [["price", "PriceCharting"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
   const tabClass = (on) => cn("h-9 rounded-full px-1 text-[13px] font-semibold tracking-tight transition-colors", on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted");
 
@@ -490,7 +489,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                 </p>
               )}
               {sale && <PriceBox card={card} binder={sale.binder} locked={lockedHere} onPrice={sale.onPrice} onCurrency={sale.onCurrency} />}
-              <CardFacts card={card} owned={!missing && !viewOnly} version={versionRow} legal={hasLegal(cardInfo, card.lang) && <LegalTags state={cardInfo} lang={card.lang} />} />
+              <CardFacts card={card} owned={!missing && !viewOnly} version={versionRow} legal={card.cardId && <LegalTags state={cardInfo} lang={card.lang} />} />
               {canChange && <VersionPicker open={choosing} onOpenChange={setChoosing} card={cardInfo.raw} name={card.name} value={card.version || ""} onPick={onVersion} allowUnset />}
               <CardText state={cardInfo} />
               {viewOnly ? null : missing ? (
@@ -564,7 +563,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
             </div>
             {market !== "price" && (
               <div className="min-h-0 flex-1">
-                <MarketPrices key={market} site={market} card={missing ? { ...card, version: addVersion } : card} online={online} active={onScreen(market)} />
+                <MarketPrices key={market} site={market} card={missing ? { ...card, version: addVersion } : card} online={online} />
               </div>
             )}
             {/* PriceCharting stays loaded while another tab is on screen, so coming back doesn't load it again */}
