@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { cn } from "cn";
 import { loadSetLogos, seriesOf } from "./cards";
+import { withCode } from "./setcodes";
 
 // { setId: { logo, symbol } } once the list is here; null while it loads
 export function useSetLogos() {
@@ -63,11 +64,12 @@ export function SetLine({ setId, lang, name }) {
   const logos = useSetLogos();
   const [bad, setBad] = useState(false);
   if (!setId) return name;
+  const shown = withCode(name, lang, setId); // "Stellar Crown (SCR)"
   const logo = !bad && artOf(logos, { setId, lang }).logo;
-  if (logos === null && lang !== "ja") return name; // the logo list is on its way: the name until then, no flicker
+  if (logos === null && lang !== "ja") return shown; // the logo list is on its way: the name until then, no flicker
   return (
     <span className="flex flex-col items-start gap-1.5">
-      <span>{name}</span>
+      <span>{shown}</span>
       {logo ? (
         <img src={logo} alt="" decoding="async" draggable={false} onError={() => setBad(true)} className="h-12 w-auto max-w-44 object-contain object-left" />
       ) : (

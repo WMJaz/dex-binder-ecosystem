@@ -6,6 +6,7 @@ import { cn } from "cn";
 import { Field, SelectField } from "./fields";
 import { RAR, STYLES, cardLink } from "./label";
 import Lightbox from "./Lightbox";
+import { setCode } from "./setcodes";
 
 // drag (from SortableLabels): ref, style, grip and hold handlers, and how to look:
 // compact = folded while any label is dragged, placeholder = the empty slot, overlay = the lifted copy under the finger
@@ -17,6 +18,9 @@ export default function LabelEditor({ item, index, tour, open: isOpen, owned, on
   const [zoom, setZoom] = useState(false);
   const [noPicture, setNoPicture] = useState(""); // the picture that failed to load, so it is hidden
   const picture = item.img && item.img !== noPicture;
+  // Line 2 can hold the set's code instead of its long name ("SCR"); the name is kept to switch back
+  const code = setCode(item.lang, item.setId);
+  const usingCode = Boolean(code) && item.s1 === code;
 
   return (
     <Card
@@ -97,7 +101,31 @@ export default function LabelEditor({ item, index, tour, open: isOpen, owned, on
             </p>
           </div>
           <Field className="col-span-2" label="Card name" value={item.name} onChange={set("name")} placeholder="e.g. Umbreon VMAX" />
-          <Field className="col-span-2 sm:col-span-1" label="Line 2" value={item.s1} onChange={set("s1")} placeholder="Set name" />
+          <div className="col-span-2 flex min-w-0 flex-col gap-1.5 sm:col-span-1">
+            <Field label="Line 2" value={item.s1} onChange={set("s1")} placeholder="Set name" />
+            {code && (
+              <div role="group" aria-label="Line 2 shows" className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
+                {[
+                  [false, "Set name", () => onChange({ s1: item.s1Name || "" }), !item.s1Name && usingCode],
+                  [true, `Set code (${code})`, () => onChange({ s1: code, s1Name: item.s1 }), false],
+                ].map(([forCode, text, pick, off]) => (
+                  <button
+                    key={text}
+                    type="button"
+                    aria-pressed={usingCode === forCode}
+                    disabled={off}
+                    onClick={() => usingCode !== forCode && pick()}
+                    className={cn(
+                      "h-8 truncate rounded-full px-2 text-xs font-semibold transition-colors disabled:opacity-50",
+                      usingCode === forCode ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-background"
+                    )}
+                  >
+                    {text}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <Field className="col-span-2 sm:col-span-1" label="Line 3" value={item.s2} onChange={set("s2")} placeholder="Number · year · language" />
           <SelectField className="col-span-2" label="Rarity (box on the right)" value={item.rarity} onChange={set("rarity")}>
             {Object.entries(RAR).map(([k, v]) => (

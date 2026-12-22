@@ -29,6 +29,7 @@ import { cardDetails, loadCard } from "./cards";
 import { loadPricing } from "./MarketPrices";
 import { PAGE_TIPS, Tour, loadTourSeen, saveTourSeen, welcomeSteps } from "./Tour";
 import { chartingFix, refreshPcSets } from "./pricecharting";
+import { refreshSetCodes } from "./setcodes";
 
 const SAMPLES = [
   { name: "Pikachu ex", s1: "Surging Sparks", s2: "#238/191 · 2024 · English", big: "", small: "", rarity: "sir", note: "Ungraded", style: "lightning", qty: 1 },
@@ -171,9 +172,13 @@ export default function App() {
   const update = useUpdate(online); // a newer version of the app is ready
   const [offlineInfo, setOfflineInfo] = useState(false);
   // The guided tour (Tour.jsx): which tours were seen, and the one on screen ({ key, page })
-  // PriceCharting's set list from the site, newer than this build (pricecharting.js): asked once, in the background
+  // PriceCharting's set list (pricecharting.js) and new set codes (setcodes.js) from the site, newer than this
+  // build: asked once, in the background
   useEffect(() => {
-    if (navigator.onLine) refreshPcSets();
+    if (navigator.onLine) {
+      refreshPcSets();
+      refreshSetCodes();
+    }
   }, []);
   const [tourSeen, setTourSeen] = useState(loadTourSeen);
   const [tour, setTour] = useState(null);

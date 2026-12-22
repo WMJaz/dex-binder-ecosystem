@@ -1,4 +1,5 @@
-// Builds Advance Finder's offline card databases from TCGdex: docs/finder/en.json, ja.json and manifest.json.
+// Builds Advance Finder's offline card databases from TCGdex: docs/finder/en.json, ja.json and manifest.json,
+// and set-codes.json (English set codes, for the app's set codes).
 // Run by .github/workflows/finder-db.yml once a week (node tools/finder-db.mjs en ja). It only asks TCGdex again for
 // sets that are new, changed or recent; the rest comes from the last database. TCG Pocket sets are left out.
 //
@@ -71,6 +72,7 @@ async function build(lang) {
   const dicts = { rarity: dictionary(), illus: dictionary(), stage: dictionary(), suffix: dictionary(), trainer: dictionary() };
   const sets = [];
   const cards = [];
+  const codes = {}; // set codes printed on cards ("sv07": "SCR"), for the app's set-codes.json
   let asked = 0;
   for (const brief of list) {
     const set = await get(`sets/${encodeURIComponent(brief.id)}`, lang);
@@ -86,6 +88,7 @@ async function build(lang) {
       full = await pool(set.cards, 6, (c) => get(`cards/${encodeURIComponent(c.id)}`, lang).then((x) => x || { ...c, missing: true }));
       asked += set.cards.length;
     }
+    if (set.abbreviation?.official) codes[set.id] = String(set.abbreviation.official);
     const at = sets.push(meta) - 1;
     for (const c of full) {
       if (c.kept) {
@@ -133,7 +136,7 @@ async function build(lang) {
   const built = same ? old.built : new Date().toISOString();
   const text = JSON.stringify({ v: 1, lang, built, cols: COLS, sets, dict, cards });
   if (!same) await writeFile(`${OUT}/${lang}.json`, text);
-  return { file: `${lang}.json`, bytes: Buffer.byteLength(text), cards: cards.length, sets: sets.length, built, changed: !same };
+  return { file: `${lang}.json`, bytes: Buffer.byteLength(text), cards: cards.length, sets: sets.length, built, changed: !same, codes };
 }
 
 async function main() {
@@ -147,9 +150,15 @@ async function main() {
     /* first build */
   }
   for (const lang of langs) {
-    const { changed, ...entry } = await build(lang);
+    const { changed, codes, ...entry } = await build(lang);
     manifest[lang] = entry;
     console.log(`${lang}: ${changed ? "updated" : "no change"}, ${(entry.bytes / 1e6).toFixed(2)} MB`);
+    // English set codes for the app (setcodes.js reads it once per visit); Japanese set ids are already codes
+    if (lang === "en" && Object.keys(codes).length) {
+      const text = JSON.stringify({ en: codes });
+      const before = await readFile(`${OUT}/set-codes.json`, "utf8").catch(() => "");
+      if (text !== before) await writeFile(`${OUT}/set-codes.json`, text);
+    }
   }
   await writeFile(`${OUT}/manifest.json`, JSON.stringify(manifest, null, 1));
 }

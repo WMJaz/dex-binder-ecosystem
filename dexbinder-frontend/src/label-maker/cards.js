@@ -1,6 +1,7 @@
 import { STYLES } from "./label";
 import { JA_MORE, JA_SETS, KNOWN_JA, englishName, japaneseURL, loadSpecies, matchSpecies } from "./japan";
 import { chartingFix, chartingSure, chartingURL } from "./pricecharting";
+import { setsOfCode } from "./setcodes";
 
 // TCGdex has some Scarlet & Violet pictures it does not list. A wrong guess just shows "No picture".
 const jaPicture = (c) => c.image || (/^SV/.test(c.id) && !/^SV-P/.test(c.id) ? `https://assets.tcgdex.net/ja/SV/${setIdOf(c)}/${c.localId}` : "");
@@ -91,6 +92,9 @@ export function markSeen(lang,ids){
 export const checkedAt=(lang)=>Number(readNew().checked?.[lang])||0;
 
 // Returns {list, found}. A set or a rarity on its own is enough to search.
+// With a number, the word before it (or the first word) may be a set code: "Raging Bolt SCR 111", "SCR 111",
+// "Pikachu SV2a 4" in Japanese. Cards of that set come first; for English the plain search follows, since a code
+// can also be part of a name ("Charizard ex 6", "Mew 25").
 export async function searchCards(text,set,rarity,lang="en"){
   const words=text.trim().split(/\s+/).filter(Boolean);
   // a last word holding a digit ("238", "TG05", "223/197") is the card number
@@ -99,9 +103,32 @@ export async function searchCards(text,set,rarity,lang="en"){
   if(words.length>1&&/\d/.test(words[words.length-1]))want=numberOf(words.pop());
   else if(words.length===1&&/^#?\d/.test(words[0])&&set)want=numberOf(words.pop());
   if(!words.length&&!set&&!rarity)return null;
-  if(lang==="ja")return searchJapanese(words.join(" "),want,set,rarity);
-  const query=[words.length&&"name="+encodeURIComponent(words.join(" ")),set&&"set.id=eq:"+encodeURIComponent(set),rarity&&"rarity=eq:"+encodeURIComponent(rarity)].filter(Boolean).join("&");
-  const all=(await getJSON("cards?"+query)).filter(c=>!PHONE.test(c.id)&&(!want||num(c.localId).toLowerCase()===want));
+  const codeIn=find=>{
+    if(set||!want)return null;
+    for(const at of new Set([words.length-1,0])){const ids=find(words[at]);if(ids.length)return {ids,rest:words.filter((_,i)=>i!==at).join(" ")};}
+    return null;
+  };
+  if(lang==="ja"){
+    const offered=[...Object.keys(JA_SETS),...Object.keys(JA_MORE),...jaNew.map(s=>s.id)];
+    const coded=codeIn(w=>offered.filter(id=>id.toLowerCase()===w.toLowerCase()).slice(0,1));
+    if(coded){
+      const got=await searchJapanese(coded.rest,want,coded.ids[0],rarity);
+      if(got.found)return got;
+    }
+    return searchJapanese(words.join(" "),want,set,rarity);
+  }
+  const ask=(name,setId)=>getJSON("cards?"+[name&&"name="+encodeURIComponent(name),setId&&"set.id=eq:"+encodeURIComponent(setId),rarity&&"rarity=eq:"+encodeURIComponent(rarity)].filter(Boolean).join("&"))
+    .then(list=>list.filter(c=>!PHONE.test(c.id)&&(!want||num(c.localId).toLowerCase()===want)));
+  const coded=codeIn(setsOfCode);
+  if(coded){
+    const [byCode,plain]=await Promise.allSettled([Promise.all(coded.ids.map(id=>ask(coded.rest,id))).then(x=>x.flat()),ask(words.join(" "))]);
+    if(byCode.status==="rejected"&&plain.status==="rejected")throw byCode.reason;
+    const first=byCode.value||[];
+    const seen=new Set(first.map(c=>c.id));
+    const all=[...first,...(plain.value||[]).reverse().filter(c=>!seen.has(c.id))];
+    return {found:all.length,list:all.slice(0,300)};
+  }
+  const all=await ask(words.join(" "),set);
   return {found:all.length,list:(set&&!words.length?all:all.reverse()).slice(0,300)};   // a whole set stays in card-number order
 }
 // English words are turned into Pokédex numbers, since Japanese cards have Japanese names.

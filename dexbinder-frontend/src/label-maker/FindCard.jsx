@@ -8,6 +8,7 @@ import { Select } from "./fields";
 import { cardLink, qrSVG } from "./label";
 import { cardDetails, checkedAt, eraOf, loadCard, loadLists, markSeen, num, searchCards, setIdOf, rarityName } from "./cards";
 import { SetLine } from "./SetArt";
+import { withCode } from "./setcodes";
 import { japaneseURL } from "./japan";
 import Scanner from "./Scanner";
 import { TabLoading } from "./LoadingScreen";
@@ -493,7 +494,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
                 )}
               </span>
               <b className="line-clamp-2">{c.en || c.name}</b>
-              <span className="line-clamp-2 opacity-75">{c.setName || lists?.setNames[setIdOf(c)] || setIdOf(c)} · #{c.localId}</span>
+              <span className="line-clamp-2 opacity-75">{withCode(c.setName || lists?.setNames[setIdOf(c)] || setIdOf(c), c.lang || lang, setIdOf(c))} · #{c.localId}</span>
             </button>
           ))}
         </div>
