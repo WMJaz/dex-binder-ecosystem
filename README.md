@@ -17,7 +17,7 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     database. The databases (`docs/finder/en.json`, `ja.json`, `manifest.json`) are built from TCGdex by
     `tools/finder-db.mjs`, run weekly by `.github/workflows/finder-db.yml` (only new or recent sets are asked again).
     The same job writes `docs/finder/set-codes.json`, the official set codes ("SCR") of English sets, so new sets'
-    codes reach the app without a build (`setcodes.js`; Find card reads "SCR 111", labels can show the code)
+    codes reach the app without a build (`setcodes.js`; every search reads "SCR 111", labels can show the code)
   It is built from `dexbinder-frontend/src/label-maker/`, so do not edit it by hand:
   `npm run dev:labels` to work on it, `npm run build:labels` to rebuild it
 - `docs/sw.js`, `docs/manifest.webmanifest` and the icons make it work offline and installable. They are copied

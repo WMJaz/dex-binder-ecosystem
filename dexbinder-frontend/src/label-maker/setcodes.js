@@ -62,3 +62,37 @@ export async function refreshSetCodes() {
     /* offline or not there yet: the built list */
   }
 }
+
+// ---- Searching by set code, the same way in every search box
+// A search's card number: its last word when it holds a digit ("111", "#111", "111/142", "TG05") and other words
+// come before it. Returns the other words and the number as TCGdex writes it ("007" → "7"), lower case.
+export function splitSearch(text) {
+  const words = String(text || "").trim().split(/\s+/).filter(Boolean);
+  let number = "";
+  if (words.length > 1 && /\d/.test(words[words.length - 1])) number = words.pop().replace(/^#/, "").split("/")[0].replace(/^0+(?=\d)/, "").toLowerCase();
+  return { words, number };
+}
+// "EX" is also part of card names ("Charizard EX"): a code only next to a card number
+const NAME_WORDS = new Set(["EX"]);
+// A word meant as a set code: next to a card number ("scr 111"), or typed like one ("SCR", "SV2a")
+export const meantAsCode = (word, withNumber) =>
+  withNumber || (!NAME_WORDS.has(word) && (/^(?=.*[A-Z])[A-Z0-9]{2,6}$/.test(word) || /^[A-Z]{1,4}\d{1,3}[A-Za-z]?$/.test(word)));
+// The set code in a search's words (the last word or the first): { ids: the sets it means, rest: the other words,
+// alone: nothing but the code was typed, in capitals }, or null. find(word) gives the sets a word means.
+export function codeInSearch(words, withNumber, find) {
+  for (const at of new Set([words.length - 1, 0])) {
+    const word = words[at];
+    if (!word || !meantAsCode(word, withNumber)) continue;
+    const ids = find(word);
+    if (ids.length) return { ids, rest: words.filter((_, i) => i !== at).join(" "), alone: words.length === 1 && !withNumber && word === word.toUpperCase() };
+  }
+  return null;
+}
+// Japanese sets go by their TCGdex id, which is the printed code: the one of these typed, if any
+export const jaSetOfCode = (word, ids) => ids.filter((id) => id.toLowerCase() === String(word).toLowerCase()).slice(0, 1);
+// "SCR · Stellar Crown", for small tiles that cut the end off
+export const codeFirst = (name, lang, setId) => {
+  const shown = withCode(name, lang, setId);
+  const code = setCode(lang, setId);
+  return shown === name || !code ? name : `${code} · ${name}`;
+};

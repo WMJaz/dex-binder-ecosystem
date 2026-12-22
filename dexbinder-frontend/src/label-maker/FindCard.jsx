@@ -393,7 +393,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             </Button>
           </div>
           <form hidden={scan} className={cn("flex gap-2", viewing && "max-sm:hidden")} onSubmit={(e) => { e.preventDefault(); search(); }}>
-            <Input type="search" className="h-11 text-base md:text-sm" value={text} onChange={(e) => setText(e.target.value)} placeholder="Name and number" aria-label="Card name and number" />
+            <Input type="search" className="h-11 text-base md:text-sm" value={text} onChange={(e) => setText(e.target.value)} placeholder="Name and number, e.g. SCR 111" aria-label="Card name and number" />
             <Button className="h-11" aria-label="Search">
               <Search />
               <span className="hidden sm:inline">Search</span>

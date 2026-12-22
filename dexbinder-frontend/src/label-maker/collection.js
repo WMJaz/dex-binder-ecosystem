@@ -10,6 +10,7 @@
 //
 // "All collection" is not stored: it is simply every card. My Dex is worked out from the cards, grouped by set.
 import { upToDateLink } from "./pricecharting";
+import { meantAsCode, setCode, setsOfCode } from "./setcodes";
 
 const KEY = "dexCollection";
 export const ALL = "all";
@@ -148,13 +149,23 @@ export function addCard(collection, card) {
 
 // Search: every word typed must be in the card's name, set or number. Capitals and accents don't matter, and
 // numbers match with or without "#" and leading zeros: "88", "#088" and "088/086" all find card 088.
+// A set code counts too (setcodes.js): "SCR", "scr 111", "Raging Bolt SCR"
 export function matchCard(card, query) {
-  const words = norm(query).split(" ").filter(Boolean);
-  if (!words.length) return true;
+  const typed = text(query).trim().split(/\s+/).filter(Boolean);
+  if (!typed.length) return true;
   const n = text(card.number);
   const short = n.replace(/^0+(?=\d)/, "");
   const hay = norm([card.name, card.set, card.s2, n, `#${n}`, short, `#${short}`].join(" "));
-  return words.every((w) => hay.includes(w));
+  const code = setCode(card.lang, card.setId).toLowerCase();
+  const withNumber = typed.some((t) => /\d/.test(t));
+  return typed.every((t) => {
+    const w = norm(t);
+    if (!w) return true;
+    const isCode = Boolean(code) && w === code && meantAsCode(t, withNumber);
+    // "SCR" in capitals means the set: not also Scream Tail
+    if (!withNumber && meantAsCode(t, false) && setsOfCode(t).length) return isCode;
+    return isCode || hay.includes(w);
+  });
 }
 
 export const byNumber = (a, b) => (a.number || "~").localeCompare(b.number || "~", undefined, { numeric: true }) || a.name.localeCompare(b.name);

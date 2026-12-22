@@ -1,6 +1,7 @@
 // Advance Finder: searching every card, with filters. Online it asks TCGdex; with the card database downloaded
 // (built weekly by tools/finder-db.mjs into docs/finder/) it searches that, also offline.
-import { cardDetails, loadLists, pickOf, setIdOf } from "./cards";
+import { cardDetails, loadLists, num, pickOf, setIdOf } from "./cards";
+import { codeInSearch, jaSetOfCode, setsOfCode, splitSearch } from "./setcodes";
 import { JA_MORE, JA_SETS, englishName, loadSpecies, matchSpecies } from "./japan";
 
 const API = "https://api.tcgdex.net/v2/";
@@ -63,8 +64,41 @@ function sortList(list, sort, place) {
   const order = (x, y) => (x === y ? 0 : x == null ? -1 : y == null ? 1 : x < y ? -1 : 1); // numbers or dates
   return out.sort((a, b) => dir * order(place(a), place(b)) || byNum(a, b));
 }
+// The name box may also hold a card number and a set code (setcodes.js), as in Find card: "Raging Bolt SCR 111",
+// "SCR 111", "SCR", "Pikachu SV2a". Returns the card number, the searches for the set the code means (first) and
+// the plain search (null when only the code was typed, in capitals). Japanese: the plain search only when the
+// code's set has none (searchAll).
+function readName(f, lang) {
+  const { words, number } = splitSearch(f.name);
+  const plain = { ...f, name: words.join(" ") };
+  const coded = f.set ? null : codeInSearch(words, Boolean(number), lang === "ja" ? (w) => jaSetOfCode(w, [...Object.keys(JA_SETS), ...Object.keys(JA_MORE)]) : setsOfCode);
+  return { number, byCode: coded ? coded.ids.map((id) => ({ ...f, name: coded.rest, set: id })) : [], plain: coded?.alone && lang !== "ja" ? null : plain };
+}
+// One list from those searches: the number kept, no card twice. one(f) gives a search's cards; online (later)
+// it gives a promise of them, and so does searchAll.
+function searchAll(f, lang, one, later = false) {
+  const { number, byCode, plain } = readName(f, lang);
+  const fits = (c) => !number || num(c.number).toLowerCase() === number;
+  const join = (coded, rest) => {
+    const seen = new Set();
+    return [...coded, ...rest].filter((c) => fits(c) && !seen.has(c.key) && seen.add(c.key));
+  };
+  const more = (coded) => (!plain || (lang === "ja" && coded.some(fits)) ? [] : one(plain));
+  const coded = byCode.map(one);
+  if (later) {
+    // English asks both at once; Japanese asks the plain search only when the code's set has nothing
+    const early = lang !== "ja" && plain ? one(plain) : null;
+    return Promise.all(coded).then((lists) => lists.flat()).then((c) => Promise.resolve(early || more(c)).then((rest) => join(c, rest)));
+  }
+  return join(coded.flat(), more(coded.flat()));
+}
 // Every card that fits. One TCGdex search per Pokémon type chosen (any of them) and, for Japanese names, per Pokémon.
 export async function searchOnline(f, lang, sort, signal) {
+  const list = await searchAll(f, lang, (x) => onlineOnce(x, lang, signal), true);
+  const order = await setOrder(lang);
+  return sortList(list, sort === "hp" || sort === "hp-low" || sort === "dex" ? "new" : sort, (c) => order.get(c.setId));
+}
+async function onlineOnce(f, lang, signal) {
   const q = [];
   const add = (k, op, v) => q.push(`${k}=${op}:${encodeURIComponent(v)}`);
   if (f.cat) add("category", "eq", f.cat);
@@ -101,15 +135,13 @@ export async function searchOnline(f, lang, sort, signal) {
     })
   );
   const seen = new Set();
-  const list = found
+  return found
     .flat()
     .filter((c) => c && !seen.has(c.id) && seen.add(c.id) && !POCKET.test(c.image || "") && fits(c.name))
     .map((c) => {
       const img = lang === "ja" ? jaPicture(c) : c.image;
       return { key: `${lang}:${c.id}`, cardId: c.id, lang, name: c.en ? englishName(c.name, c.en) : c.name, number: String(c.localId), img: img ? `${img}/low.webp` : "", setId: setIdOf(c) };
     });
-  const order = await setOrder(lang);
-  return sortList(list, sort === "hp" || sort === "hp-low" || sort === "dex" ? "new" : sort, (c) => order.get(c.setId));
 }
 // Sets and rarities for the filters, online
 export const onlineLists = (lang) => loadLists(lang);
@@ -199,6 +231,12 @@ export async function removeDb(lang) {
 
 // Rows that fit the filters, as results. species: English Pokémon names (for Japanese cards), when known.
 export function searchDb(db, f, sort, species) {
+  const list = searchAll(f, db.lang, (x) => dbOnce(db, x, species));
+  if (sort === "hp" || sort === "hp-low") return list.sort((a, b) => (sort === "hp" ? b.hp - a.hp : (a.hp || 1e9) - (b.hp || 1e9)) || a.name.localeCompare(b.name));
+  if (sort === "dex") return list.sort((a, b) => (a.dex || 1e9) - (b.dex || 1e9) || b.date.localeCompare(a.date));
+  return sortList(list, sort, (c) => c.date);
+}
+function dbOnce(db, f, species) {
   const { dict, sets, rows, lang } = db;
   const word = (k, i) => (i >= 0 ? dict[k][i] : "");
   const name = f.name.trim().toLowerCase();
@@ -236,14 +274,11 @@ export function searchDb(db, f, sort, species) {
       (!f.ability || (r[4] === 0 && r[19] === (f.ability === "yes" ? 1 : 0))) &&
       (!on(f, "cost") || (r[4] === 0 && r[18] <= +f.cost))
   );
-  const list = hits.map((r) => {
+  return hits.map((r) => {
     const s = sets[r[0]];
     const en = lang === "ja" && species?.[r[15] - 1] ? englishName(r[2], species[r[15] - 1]) : "";
     return { key: `${lang}:${s[0]}-${r[1]}`, cardId: `${s[0]}-${r[1]}`, lang, name: en || r[2], number: r[1], img: r[3] ? `${picture(lang, s[2], s[0], r[1])}/low.webp` : "", setId: s[0], row: r, hp: r[7], dex: r[15], date: s[3] };
   });
-  if (sort === "hp" || sort === "hp-low") return list.sort((a, b) => (sort === "hp" ? b.hp - a.hp : (a.hp || 1e9) - (b.hp || 1e9)) || a.name.localeCompare(b.name));
-  if (sort === "dex") return list.sort((a, b) => (a.dex || 1e9) - (b.dex || 1e9) || b.date.localeCompare(a.date));
-  return sortList(list, sort, (c) => c.date);
 }
 
 // A row's full details, as Find card would give them (for the card window, which can then add it, also offline)

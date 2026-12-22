@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
+import { codeFirst, withCode } from "./setcodes";
 import { CardTile, GrowingGrid } from "./Collection";
 import { Binder } from "./LoadingScreen";
 import { TYPES as TYPE_COLORS } from "./SortFilter";
@@ -108,7 +109,7 @@ function Compare({ name, op, value, onOp, onValue, max }) {
 }
 
 // All the filters, grouped. db: the database is in use (its extra filters show)
-function Filters({ f, set, db, lists }) {
+function Filters({ f, set, db, lists, lang }) {
   const pokemon = !f.cat || f.cat === "Pokemon";
   return (
     <div className="space-y-3">
@@ -134,7 +135,7 @@ function Filters({ f, set, db, lists }) {
           <span className="text-xs font-extrabold tracking-wide text-muted-foreground">SET</span>
           <select className={cn(selectClass, "w-full")} value={f.set} onChange={(e) => set({ set: e.target.value })}>
             <option value="">Any set</option>
-            {lists.sets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {lists.sets.map((s) => <option key={s.id} value={s.id}>{withCode(s.name, lang, s.id)}</option>)}
           </select>
         </label>
         <label className="block space-y-1.5">
@@ -443,7 +444,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
   const sorts = SORTS.filter(([, , needsDb]) => !needsDb || useDb);
   const what = label(LANGS, lang);
   const keptHere = kept[lang] && here !== null ? kept[lang] : null;
-  const filtersBody = <Filters f={f} set={set} db={useDb} lists={listsHere} />;
+  const filtersBody = <Filters f={f} set={set} db={useDb} lists={listsHere} lang={lang} />;
 
   return (
     <div className="space-y-3">
@@ -464,7 +465,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
           <div className="flex gap-2" data-tour="finder-search">
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input type="search" enterKeyHint="search" className="h-11 pl-9 text-base md:text-sm" value={f.name} onChange={(e) => set({ name: e.target.value.slice(0, 60) })} placeholder="Card name, e.g. Charizard" aria-label="Card name" />
+              <Input type="search" enterKeyHint="search" className="h-11 pl-9 text-base md:text-sm" value={f.name} onChange={(e) => set({ name: e.target.value.slice(0, 60) })} placeholder="e.g. Charizard or SCR 111" aria-label="Card name" />
             </div>
             {!wide && (
               <Button variant="outline" size="icon" className="relative size-11 shrink-0 text-primary" onClick={() => setSheet(true)} aria-label={count ? `Filters, ${count} on` : "Filters"} title="Filters">
@@ -502,7 +503,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
           )}
           {scanned && scanned.list.length > 0 && (
             <GrowingGrid items={scanned.list} resetKey={scanned.list.map((r) => r.key).join()}>
-              {(r) => <CardTile key={r.key} card={{ ...r, set: r.setName, qty: 0 }} owned={owned.has(r.key)} onClick={() => open(r)} />}
+              {(r) => <CardTile key={r.key} card={{ ...r, set: codeFirst(r.setName, r.lang, r.setId), qty: 0 }} owned={owned.has(r.key)} onClick={() => open(r)} />}
             </GrowingGrid>
           )}
           {!scanned && (<>
@@ -571,7 +572,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
           {res.state === "ok" && !res.list.length && <p className="text-sm text-muted-foreground">No cards match. Try fewer filters.</p>}
           {res.list.length > 0 && res.state !== "idle" && (
             <GrowingGrid items={res.list} resetKey={sig}>
-              {(r) => <CardTile key={r.key} card={{ ...r, set: listsHere.setNames[r.setId] || r.setId, qty: 0 }} owned={owned.has(r.key)} onClick={() => open(r)} />}
+              {(r) => <CardTile key={r.key} card={{ ...r, set: codeFirst(listsHere.setNames[r.setId] || r.setId, r.lang, r.setId), qty: 0 }} owned={owned.has(r.key)} onClick={() => open(r)} />}
             </GrowingGrid>
           )}
           </>)}
