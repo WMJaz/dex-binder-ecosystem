@@ -146,3 +146,40 @@ export function useCard(cardId, lang = "en", online = true, again = 0) {
   // a different card: nothing from the last one shows meanwhile
   return state.key === key ? state : { status: key ? "loading" : "done", card: null, key };
 }
+
+// ---- A set's small file (docs/finder/sets, made weekly with the Advance Finder database): each card's rarity,
+// illustrator, regulation mark and legality, and the set's printed size. Asked when a set is opened in My Dex (a few
+// KB, at most once a day) and kept here too, so cards never opened still show these, offline as well.
+const SET_FRESH = 24 * 60 * 60 * 1000;
+const setKey = (setId, lang) => `set:${lang === "ja" ? "ja" : "en"}/${setId}`;
+const setAsking = new Map();
+function fetchSetInfo(setId, lang) {
+  const key = setKey(setId, lang);
+  if (!setAsking.has(key))
+    setAsking.set(
+      key,
+      fetch(`finder/sets/${lang === "ja" ? "ja" : "en"}/${encodeURIComponent(setId)}.json`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((x) => (x && x.v === 1 && x.cards && typeof x.cards === "object" ? write(key, x) : null))
+        .finally(() => setAsking.delete(key))
+    );
+  return setAsking.get(key);
+}
+// { official, cards: { localId: [rarity, illustrator, mark, legal] } } or null; kept copy at once, a newer one later
+export function useSetInfo(setId, lang = "en", online = true) {
+  const key = setId && /^[\w.+-]{1,40}$/.test(setId) ? setKey(setId, lang) : "";
+  const [info, setInfo] = useState(() => (key && mem.get(key)?.card) || null);
+  useEffect(() => {
+    if (!key) return setInfo(null);
+    let live = true;
+    read(key).then((kept) => {
+      if (!live) return;
+      setInfo(kept?.card || null);
+      if (online && (!kept || Date.now() - kept.at > SET_FRESH)) fetchSetInfo(setId, lang).then((e) => live && e && setInfo(e.card), () => {});
+    });
+    return () => {
+      live = false;
+    };
+  }, [key, online]); // eslint-disable-line react-hooks/exhaustive-deps
+  return info;
+}

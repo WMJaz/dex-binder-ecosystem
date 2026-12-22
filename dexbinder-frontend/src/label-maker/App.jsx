@@ -503,8 +503,8 @@ export default function App() {
     const have = new Set(collection.cards.filter((c) => c.setId === base.setId && c.lang === base.lang).map((c) => c.cardId)).size;
     return {
       card: {
-        id: base.cardId, cardId: base.cardId, setId: base.setId || d?.setId || "", lang: base.lang, name: d?.name || base.name, set: d?.s1 || base.set, s2: d?.s2 || `#${base.number}`, img: d?.img || base.img,
-        number: base.number, link: chartingFix(base.cardId) || d?.link || "", qty: 0, rarity: d?.rarity || "", rarityName: d?.rarityName || "", year: d?.year || "", illustrator: d?.illustrator || "",
+        id: base.cardId, cardId: base.cardId, setId: base.setId || d?.setId || "", lang: base.lang, name: d?.name || base.name, set: d?.s1 || base.set, s2: d?.s2 || "", img: d?.img || base.img,
+        number: base.number, setCount: base.setCount || 0, link: chartingFix(base.cardId) || d?.link || "", qty: 0, rarity: d?.rarity || "", rarityName: d?.rarityName || "", year: d?.year || "", illustrator: d?.illustrator || "",
         category: d?.category || "", types: d?.types || [],
       },
       missing: {

@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - tools/finder-db.mjs
+      - tools/set-files.mjs
       - .github/workflows/finder-db.yml
 
 permissions:

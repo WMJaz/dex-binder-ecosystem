@@ -5,6 +5,7 @@
 //
 // File: { v, lang, built, sets: [[id, name, serieId, releaseDate, official, total]], dict: { rarity, illus, stage,
 //   suffix, trainer }, cards: [row] }. A row is an array (short, so the file stays small), see COLS.
+import { writeSetFiles } from "./set-files.mjs";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 
 const API = process.env.TCGDEX_API || "https://api.tcgdex.net/v2/";
@@ -148,6 +149,7 @@ async function build(lang) {
   const built = same ? old.built : new Date().toISOString();
   const text = JSON.stringify({ v: 1, lang, built, cols: COLS, sets, dict, cards });
   if (!same) await writeFile(`${OUT}/${lang}.json`, text);
+  await writeSetFiles(OUT, { lang, sets, dict, cards }); // the small per-set files (set-files.mjs)
   return { file: `${lang}.json`, bytes: Buffer.byteLength(text), cards: cards.length, sets: sets.length, built, changed: !same, setCodes };
 }
 

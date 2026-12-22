@@ -19,6 +19,7 @@ import { binderFilters, filterCards, sortCards } from "./SortFilter";
 import { PriceBox, TypePicker } from "./ForSale";
 import { cardLink } from "./label";
 import { chartingFix, chartingSearch, chartingSure, chartingURL, setChartingFix, versionLink } from "./pricecharting";
+import { useSetInfo } from "./cardstore";
 
 // A card's picture with a loading shimmer. No picture (or a broken one) shows the name instead.
 // faded: a card you don't own (My Dex). Only the picture is faded, so its loading spinner still shows clearly
@@ -215,7 +216,7 @@ const addedAt = (t) => (t > 946684800000 /* after 2000: a real date, not a broke
 // raw: TCGdex's card kept on this device (cardstore.js): fills in what the saved card lacks, offline too
 function CardFacts({ card, owned, legal, version, raw }) {
   const parts = String(card.s2 || "").split("·").map((p) => p.trim()).filter(Boolean);
-  const official = raw?.set?.cardCount?.official;
+  const official = raw?.set?.cardCount?.official || card.official;
   const number = card.number || raw?.localId || "";
   const facts = [
     ["Set", card.set && <SetLine setId={card.setId} lang={card.lang} name={card.set} />],
@@ -355,6 +356,21 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
   }, [card.id, online]); // eslint-disable-line react-hooks/exhaustive-deps
   // What's printed on the card and its legality, from the same TCGdex answer (CardText.jsx)
   const cardInfo = useCardText(card.cardId, card.lang, online);
+  // Before the card's own copy is here (never opened, or offline): what its set's small file knows (cardstore.js)
+  const setInfo = useSetInfo(card.setId, card.lang, online);
+  const fromSet = setInfo?.cards?.[card.number];
+  const shown = fromSet
+    ? {
+        ...card,
+        official: setInfo.official || 0, // the printed set size, for "#050/191" (setCount counts secret rares too)
+        rarityName: card.rarityName || rarityFromCode(card.rarity) || rarityName(fromSet[0] || ""),
+        illustrator: card.illustrator || fromSet[1] || "",
+      }
+    : card;
+  const legalState =
+    cardInfo.status !== "done" && fromSet && (fromSet[2] || card.lang !== "ja")
+      ? { status: "done", data: { mark: fromSet[2] || "", legal: card.lang === "ja" ? null : { standard: fromSet[3] === 2, expanded: fromSet[3] >= 1 } } }
+      : cardInfo;
   // A card you don't own: the version to add (versions.js), the most common one until another is picked
   const [pickedVersion, setPickedVersion] = useState(null);
   const addVersion = pickedVersion ?? (cardInfo.raw ? commonVersion(versionsOf(cardInfo.raw)) : "");
@@ -492,7 +508,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                 </p>
               )}
               {sale && <PriceBox card={card} binder={sale.binder} locked={lockedHere} onPrice={sale.onPrice} onCurrency={sale.onCurrency} />}
-              <CardFacts card={card} owned={!missing && !viewOnly} raw={cardInfo.raw} version={versionRow} legal={card.cardId && <LegalTags state={cardInfo} lang={card.lang} />} />
+              <CardFacts card={shown} owned={!missing && !viewOnly} raw={cardInfo.raw} version={versionRow} legal={card.cardId && <LegalTags state={legalState} lang={card.lang} />} />
               {canChange && <VersionPicker open={choosing} onOpenChange={setChoosing} card={cardInfo.raw} name={card.name} value={card.version || ""} onPick={onVersion} allowUnset />}
               <CardText state={cardInfo} />
               {viewOnly ? null : missing ? (

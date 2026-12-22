@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { eraOf, loadSet, loadSetDates, loadSetPrints, savedSetDates } from "./cards";
+import { useSetInfo } from "./cardstore";
 import { masterKey } from "./versions";
 import { SetArt, artOf, useSetLogos } from "./SetArt";
 import { dexSets, matchCard } from "./collection";
@@ -69,6 +70,8 @@ function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
   }, [missing, group.setId, group.lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const total = full.state === "ok" ? Math.max(full.list.length, group.total) : group.total;
+  // the set's small file (cardstore.js), kept for the windows of its cards before they are ever opened
+  useSetInfo(group.setId, group.lang, navigator.onLine);
 
   // Master set (optional, kept in this browser): every version you have, of the set's prints (TCGdex's count)
   const [master, setMaster] = useState(() => {
