@@ -10,7 +10,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 const API = process.env.TCGDEX_API || "https://api.tcgdex.net/v2/";
 const OUT = process.env.FINDER_OUT || "docs/finder";
 const FRESH_DAYS = 60; // sets younger than this are asked again (new cards and fixes still come in)
-const COLS = ["set", "localId", "name", "image", "category", "types", "stage", "hp", "retreat", "rarity", "illus", "reg", "suffix", "trainer", "energy", "dex", "weak", "resist", "cost", "ability"];
+const COLS = ["set", "localId", "name", "image", "category", "types", "stage", "hp", "retreat", "rarity", "illus", "reg", "suffix", "trainer", "energy", "dex", "weak", "resist", "cost", "ability", "legal"];
 // One letter per type, as on the cards' energy symbols
 export const TYPE = { Grass: "G", Fire: "R", Water: "W", Lightning: "L", Psychic: "P", Fighting: "F", Darkness: "D", Metal: "M", Dragon: "N", Fairy: "Y", Colorless: "C" };
 const CATEGORY = { Pokemon: 0, Trainer: 1, Energy: 2 };
@@ -73,6 +73,16 @@ async function build(lang) {
   const sets = [];
   const cards = [];
   const setCodes = {}; // set codes printed on cards ("sv07": "SCR"), for the app's set-codes.json
+  // Legal column (English): 2 Standard (and Expanded), 1 Expanded only, 0 neither. Two lists from TCGdex each time,
+  // so kept rows follow each year's rotation without asking for every card again.
+  const legalList = async (format) => {
+    if (lang !== "en") return null;
+    const l = await get(`cards?legal.${format}=true`, lang).catch(() => null);
+    return Array.isArray(l) && l.length ? new Set(l.map((c) => c.id)) : null;
+  };
+  const standard = await legalList("standard");
+  const expanded = await legalList("expanded");
+  const legalOf = (id, fallback) => (standard && expanded ? (standard.has(id) ? 2 : expanded.has(id) ? 1 : 0) : fallback);
   let asked = 0;
   for (const brief of list) {
     const set = await get(`sets/${encodeURIComponent(brief.id)}`, lang);
@@ -101,6 +111,7 @@ async function build(lang) {
         r[12] = word("suffix", 12);
         r[13] = word("trainer", 13);
         if (r[4] === 2 && !r[14]) r[14] = BASIC_ENERGY.test(r[2]) ? 1 : 2;
+        r[20] = legalOf(`${set.id}-${r[1]}`, typeof r[20] === "number" ? r[20] : 0);
         cards.push(r);
         continue;
       }
@@ -126,6 +137,7 @@ async function build(lang) {
         codes(c.resistances),
         cost,
         (c.abilities || []).length ? 1 : 0,
+        lang === "en" ? legalOf(c.id || `${set.id}-${c.localId}`, c.legal?.standard ? 2 : c.legal?.expanded ? 1 : 0) : 0,
       ]);
     }
   }

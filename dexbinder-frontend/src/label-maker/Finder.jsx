@@ -15,7 +15,7 @@ import Scanner from "./Scanner";
 import { scannerStatus } from "./scan";
 import { englishName, loadSpecies } from "./japan";
 import {
-  CATEGORIES, EMPTY, ENERGIES, MARKS, OPS, SORTS, STAGES, SUFFIXES, TRAINERS,
+  CATEGORIES, EMPTY, ENERGIES, FORMATS, MARKS, OPS, SORTS, STAGES, SUFFIXES, TRAINERS,
   dbManifest, dbOnlyOn, detailsFromRow, downloadDb, filterCount, keptDb, loadDb, onlineLists, removeDb, searchDb, searchOnline, searchable,
 } from "./finder";
 
@@ -150,7 +150,8 @@ function Filters({ f, set, db, lists, lang }) {
           <Input className="h-10 text-base md:text-sm" placeholder="e.g. Mitsuhiro Arita" value={f.illus} onChange={(e) => set({ illus: e.target.value.slice(0, 60) })} />
         </label>
       </Section>
-      <Section title="Play" summary={f.reg && `Mark ${f.reg}`} open={false}>
+      <Section title="Play" summary={[f.legal && `${label(FORMATS, f.legal)} legal`, f.reg && `Mark ${f.reg}`].filter(Boolean).join(" · ")} open={false}>
+        {lang !== "ja" && <Field title="LEGAL IN">{pickOne(FORMATS, f.legal, (legal) => set({ legal }))}</Field>}
         <Field title="REGULATION MARK">{pickOne(MARKS.map((m) => [m, m]), f.reg, (reg) => set({ reg }))}</Field>
       </Section>
       {db && pokemon && (
@@ -179,6 +180,7 @@ function chipsOf(f, lists) {
   if (f.set) out.push([lists.setNames[f.set] || f.set, { set: "" }]);
   if (f.rarity) out.push([f.rarity.replace(/(^|\s)\p{Ll}/gu, (m) => m.toUpperCase()), { rarity: "" }]);
   if (f.illus.trim()) out.push([`Art: ${f.illus.trim()}`, { illus: "" }]);
+  if (f.legal) out.push([`${label(FORMATS, f.legal)} legal`, { legal: "" }]);
   if (f.reg) out.push([`Mark ${f.reg}`, { reg: "" }]);
   for (const t of f.weak) out.push([`Weak: ${t}`, { weak: f.weak.filter((x) => x !== t) }]);
   for (const t of f.resist) out.push([`Resists: ${t}`, { resist: f.resist.filter((x) => x !== t) }]);
@@ -453,7 +455,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
 
       <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Language">
         {LANGS.map(([k, n]) => (
-          <Button key={k} type="button" variant={lang === k ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={lang === k} onClick={() => (setLang(k), setScanned(null), setF((x) => ({ ...x, set: "", rarity: "" })))}>
+          <Button key={k} type="button" variant={lang === k ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={lang === k} onClick={() => (setLang(k), setScanned(null), setF((x) => ({ ...x, set: "", rarity: "", legal: "" })))}>
             {n}
           </Button>
         ))}

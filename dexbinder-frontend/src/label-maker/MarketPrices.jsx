@@ -47,12 +47,13 @@ export function loadPricing(cardId, lang = "en") {
   if (asked[key] && Date.now() - asked[key].at < FRESH) return asked[key].answer;
   const answer = fetch(`${API}${lang}/cards/${encodeURIComponent(cardId)}`)
     .then((r) => {
-      if (r.status === 404) return { tcgplayer: null, cardmarket: null, info: {} };
+      if (r.status === 404) return { tcgplayer: null, cardmarket: null, info: {}, card: null };
       if (!r.ok) throw new Error(r.status);
       // the same answer also has the card's rarity, illustrator and types (older cards are filled in with them)
       return r.json().then((c) => ({
         ...readPricing(c.pricing),
         info: { rarityName: rarityName(c.rarity), illustrator: String(c.illustrator || ""), category: String(c.category || ""), types: (c.types || []).map(String).slice(0, 2) },
+        card: c, // the whole answer, for the card text on the Details tab (CardText.jsx)
       }));
     })
     .catch((e) => {

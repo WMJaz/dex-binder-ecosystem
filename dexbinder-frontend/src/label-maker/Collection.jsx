@@ -10,6 +10,7 @@ import Lightbox from "./Lightbox";
 import { PricePage } from "./PricePage";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices, loadPricing } from "./MarketPrices";
+import { CardText, LegalTags, hasLegal, useCardText } from "./CardText";
 import { eraOf, rarityFromCode } from "./cards";
 import { SetLine } from "./SetArt";
 import { binderFilters, filterCards, sortCards } from "./SortFilter";
@@ -201,7 +202,7 @@ const addedAt = (t) => (t > 946684800000 /* after 2000: a real date, not a broke
 // The card's info: set, number, year, rarity, language, illustrator and (cards you own) when you added it.
 // Cards saved before these were kept get them from the short line ("#238/191 · 2024 · English") and the
 // rarity code; rows with nothing to say are left out.
-function CardFacts({ card, owned }) {
+function CardFacts({ card, owned, legal }) {
   const parts = String(card.s2 || "").split("·").map((p) => p.trim()).filter(Boolean);
   const facts = [
     ["Set", card.set && <SetLine setId={card.setId} lang={card.lang} name={card.set} />],
@@ -211,6 +212,7 @@ function CardFacts({ card, owned }) {
     ["Rarity", card.rarityName || rarityFromCode(card.rarity)],
     ["Language", parts.find((p) => /^(English|Japanese)$/i.test(p)) || (card.cardId ? (card.lang === "ja" ? "Japanese" : "English") : "")],
     ["Illustrator", card.illustrator],
+    ["Legal", legal],
     ["Added", owned ? addedAt(card.added) : ""],
   ].filter(([, v]) => v);
   // Same look as Find card's details: the card's name in big letters, then a plain list, no box
@@ -338,6 +340,8 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
       live = false;
     };
   }, [card.id, online]); // eslint-disable-line react-hooks/exhaustive-deps
+  // What's printed on the card and its legality, from the same TCGdex answer (CardText.jsx)
+  const cardInfo = useCardText(card.cardId, card.lang, online);
   const [view, setView] = useState("details"); // phone: which tab is on screen
   const [market, setMarket] = useState("price"); // the price page on screen: price (PriceCharting) | tcg | cm
   // A page only loads once it is on screen: on a computer the right side always shows one, on a phone after its tab
@@ -457,7 +461,8 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                 </p>
               )}
               {sale && <PriceBox card={card} binder={sale.binder} locked={lockedHere} onPrice={sale.onPrice} onCurrency={sale.onCurrency} />}
-              <CardFacts card={card} owned={!missing && !viewOnly} />
+              <CardFacts card={card} owned={!missing && !viewOnly} legal={hasLegal(cardInfo, card.lang) && <LegalTags state={cardInfo} lang={card.lang} />} />
+              <CardText state={cardInfo} />
               {viewOnly ? null : missing ? (
                 <div className="space-y-3">
                   <div className="space-y-0.5 text-sm">

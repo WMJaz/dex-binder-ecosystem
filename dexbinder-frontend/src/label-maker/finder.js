@@ -17,17 +17,25 @@ export const ENERGIES = [["Basic", "Basic"], ["Special", "Special"]];
 // TCGdex calls basic energy "Normal", and a few energy cards have no type at all: those are basic when named like one
 export const BASIC_ENERGY = /^(?:basic\s+)?(?:grass|fire|water|lightning|psychic|fighting|darkness|metal|fairy)\s+energy$|^基本.+エネルギー$/i;
 // 1 basic, 2 special, 0 not an energy card (older downloads have 0 for every basic energy)
+// Legal column: 2 Standard (and Expanded), 1 Expanded only, 0 neither, from TCGdex. Downloads made before it was
+// kept: worked out from the regulation mark and era, as TCGdex does (no banned list)
+const STANDARD_MARKS = new Set(["H", "I", "J"]);
+const EXPANDED_ERAS = new Set(["bw", "xy", "sm", "swsh", "sv", "me"]);
+const legalKind = (r, sets) =>
+  typeof r[20] === "number" ? r[20] : r[4] === 2 && energyKind(r) === 1 ? 2 : STANDARD_MARKS.has(r[11]) ? 2 : EXPANDED_ERAS.has(sets[r[0]][2]) ? 1 : 0;
 const energyKind = (r) => r[14] || (r[4] === 2 ? (BASIC_ENERGY.test(r[2]) ? 1 : 2) : 0);
 export const STAGES = [["Basic", "Basic"], ["Stage1", "Stage 1"], ["Stage2", "Stage 2"], ["MEGA", "Mega"], ["VMAX", "VMAX"], ["VSTAR", "VSTAR"], ["BREAK", "BREAK"], ["V-UNION", "V-UNION"], ["LEVEL-UP", "LV.X"], ["Baby", "Baby"], ["RESTORED", "Restored"]];
 export const SUFFIXES = [["ex", "ex"], ["EX", "EX"], ["V", "V"], ["GX", "GX"], ["TAG TEAM-GX", "TAG TEAM"], ["Prime", "Prime"], ["Legend", "LEGEND"], ["SP", "SP"]];
 export const MARKS = ["D", "E", "F", "G", "H", "I", "J"];
+// Legal in (English cards): Standard, or Expanded (which also takes every Standard card)
+export const FORMATS = [["standard", "Standard"], ["expanded", "Expanded"]];
 export const OPS = [["gte", "at least"], ["lte", "at most"], ["eq", "exactly"]];
 // db: only with the database (TCGdex can't sort or search by these)
 export const SORTS = [["new", "Newest set"], ["old", "Oldest set"], ["name", "Name A–Z"], ["name-z", "Name Z–A"], ["hp", "HP, highest", true], ["hp-low", "HP, lowest", true], ["dex", "Pokédex no.", true]];
-export const EMPTY = { name: "", cat: "", trainer: "", energy: "", types: [], stage: "", suffix: "", hpOp: "gte", hp: "", rtOp: "lte", rt: "", dex: "", set: "", rarity: "", illus: "", reg: "", weak: [], resist: [], ability: "", cost: "" };
+export const EMPTY = { name: "", cat: "", trainer: "", energy: "", types: [], stage: "", suffix: "", hpOp: "gte", hp: "", rtOp: "lte", rt: "", dex: "", set: "", rarity: "", illus: "", reg: "", legal: "", weak: [], resist: [], ability: "", cost: "" };
 const DB_ONLY = ["weak", "resist", "ability", "cost"];
 const on = (f, k) => (Array.isArray(f[k]) ? f[k].length > 0 : f[k] !== "" && f[k] != null);
-const FILTERS = ["cat", "trainer", "energy", "types", "stage", "suffix", "hp", "rt", "dex", "set", "rarity", "illus", "reg", ...DB_ONLY];
+const FILTERS = ["cat", "trainer", "energy", "types", "stage", "suffix", "hp", "rt", "dex", "set", "rarity", "illus", "reg", "legal", ...DB_ONLY];
 export const filterCount = (f) => FILTERS.filter((k) => on(f, k)).length;
 export const dbOnlyOn = (f) => DB_ONLY.some((k) => on(f, k));
 // Something to search for: a name of 2+ letters or a filter (all cards at once would be too many)
@@ -113,6 +121,7 @@ async function onlineOnce(f, lang, signal) {
   if (f.rarity) add("rarity", "eq", f.rarity);
   if (f.illus.trim()) add("illustrator", "like", f.illus.trim());
   if (f.reg) add("regulationMark", "eq", f.reg);
+  if (f.legal && lang !== "ja") q.push(`legal.${f.legal}=true`); // TCGdex takes true as it is, not "eq:true"
   const name = f.name.trim();
   let names = [null];
   let fits = () => true;
@@ -269,6 +278,7 @@ function dbOnce(db, f, species) {
       (!rarity || word("rarity", r[9]).toLowerCase() === rarity) &&
       (!illus || word("illus", r[10]).toLowerCase().includes(illus)) &&
       (!f.reg || r[11] === f.reg) &&
+      (!f.legal || lang === "ja" || legalKind(r, sets) >= (f.legal === "standard" ? 2 : 1)) &&
       (!weak.length || weak.some((t) => r[16].includes(t))) &&
       (!resist.length || resist.some((t) => r[17].includes(t))) &&
       (!f.ability || (r[4] === 0 && r[19] === (f.ability === "yes" ? 1 : 0))) &&

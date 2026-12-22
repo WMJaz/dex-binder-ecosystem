@@ -13,10 +13,13 @@ import { japaneseURL } from "./japan";
 import Scanner from "./Scanner";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices } from "./MarketPrices";
+import { CardText, LegalTags, hasLegal, useCardText } from "./CardText";
 import Lightbox from "./Lightbox";
 import { setChartingFix } from "./pricecharting";
 
 const OFFLINE = "The card search did not answer. Check your internet, or paste the link below.";
+// Find card before a card is picked: no card text to ask for
+const NO_CARD = {};
 // "Checked today", "Checked yesterday", "Checked Dec 3"
 function checkedText(t) {
   if (!t) return "";
@@ -287,6 +290,8 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const tabClass = (on) => cn("h-9 rounded-full px-1 text-[13px] font-semibold tracking-tight transition-colors", on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted");
   const MARKETS = [["price", "PriceCharting"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
 
+  // What's printed on the card and its legality: the picked card already has it (CardText.jsx)
+  const cardInfo = useCardText(chosen, chosenLang, true, pick?.card || NO_CARD);
   const facts = pick && [
     ["Set", pick.setName && <SetLine setId={pick.card.set?.id} lang={chosenLang} name={pick.setName} />],
     ["Era", eraOf(pick.card.set?.id, chosenLang)],
@@ -295,6 +300,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     ["Rarity", rarityName(pick.card.rarity)],
     ["Language", pick.language],
     ["Illustrator", pick.card.illustrator],
+    ["Legal", hasLegal(cardInfo, chosenLang) && <LegalTags state={cardInfo} lang={chosenLang} />],
   ].filter(([, v]) => v);
 
   const detailsPanel = !pick ? (
@@ -331,6 +337,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
           </dl>
         </div>
       </div>
+      <CardText state={cardInfo} />
       {have && (
         <p className="flex items-start gap-2 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground" role="status">
           <CircleCheck className="mt-0.5 size-4 shrink-0" />
