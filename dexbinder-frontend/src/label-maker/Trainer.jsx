@@ -101,7 +101,7 @@ export function TrainerField({ field, onEnter, autoFocus }) {
           autoCapitalize="off"
           spellCheck={false}
           maxLength={MAX + 5}
-          placeholder="e.g. JazCollects"
+          placeholder="e.g. PkmnTcgCollector"
           aria-invalid={Boolean(field.error)}
           aria-describedby={`${id}-hint`}
           className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
