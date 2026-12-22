@@ -191,7 +191,7 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
           </p>
         </div>
         {own && list.length > 0 && (
-          <Button variant="ghost" size="icon" className="size-11" onClick={() => setDialog("share")} aria-label="Share binder (view only)" title="Share (view only)">
+          <Button variant="ghost" size="icon" className="size-11" data-tour="binder-share" onClick={() => setDialog("share")} aria-label="Share binder (view only)" title="Share (view only)">
             <Share2 />
           </Button>
         )}
@@ -201,6 +201,7 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
             size="icon"
             className={cn("size-11", locked && "bg-gold text-[#3a2a00] hover:bg-gold/85 hover:text-[#3a2a00]")}
             onClick={() => onLock(binder.id, !locked)}
+            data-tour="binder-lock"
             aria-pressed={locked}
             aria-label={locked ? "Unlock binder" : "Lock binder"}
             title={locked ? "Locked: tap to unlock" : "Lock: no changes until unlocked"}
@@ -221,7 +222,7 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
       </div>
 
       {editable && (
-        <div className={cn("grid gap-2", sale && list.length > 0 && "grid-cols-2")}>
+        <div className={cn("grid gap-2", sale && list.length > 0 && "grid-cols-2")} data-tour="binder-add">
           <Button className="h-11 font-bold" onClick={() => setDialog("add")}>
             <Plus /> Add cards
           </Button>

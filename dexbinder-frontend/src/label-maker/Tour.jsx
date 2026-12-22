@@ -51,6 +51,13 @@ export const PAGE_TIPS = {
     { at: "add", title: "Add your cards", body: "Tap Find card to search for a card, or the camera to scan one. Every card goes into All collection." },
     { at: "new-binder", title: "Make binders", body: "Keep binders for trades, sales or favorites. Choose For Sale to put a price on each card." },
   ],
+  // My Binder with a binder open
+  binderOpen: [
+    { at: "binder-add", title: "Fill this binder", body: "Add cards picks them from your collection. In a For Sale binder, Set prices puts a price on each card." },
+    { at: "binder-share", title: "Share it", body: "Send friends or buyers a view-only link or QR code." },
+    { at: "binder-lock", title: "Lock it", body: "A locked binder can't be changed by accident. Tap it again to unlock." },
+    { at: "add", title: "Add new cards", body: "Find card and the camera add new cards to your collection, and to this binder when it's one of yours." },
+  ],
   dex: [
     { at: "dex-sets", title: "Your sets", body: "Every card you add shows up here under its set, grouped by era, with how many you have." },
     { at: "add", title: "Add cards here too", body: "Find card and the camera work on this page as well." },
@@ -59,7 +66,7 @@ export const PAGE_TIPS = {
   finder: [
     { at: "finder-search", title: "Search every card", body: "Type a card name, then use Filters for type, HP, set, rarity and more." },
     { at: "finder-scan", title: "Scan to find", body: "Point your camera at a card to see its matches." },
-    { at: "finder-offline", title: "Use it offline", body: "Download the card list once to search without internet." },
+    { at: "finder-offline", wait: true, title: "Use it offline", body: "Download the card list once to search without internet." },
   ],
   labels: [
     { at: "label-first", title: "Your labels", body: "Each one is a label. Tap it to open it, then use Find card to fill it in for you." },
@@ -109,18 +116,24 @@ function TapHand({ x, y }) {
 }
 
 // onDone("done" | "skip")
-export function Tour({ steps, onDone }) {
+export function Tour({ steps: all, onDone }) {
+  // Only the tips whose part is on this screen (an open binder has no New binder, say). A part that shows up a moment
+  // later (in the phone menu, or loaded from the internet) is still in the page, or is marked "wait".
+  const [steps] = useState(() => all.filter((s) => !s.at || s.wait || document.querySelector(`[data-tour="${s.at}"]`)));
   const [k, setK] = useState(0);
   const [box, setBox] = useState(null); // where the lit-up part is on screen
   const [tipH, setTipH] = useState(0);
   const [shake, setShake] = useState(0);
   const tip = useRef(null);
   const target = useRef(null);
-  const step = steps[k];
+  const step = steps[k] || {};
   const last = k === steps.length - 1;
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
   useBackLayer(true); // the phone's Back button skips the tour
+  useEffect(() => {
+    if (!steps.length) doneRef.current("done"); // nothing to show here
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const next = () => (k + 1 < steps.length ? setK(k + 1) : doneRef.current("done"));
   const nextRef = useRef(next);
@@ -214,6 +227,7 @@ export function Tour({ steps, onDone }) {
   const counted = steps.filter((s) => s.at);
   const n = counted.indexOf(step) + 1;
 
+  if (!steps.length) return null;
   return createPortal(
     <div className="fixed inset-0 z-[60]" data-tour-layer="">
       <div className="absolute inset-0" style={spot ? undefined : { background: DIM }} onClick={onLayer} />
