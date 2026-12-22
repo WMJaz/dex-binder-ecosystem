@@ -1,5 +1,6 @@
 import { STYLES } from "./label";
 import { JA_MORE, JA_SETS, KNOWN_JA, englishName, japaneseURL, loadSpecies, matchSpecies } from "./japan";
+import { chartingFix, chartingSure, chartingURL } from "./pricecharting";
 
 // TCGdex has some Scarlet & Violet pictures it does not list. A wrong guess just shows "No picture".
 const jaPicture = (c) => c.image || (/^SV/.test(c.id) && !/^SV-P/.test(c.id) ? `https://assets.tcgdex.net/ja/SV/${setIdOf(c)}/${c.localId}` : "");
@@ -88,13 +89,6 @@ export function markSeen(lang,ids){
   writeNew({seen:{...kept.seen,[lang]:[...new Set([...seen,...ids])]}});
 }
 export const checkedAt=(lang)=>Number(readNew().checked?.[lang])||0;
-// PriceCharting's address: /game/pokemon-<set>/<card name>-<number>
-const slug=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9&'’]+/g,"-").replace(/^-+|-+$/g,"");
-const SETSLUG={"151":"scarlet-&-violet-151"};
-function chartingURL(c){
-  const set=/promo/i.test(c.set.name)?"promo":(SETSLUG[c.set.name]||slug(c.set.name));
-  return `https://www.pricecharting.com/game/pokemon-${set}/${slug(c.name)}-${num(c.localId).toLowerCase()}`;
-}
 
 // Returns {list, found}. A set or a rarity on its own is enough to search.
 export async function searchCards(text,set,rarity,lang="en"){
@@ -141,12 +135,14 @@ export async function loadCard(id,lang="en"){
 // loadCard's answer from a card (TCGdex's shape) that is already known, e.g. from Advance Finder's database.
 // pokemon: the English name of a Japanese Pokémon card ("" when not known: the name stays Japanese)
 export function pickOf(card,year,lang,pokemon=""){
-  if(lang!=="ja")return {card,year,name:card.name,setName:card.set.name,language:"English",url:chartingURL(card)};
+  if(lang!=="ja")return {card,year,name:card.name,setName:card.set.name,language:"English",url:chartingURL(card),sure:chartingSure(card)};
   // Trainer and Energy cards have no Pokédex number: the name stays Japanese until the user types it in English
   const name=pokemon?englishName(card.name,pokemon):card.name;
   // A new set's PriceCharting link is a search until the set gets its PriceCharting name (japaneseURL)
-  return {card,year,name,needsName:!pokemon,setName:jaName(card.set.id)?.[0]||card.set.name,language:"Japanese",
-    searchLink:!jaName(card.set.id)?.[1],url:pokemon?japaneseURL(card.set.id,name,num(card.localId)):""};
+  const fixed=chartingFix(card.id); // a page fixed by hand for this card
+  return {card,year,name,needsName:!pokemon&&!fixed,setName:jaName(card.set.id)?.[0]||card.set.name,language:"Japanese",
+    searchLink:!fixed&&!jaName(card.set.id)?.[1],sure:Boolean(fixed||jaName(card.set.id)?.[1]),
+    url:fixed||(pokemon?japaneseURL(card.set.id,name,num(card.localId)):"")};
 }
 // Every card of one set, for My Dex (to show the ones you are missing)
 const sets={};

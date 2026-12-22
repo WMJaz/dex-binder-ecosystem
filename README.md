@@ -24,6 +24,11 @@ A personal cert-lookup style app for ungraded Pokémon cards.
 - `docs/ja-sets.json` English names for Japanese sets released after the last build. Edit it straight on GitHub
   (no build): Find card picks it up the next time it opens. New Japanese sets show up in Find card on their own,
   with their Japanese name, until they get a line here
+- `docs/pc-sets.json` PriceCharting fixes for English sets, added to the list in
+  `dexbinder-frontend/src/label-maker/pricecharting.js` without a build. Use it when a set's PriceCharting page is
+  wrong: `"sets": { "<TCGdex set id>": "<PriceCharting set>" }` (the part after `/game/pokemon-`), and for cards
+  numbered differently `"cards": { "<TCGdex set id>": { "<TCGdex number>": "<PriceCharting number>" } }`
+  (or `["<number>", "<card name part>"]` when the name differs too). The app reads it once per visit
 
 ## Run it
 

@@ -13,6 +13,7 @@ import Scanner from "./Scanner";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices } from "./MarketPrices";
 import Lightbox from "./Lightbox";
+import { setChartingFix } from "./pricecharting";
 
 const OFFLINE = "The card search did not answer. Check your internet, or paste the link below.";
 // "Checked today", "Checked yesterday", "Checked Dec 3"
@@ -262,6 +263,8 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     if (own.trim() ? !link.url : !pick) return setMessage(link.msg || "Pick a card first.");
     // img is cleared when there is no picture, so an older card's picture does not stay
     const details = pick ? cardDetails(pick, typedName) : { img: "" };
+    // a page pasted for a picked card is kept for that card: it shows again next time (pricecharting.js)
+    if (own.trim() && pick && link.url) setChartingFix(pick.card.id, link.url);
     if (!collect) return onUse({ ...details, link: link.url || "" });
     // My Collection: add it, say so, and get ready for the next card
     const entry = collect.add({ ...details, link: link.url || "" });

@@ -9,6 +9,7 @@
 // binder is switched back to Collection (hidden), so switching back brings them back.
 //
 // "All collection" is not stored: it is simply every card. My Dex is worked out from the cards, grouped by set.
+import { upToDateLink } from "./pricecharting";
 
 const KEY = "dexCollection";
 export const ALL = "all";
@@ -25,7 +26,8 @@ function cleanCard(c) {
     id: text(c.id) || newId(),
     cardId: text(c.cardId), setId: text(c.setId), lang: c.lang === "ja" ? "ja" : "en",
     name: text(c.name), set: text(c.set), number: text(c.number), setCount: Math.max(0, Math.floor(+c.setCount) || 0),
-    s2: text(c.s2), img: text(c.img), link: text(c.link), rarity: text(c.rarity), style: text(c.style),
+    // a link the app made with an older rule is brought up to date (pricecharting.js); one pasted by hand stays
+    s2: text(c.s2), img: text(c.img), link: text(upToDateLink({ lang: c.lang, setId: text(c.setId), cardId: text(c.cardId), name: text(c.name), set: text(c.set), number: text(c.number), link: text(c.link) })), rarity: text(c.rarity), style: text(c.style),
     // Card info shown in the card window (older cards fill these in the first time they are opened online)
     rarityName: text(c.rarityName), year: text(c.year), illustrator: text(c.illustrator),
     // For Sort and filter. Empty until known (older cards are filled in while online, see App)

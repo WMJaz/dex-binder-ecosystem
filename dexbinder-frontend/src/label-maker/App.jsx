@@ -28,6 +28,7 @@ import { labelHTML } from "./label";
 import { cardDetails, loadCard } from "./cards";
 import { loadPricing } from "./MarketPrices";
 import { PAGE_TIPS, Tour, loadTourSeen, saveTourSeen, welcomeSteps } from "./Tour";
+import { chartingFix, refreshPcSets } from "./pricecharting";
 
 const SAMPLES = [
   { name: "Pikachu ex", s1: "Surging Sparks", s2: "#238/191 · 2024 · English", big: "", small: "", rarity: "sir", note: "Ungraded", style: "lightning", qty: 1 },
@@ -170,6 +171,10 @@ export default function App() {
   const update = useUpdate(online); // a newer version of the app is ready
   const [offlineInfo, setOfflineInfo] = useState(false);
   // The guided tour (Tour.jsx): which tours were seen, and the one on screen ({ key, page })
+  // PriceCharting's set list from the site, newer than this build (pricecharting.js): asked once, in the background
+  useEffect(() => {
+    if (navigator.onLine) refreshPcSets();
+  }, []);
   const [tourSeen, setTourSeen] = useState(loadTourSeen);
   const [tour, setTour] = useState(null);
   useEffect(() => saveTourSeen(tourSeen), [tourSeen]);
@@ -491,7 +496,7 @@ export default function App() {
     return {
       card: {
         id: base.cardId, cardId: base.cardId, setId: base.setId || d?.setId || "", lang: base.lang, name: d?.name || base.name, set: d?.s1 || base.set, s2: d?.s2 || `#${base.number}`, img: d?.img || base.img,
-        number: base.number, link: d?.link || "", qty: 0, rarity: d?.rarity || "", rarityName: d?.rarityName || "", year: d?.year || "", illustrator: d?.illustrator || "",
+        number: base.number, link: chartingFix(base.cardId) || d?.link || "", qty: 0, rarity: d?.rarity || "", rarityName: d?.rarityName || "", year: d?.year || "", illustrator: d?.illustrator || "",
         category: d?.category || "", types: d?.types || [],
       },
       missing: {
@@ -879,6 +884,7 @@ export default function App() {
           missing={missingCard.missing}
           online={online}
           onClose={() => setMissingOpen(null)}
+          onLink={(link) => setMissingOpen((m) => m && { ...m, details: m.details && { ...m.details, link } })}
           onLabel={() => {
             insert({ ...blank(), ...missingOpen.details });
             setMissingOpen(null);
@@ -906,6 +912,7 @@ export default function App() {
           onClose={() => setCardOpen(null)}
           onQty={(qty) => updateCard(openCard.id, { qty })}
           onInfo={(patch) => updateCard(openCard.id, patch)}
+          onLink={(link) => updateCard(openCard.id, { link })}
           onBinder={(binder, on) => putInBinder(binder, [openCard.id], on)}
           onLabel={() => makeLabel(openCard)}
           onRemove={() => removeCard(openCard.id)}

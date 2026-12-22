@@ -14,6 +14,8 @@ import { eraOf, rarityFromCode } from "./cards";
 import { SetLine } from "./SetArt";
 import { binderFilters, filterCards, sortCards } from "./SortFilter";
 import { PriceBox, TypePicker } from "./ForSale";
+import { cardLink } from "./label";
+import { chartingSearch, chartingSure, chartingURL, setChartingFix } from "./pricecharting";
 
 // A card's picture with a loading shimmer. No picture (or a broken one) shows the name instead.
 // faded: a card you don't own (My Dex). Only the picture is faded, so its loading spinner still shows clearly
@@ -263,8 +265,60 @@ function PriceChartingOffline() {
 // sale: opened from a For Sale binder: { binder, onPrice(price | null), onCurrency } (its price box, ForSale.jsx).
 // lockedHere: opened from a locked binder: no copies buttons, price editing or taking it out.
 // viewOnly: someone else's shared binder ({ copies: show the number }): only the card, its price and the price tabs.
-export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, online = true, missing, note, sale, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo }) {
+// "Open in browser": the card's page, or a PriceCharting search when the app isn't sure of the address
+// (a set PriceCharting names in its own way, or one newer than the app's list). A page fixed by hand is sure.
+function browserLink(card, link) {
+  if (/search-products/.test(link)) return link;
+  if (card.lang === "ja" || !card.setId) return link;
+  const c = { id: card.cardId, name: card.name, localId: card.number, set: { id: card.setId, name: card.set } };
+  return link !== chartingURL(c) || chartingSure(c) ? link : chartingSearch(card.name, card.number, card.set);
+}
+
+// The box for a card's right PriceCharting page: search for it there, copy its link, paste it here
+function FixLink({ card, onCancel, onSave }) {
+  const [value, setValue] = useState("");
+  const [msg, setMsg] = useState("");
+  const save = () => {
+    const r = cardLink(value);
+    if (!r.url) return setMsg(r.msg || "Paste the card's link first.");
+    onSave(r.url);
+  };
+  return (
+    <div className="m-auto w-full max-w-sm space-y-3 p-5 text-sm">
+      <p className="text-base font-extrabold">Show the right PriceCharting page</p>
+      <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
+        <li>Find your card on PriceCharting.</li>
+        <li>Open it, copy its link, and paste it here.</li>
+      </ol>
+      <Button asChild variant="secondary" className="h-11 w-full font-bold">
+        <a href={chartingSearch(card.name, card.number, card.set)} target="_blank" rel="noreferrer">
+          <Search /> Find it on PriceCharting
+        </a>
+      </Button>
+      <Field
+        label="The card's PriceCharting link"
+        type="url"
+        inputMode="url"
+        value={value}
+        onChange={(e) => (setValue(e.target.value), setMsg(""))}
+        placeholder="https://www.pricecharting.com/game/…"
+        error={msg}
+      />
+      <p className="text-xs text-muted-foreground">The app remembers it for this card.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="outline" className="h-11" onClick={onCancel}>Cancel</Button>
+        <Button className="h-11 font-bold" onClick={save}>Save</Button>
+      </div>
+    </div>
+  );
+}
+
+export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, online = true, missing, note, sale, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo, onLink }) {
   const [confirm, setConfirm] = useState(false);
+  // "Wrong card? Fix it": the right PriceCharting page, pasted by hand (kept for this card in this browser)
+  const [fixing, setFixing] = useState(false);
+  const [fixed, setFixed] = useState("");
+  const link = fixed || card.link;
   const [zoom, setZoom] = useState(false);
   // A card saved before rarity names and illustrators were kept: look them up once (the same answer the
   // TCGplayer and Cardmarket tabs use) and save them with the card
@@ -483,21 +537,40 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
               <div className="relative min-h-0 flex-1"><TabLoading /></div>
             ) : !online && (card.link || missing) ? (
               <PriceChartingOffline />
-            ) : !card.link ? (
-              <p className="m-auto max-w-xs p-6 text-center text-sm text-muted-foreground">
-                {missing || viewOnly ? "No PriceCharting page for this card." : "No PriceCharting page for this card. Cards found with Find card get one."}
-              </p>
+            ) : fixing ? (
+              <FixLink card={card} onCancel={() => setFixing(false)} onSave={(url) => {
+                if (card.cardId) setChartingFix(card.cardId, url);
+                setFixed(url);
+                onLink?.(url);
+                setFixing(false);
+              }} />
+            ) : !link ? (
+              <div className="m-auto max-w-xs space-y-3 p-6 text-center text-sm text-muted-foreground">
+                <p>{missing || viewOnly ? "No PriceCharting page for this card." : "No PriceCharting page for this card. Cards found with Find card get one."}</p>
+                {!viewOnly && card.name && (
+                  <Button variant="secondary" className="h-11 font-bold" onClick={() => setFixing(true)}>
+                    Add its PriceCharting page
+                  </Button>
+                )}
+              </div>
             ) : (
               <>
-                <div className="min-h-0 flex-1">{seen && <PricePage url={card.link} />}</div>
-                <a
-                  href={card.link}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex min-h-10 shrink-0 items-center justify-end gap-1 border-t px-4 text-sm font-semibold text-primary underline-offset-4 hover:underline"
-                >
-                  Open in browser <ExternalLink className="size-3.5" />
-                </a>
+                <div className="min-h-0 flex-1">{seen && <PricePage url={link} />}</div>
+                <div className="flex min-h-10 shrink-0 items-center justify-between gap-3 border-t px-4">
+                  {viewOnly ? <span /> : (
+                    <button type="button" onClick={() => setFixing(true)} className="py-2 text-sm font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                      Wrong card? Fix it
+                    </button>
+                  )}
+                  <a
+                    href={browserLink(card, link)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-1 py-2 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+                  >
+                    Open in browser <ExternalLink className="size-3.5" />
+                  </a>
+                </div>
               </>
             )}
             </div>
