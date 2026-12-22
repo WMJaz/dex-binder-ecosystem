@@ -18,10 +18,13 @@ function stored() {
 }
 const valid = (v) => typeof v === "string" && /^[A-Za-z0-9:.-]{1,12}$/.test(v);
 let index = null; // "SCR" → ["sv07"], "BRS" → ["swsh9", "swsh9tg"]
+let merged = null; // the build's list and the learned codes together, made once (a search asks for every card)
 function codes() {
-  const all = { ...BUILT };
-  for (const [id, v] of Object.entries(stored())) if (valid(v)) all[id] = v;
-  return all;
+  if (!merged) {
+    merged = { ...BUILT };
+    for (const [id, v] of Object.entries(stored())) if (valid(v)) merged[id] = v;
+  }
+  return merged;
 }
 // The code printed on the card, or "" when not known
 export function setCode(lang, setId) {
@@ -57,6 +60,7 @@ export async function refreshSetCodes() {
     const keep = Object.fromEntries(Object.entries(en).filter(([id, v]) => valid(v) && BUILT[id] !== v));
     learned = keep;
     index = null;
+    merged = null;
     localStorage.setItem(KEY, JSON.stringify(keep));
   } catch {
     /* offline or not there yet: the built list */

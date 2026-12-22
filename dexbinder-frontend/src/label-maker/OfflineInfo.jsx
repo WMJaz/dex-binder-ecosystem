@@ -6,24 +6,34 @@ import { checkForUpdate } from "./update";
 import { allowLeave } from "./back";
 
 const OFFLINE = [
-  "My Binder and My Dex: your cards, copies and binders",
-  "Sort and filter",
+  "My Binder and My Dex: your cards, copies, versions and binders",
+  "Changing a card's version",
+  "Sort and filter, including Version",
+  "My Dex sets and the master set count",
+  "A set's All and Missing, for sets you opened before",
+  "Card details you opened before: card text, legality, number, year, rarity and prices (as they were then)",
+  "Advance Finder search, filters and set codes (e.g. SCR 111), after you download the card database",
+  "Scan, after it has been downloaded once",
   "For Sale binders: prices, Set prices and locking",
   "Sharing a binder as a link or QR code (sending it needs internet)",
-  "Slab Label Maker: add, edit, copy and remove labels",
+  "Slab Label Maker: add, edit, copy and remove labels, with set code and version lines",
   "Preview and Print",
   "Backup: save, send and restore",
-  "Card pictures, sets and prices you opened before while online",
+  "Trainer name, dark mode and the guided tours",
+  "Card pictures you've seen before",
 ];
 const ONLINE = [
-  "Find card and Scan (adding new cards)",
+  "Find card (searching for new cards)",
+  "Scan the first time (it downloads the scanner)",
+  "Advance Finder without the card database, and downloading or updating it",
+  "Card details, card text and legality of cards you haven't opened before",
+  "New TCGplayer and Cardmarket prices, and the market price when you set a price",
   "The PriceCharting page of a card",
-  "TCGplayer and Cardmarket prices, and the market price when you set a price",
-  "A set's missing cards (All and Missing), unless you opened that set before",
+  "A set's All and Missing, the first time you open that set",
   "Share as pictures",
   "Opening a binder someone shared with you",
   "Check for new sets",
-  "Card pictures and sets you haven't opened before",
+  "Card pictures you haven't seen before",
   "Updates to the app",
 ];
 

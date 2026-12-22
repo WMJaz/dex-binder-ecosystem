@@ -154,7 +154,7 @@ function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
       </Card>
       {group.setId ? (
         <div className="flex items-center gap-3 sm:justify-center">
-          <div className="grid max-w-sm flex-1 grid-cols-3 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Show" data-tour="set-show">
+          <div className="grid flex-1 grid-cols-3 gap-1 rounded-lg bg-muted p-1 sm:max-w-sm" role="group" aria-label="Show" data-tour="set-show">
             {SHOW.map(([v, name]) => (
               <Button key={v} type="button" variant={show === v ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={show === v} onClick={() => setShow(v)}>
                 {name}

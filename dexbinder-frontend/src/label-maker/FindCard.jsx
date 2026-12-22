@@ -15,7 +15,7 @@ import { TabLoading } from "./LoadingScreen";
 import { MarketPrices } from "./MarketPrices";
 import { CardText, LegalTags, useCardText } from "./CardText";
 import { VersionChips } from "./VersionPicker";
-import { commonVersion, versionsOf } from "./versions";
+import { commonVersion, versionName, versionsOf } from "./versions";
 import Lightbox from "./Lightbox";
 import { chartingFix, setChartingFix, versionLink } from "./pricecharting";
 
@@ -277,7 +277,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     if (!collect) return onUse({ ...details, link: link.url || "" });
     // My Collection: add it, say so, and get ready for the next card
     const entry = collect.add({ ...details, link: link.url || "" });
-    setAdded({ name: entry.name, qty: entry.qty });
+    setAdded({ name: entry.name, qty: entry.qty, version: versionName(entry.version) });
     if (scan) scanAgain();
     else back();
   };
@@ -391,6 +391,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
               <CircleCheck className="size-4 shrink-0" />
               <span className="min-w-0 truncate">
                 Added {added.name}
+                {added.version ? ` (${added.version})` : ""}
                 {collect?.binder ? ` to ${collect.binder}` : ""} · you have {added.qty}
               </span>
             </p>
@@ -418,14 +419,14 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
               {unnamed.length ? (
                 <>
                   <optgroup label="New, English name coming">
-                    {unnamed.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    {unnamed.map((s) => <option key={s.id} value={s.id}>{withCode(s.name, lang, s.id)}</option>)}
                   </optgroup>
                   <optgroup label="All Japanese sets">
-                    {lists.sets.filter((s) => !s.unnamed).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    {lists.sets.filter((s) => !s.unnamed).map((s) => <option key={s.id} value={s.id}>{withCode(s.name, lang, s.id)}</option>)}
                   </optgroup>
                 </>
               ) : (
-                lists?.sets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)
+                lists?.sets.map((s) => <option key={s.id} value={s.id}>{withCode(s.name, lang, s.id)}</option>)
               )}
             </Select>
             <Select aria-label="Rarity" value={rarity} onChange={(e) => { setRarity(e.target.value); search({ rarity: e.target.value }); }}>

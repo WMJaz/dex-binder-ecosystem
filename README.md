@@ -22,7 +22,13 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     `tools/finder-db.mjs`, run weekly by `.github/workflows/finder-db.yml` (only new or recent sets are asked again).
     The same job writes `docs/finder/set-codes.json`, the official set codes ("SCR") of English sets, so new sets'
     codes reach the app without a build (`setcodes.js`; every search reads "SCR 111", labels can show the code).
-    Each English card row also keeps whether it is Standard or Expanded legal, from TCGdex, refreshed every week
+    Each English card row also keeps whether it is Standard or Expanded legal, from TCGdex, refreshed every week.
+    It also writes one small file per set (`docs/finder/sets/<lang>/<setId>.json`, by `tools/set-files.mjs`):
+    each card's rarity, illustrator, regulation mark and legality, so cards never opened still show them
+  - Card details (`cardstore.js`): each card opened (its card text, legality, versions and prices) and each set's
+    card list and small file are kept in the browser (IndexedDB, `dexCardInfo`), so they show at once and offline.
+    When online, old copies are asked again in the background (cards after 6 hours, sets after a day). Not in
+    backups: it can always be asked again
   It is built from `dexbinder-frontend/src/label-maker/`, so do not edit it by hand:
   `npm run dev:labels` to work on it, `npm run build:labels` to rebuild it
 - `docs/sw.js`, `docs/manifest.webmanifest` and the icons make it work offline and installable. They are copied
