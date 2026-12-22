@@ -108,13 +108,13 @@ export function sortCards(list, sort, recency = (c) => c.added) {
 export const binderFilters = (f) => (f.lang ? 1 : 0) + (f.cat ? 1 : 0) + f.types.length + (f.rarity ? 1 : 0) + (f.dupes ? 1 : 0);
 
 // ---- Sets (My Dex). The list comes in newest-set order already.
-const done = (g) => g.total > 0 && g.cards.length >= g.total;
+const done = (g) => g.total > 0 && g.have >= g.total;
 export function filterSets(sets, f) {
   return sets.filter((g) => (!f.lang || g.lang === f.lang) && (!f.progress || (f.progress === "done") === done(g)));
 }
 export function sortSets(sets, sort) {
   const out = [...sets];
-  const pct = (g) => (g.total ? g.cards.length / g.total : -1);
+  const pct = (g) => (g.total ? g.have / g.total : -1);
   if (sort === "complete") return out.sort((a, b) => pct(b) - pct(a));
   if (sort === "name") return out.sort((a, b) => a.name.localeCompare(b.name));
   if (sort === "recent") return out.sort((a, b) => b.last - a.last);

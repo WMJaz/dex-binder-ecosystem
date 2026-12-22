@@ -2,7 +2,9 @@
 // after "#view=" (the part after # is never sent to the website). It is a snapshot: changes need a new link.
 // Only each card's id, copies and price go in; the viewer looks the cards up on TCGdex. Cards typed by hand carry
 // their name, set and number. Japanese cards carry the name you gave them (Trainer cards have no English one).
+// A card's version (versions.js) rides on its id: "sv07-111|reverse"; links made before versions have none.
 import { CURRENCIES } from "./collection";
+import { cleanVersion } from "./versions";
 
 export const VIEW = "#view=";
 export const isShareLink = () => location.hash.startsWith(VIEW);
@@ -27,9 +29,11 @@ export async function shareLink(binder, cards, { prices, copies, contact, traine
   const x = cards.slice(0, MAX_CARDS).map((c) => {
     const price = sale && typeof binder.prices?.[c.id] === "number" ? binder.prices[c.id] : null;
     const qty = copies ? c.qty : 1;
-    if (!c.cardId) return ["", qty, price, c.name, c.set, c.number];
-    if (c.lang === "ja") return [`ja:${c.cardId}`, qty, price, c.name];
-    return price !== null ? [c.cardId, qty, price] : qty > 1 ? [c.cardId, qty] : [c.cardId];
+    const v = c.version ? `|${c.version}` : "";
+    if (!c.cardId) return [v, qty, price, c.name, c.set, c.number];
+    if (c.lang === "ja") return [`ja:${c.cardId}${v}`, qty, price, c.name];
+    const id = `${c.cardId}${v}`;
+    return price !== null ? [id, qty, price] : qty > 1 ? [id, qty] : [id];
   });
   const data = { v: 1, n: binder.name, t: trainer || "", s: sale ? 1 : 0, c: binder.currency || "$", d: Date.now(), m: contact || "", q: copies ? 1 : 0, x };
   const bytes = new TextEncoder().encode(JSON.stringify(data));
@@ -49,10 +53,12 @@ export async function readShare(hash = location.hash) {
   const d = JSON.parse(new TextDecoder().decode(bytes));
   if (!d || d.v !== 1 || !Array.isArray(d.x)) throw new Error("not a share link");
   const cards = d.x.slice(0, MAX_CARDS).filter(Array.isArray).map((e, i) => {
-    const [id, qty, price, name, set, number] = e;
-    const ja = typeof id === "string" && id.startsWith("ja:");
-    const cardId = typeof id === "string" ? id.replace(/^ja:/, "") : "";
+    const [full, qty, price, name, set, number] = e;
+    const [id, version = ""] = typeof full === "string" ? [full.slice(0, (full + "|").indexOf("|")), full.slice((full + "|").indexOf("|") + 1)] : [""];
+    const ja = id.startsWith("ja:");
+    const cardId = id.replace(/^ja:/, "");
     return {
+      version: cleanVersion(version),
       key: `v${i}`,
       cardId: /^[\w.+-]{1,40}$/.test(cardId) ? cardId : "",
       lang: ja ? "ja" : "en",

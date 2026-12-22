@@ -14,7 +14,7 @@ import Preview from "./Preview";
 import { CardSheet, SearchBar } from "./Collection";
 import Finder from "./Finder";
 import { FilterChips, SortFilterButton, SortFilterSheet, binderFilters, dexFilters, filterCards, filterSets, rarityOf, useSortFilter } from "./SortFilter";
-import { ALL, addCard, cardFromLabel, dexSets, loadCollection, matchCard, mergeCollection, newId as entryId, readSaved, sameCard, saveCollection } from "./collection";
+import { ALL, addCard, cardFromLabel, copiesOf, dexSets, loadCollection, matchCard, mergeCollection, newId as entryId, readSaved, saveCollection } from "./collection";
 import BackupDialog from "./BackupDialog";
 import { OfflineInfo, StatusBar, useOnline, useUpdate } from "./OfflineInfo";
 import { NavList, SideMenu } from "./SideMenu";
@@ -333,7 +333,7 @@ export default function App() {
   // ---- My collection (My Binder and My Dex). Saved in this browser only.
   const owned = (it) => {
     const card = cardFromLabel(it);
-    return card.name ? collection.cards.find((c) => sameCard(c, card))?.qty || 0 : 0;
+    return card.name ? copiesOf(collection, card).qty : 0; // every version
   };
   // A label's card goes into All collection, and My Dex sorts it into its set
   const collect = (it) => {
@@ -489,7 +489,7 @@ export default function App() {
     colRef.current = next;
     setCollection(next);
     keepData();
-    const have = next.cards.filter((c) => c.setId === entry.setId && c.lang === entry.lang).length;
+    const have = new Set(next.cards.filter((c) => c.setId === entry.setId && c.lang === entry.lang).map((c) => c.cardId)).size;
     const total = missingOpen.base.setCount || entry.setCount;
     setMissingOpen(null);
     setCardOpen({ id: entry.id, note: `Added to your collection${total ? ` · ${have}/${total}` : ""}` }); // now the owned view
@@ -497,7 +497,7 @@ export default function App() {
   const missingCard = (() => {
     if (!missingOpen) return null;
     const { base, details: d } = missingOpen;
-    const have = collection.cards.filter((c) => c.setId === base.setId && c.lang === base.lang).length;
+    const have = new Set(collection.cards.filter((c) => c.setId === base.setId && c.lang === base.lang).map((c) => c.cardId)).size;
     return {
       card: {
         id: base.cardId, cardId: base.cardId, setId: base.setId || d?.setId || "", lang: base.lang, name: d?.name || base.name, set: d?.s1 || base.set, s2: d?.s2 || `#${base.number}`, img: d?.img || base.img,
@@ -527,8 +527,10 @@ export default function App() {
 
   // Find card's Details: how many of a card you have, and in which of your binders
   const ownedOf = (details) => {
-    const c = collection.cards.find((x) => sameCard(x, details));
-    return c ? { qty: c.qty, binders: collection.binders.filter((b) => b.cards.includes(c.id)).map((b) => b.name) } : null;
+    // every version of the card: copies added up, and the binders any of them are in
+    const { qty, entries } = copiesOf(collection, details);
+    const ids = new Set(entries.map((c) => c.id));
+    return qty ? { qty, binders: collection.binders.filter((b) => b.cards.some((id) => ids.has(id))).map((b) => b.name) } : null;
   };
 
   // ---- Backup. Once you have a collection that changed since the last backup, the Backup button gets a red dot

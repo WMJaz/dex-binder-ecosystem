@@ -51,7 +51,7 @@ function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
   const [show, setShow] = useState("have"); // have: your cards; all: the whole set; missing: only the ones you lack
   const missing = show !== "have";
   const [full, setFull] = useState({ state: "idle", list: [] });
-  const have = group.cards.length;
+  const have = group.have; // different cards: two versions of one card count once
 
   useEffect(() => {
     if (!missing || !group.setId || full.state === "ok") return;
@@ -67,15 +67,17 @@ function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
 
   const total = full.state === "ok" ? Math.max(full.list.length, group.total) : group.total;
 
-  // The whole set in order, your own copy in place of each card you have
+  // The whole set in order, your own copies in place of each card you have (each version of it)
   let grid = group.cards.map((c) => ({ card: c }));
   if (missing && full.state === "ok") {
-    const mine = new Map(group.cards.map((c) => [c.cardId, c]));
+    const mine = new Map();
+    for (const c of group.cards) mine.set(c.cardId, [...(mine.get(c.cardId) || []), c]);
     const placed = new Set();
-    grid = full.list.map((s) => {
-      const c = mine.get(s.cardId);
-      if (c) placed.add(c.id);
-      return c ? { card: c } : { card: { ...s, id: s.cardId, qty: 1 }, missing: true };
+    grid = full.list.flatMap((s) => {
+      const own = mine.get(s.cardId);
+      if (!own) return [{ card: { ...s, id: s.cardId, qty: 1 }, missing: true }];
+      own.forEach((c) => placed.add(c.id));
+      return own.map((c) => ({ card: c }));
     });
     grid.push(...group.cards.filter((c) => !placed.has(c.id)).map((c) => ({ card: c })));
   }
@@ -181,10 +183,10 @@ export default function MyDex({ collection, query = "", filters, open, setOpen, 
                       <span className="truncate font-bold">{g.name}</span>
                       {g.lang === "ja" && <span className="shrink-0 text-[10px] font-bold text-muted-foreground">JP</span>}
                       <span className="ml-auto shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
-                        {g.total ? `${g.cards.length}/${g.total}` : plural(g.cards.length, "card")}
+                        {g.total ? `${g.have}/${g.total}` : plural(g.have, "card")}
                       </span>
                     </span>
-                    {g.total > 0 && <Progress have={g.cards.length} total={g.total} />}
+                    {g.total > 0 && <Progress have={g.have} total={g.total} />}
                   </span>
                   <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
                 </button>

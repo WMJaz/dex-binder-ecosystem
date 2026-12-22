@@ -1,7 +1,9 @@
 // My collection: every card you own, and the binders you make. Saved only in this browser (localStorage).
 //
 // { cards:   [{ id, cardId, setId, lang, name, set, number, setCount, s2, img, link, rarity, style, qty, added,
-//              rarityName, year, illustrator, category ("Pokemon" | "Trainer" | "Energy"), types (["Fire"]) }],
+//              rarityName, year, illustrator, category ("Pokemon" | "Trainer" | "Energy"), types (["Fire"]),
+//              version (versions.js: "" not set, "reverse", "holo+set-logo"…) }],
+//   Each version of a card is its own entry, with its own copies: one Holo and two Reverse holo are two entries.
 //   binders: [{ id, name, cards: [card entry ids], created,
 //              type: "collection" | "sale" (For Sale), currency: "$", prices: { card entry id: price },
 //              locked (true: its cards, prices and name can't be changed until it is unlocked) }] }
@@ -11,6 +13,7 @@
 // "All collection" is not stored: it is simply every card. My Dex is worked out from the cards, grouped by set.
 import { upToDateLink } from "./pricecharting";
 import { meantAsCode, setCode, setsOfCode } from "./setcodes";
+import { cleanVersion } from "./versions";
 
 const KEY = "dexCollection";
 export const ALL = "all";
@@ -33,6 +36,7 @@ function cleanCard(c) {
     rarityName: text(c.rarityName), year: text(c.year), illustrator: text(c.illustrator),
     // For Sort and filter. Empty until known (older cards are filled in while online, see App)
     category: text(c.category), types: listOf(c.types),
+    version: cleanVersion(c.version),
     qty: Math.max(1, Math.min(999, Math.floor(+c.qty) || 1)),
     added: +c.added || Date.now(),
   };
@@ -123,13 +127,47 @@ export function cardFromLabel(it) {
     img: text(it.img), link: text(it.link), rarity: text(it.rarity), style: text(it.style),
     rarityName: text(it.rarityName), year: text(it.year), illustrator: text(it.illustrator),
     category: text(it.category), types: listOf(it.types),
+    version: cleanVersion(it.version),
   };
 }
 
-// Same card: the database id when both have one, otherwise the name, set and number typed on the label
-export function sameCard(a, b) {
+// Same card, any version: the database id when both have one, otherwise the name, set and number typed on the label
+export function sameCardAnyVersion(a, b) {
   if (a.cardId && b.cardId) return a.cardId === b.cardId && a.lang === b.lang;
   return norm(a.name) === norm(b.name) && norm(a.set) === norm(b.set) && norm(a.number) === norm(b.number);
+}
+// Same card and same version: the same entry in your collection
+export const sameCard = (a, b) => sameCardAnyVersion(a, b) && (a.version || "") === (b.version || "");
+// Copies of a card in every version, and how many of each: { qty, entries }
+export function copiesOf(collection, card) {
+  const entries = collection.cards.filter((c) => sameCardAnyVersion(c, card));
+  return { qty: entries.reduce((n, c) => n + c.qty, 0), entries };
+}
+
+// A card's version changed. When you already have that card in that version, the two entries become one: copies
+// added up (at most 999), binders and For Sale prices kept (the other entry's price wins where both have one).
+export function setVersion(collection, id, version) {
+  const entry = collection.cards.find((c) => c.id === id);
+  const key = cleanVersion(version);
+  if (!entry || (entry.version || "") === key) return { collection, id };
+  const changed = { ...entry, version: key };
+  const twin = collection.cards.find((c) => c.id !== id && sameCard(c, changed));
+  if (!twin) return { collection: { ...collection, cards: collection.cards.map((c) => (c.id === id ? changed : c)) }, id };
+  const joined = { ...twin, qty: Math.min(999, twin.qty + entry.qty), added: Math.min(twin.added, entry.added), img: twin.img || entry.img, link: twin.link || entry.link };
+  return {
+    collection: {
+      cards: collection.cards.filter((c) => c.id !== id).map((c) => (c.id === twin.id ? joined : c)),
+      binders: collection.binders.map((b) => {
+        if (!b.cards.includes(id)) return b;
+        const prices = { ...(b.prices || {}) };
+        if (id in prices && !(twin.id in prices)) prices[twin.id] = prices[id];
+        delete prices[id];
+        return { ...b, cards: [...new Set(b.cards.map((x) => (x === id ? twin.id : x)))], prices };
+      }),
+    },
+    id: twin.id,
+    joined: true,
+  };
 }
 
 // Adding a card you already have counts one more copy
@@ -168,21 +206,30 @@ export function matchCard(card, query) {
   });
 }
 
-export const byNumber = (a, b) => (a.number || "~").localeCompare(b.number || "~", undefined, { numeric: true }) || a.name.localeCompare(b.name);
+export const byNumber = (a, b) =>
+  (a.number || "~").localeCompare(b.number || "~", undefined, { numeric: true }) || a.name.localeCompare(b.name) || (a.version || "").localeCompare(b.version || "");
 
-// My Dex: the cards grouped by set, the set added to most recently first
+// My Dex: the cards grouped by set, the set added to most recently first. have: how many different cards
 export function dexSets(cards) {
   const groups = new Map();
   for (const c of cards) {
     const key = c.setId ? `${c.lang}:${c.setId}` : `name:${norm(c.set)}`;
-    if (!groups.has(key)) groups.set(key, { key, name: c.set || "No set", setId: c.setId, lang: c.lang, total: 0, cards: [], last: 0 });
+    if (!groups.has(key)) groups.set(key, { key, name: c.set || "No set", setId: c.setId, lang: c.lang, total: 0, cards: [], last: 0, have: 0, seen: new Set() });
     const g = groups.get(key);
     g.cards.push(c);
+    // have: different cards, each counted once whatever its versions
+    const one = c.cardId || `${norm(c.name)}|${norm(c.number)}`;
+    if (!g.seen.has(one)) g.seen.add(one), g.have++;
     g.total = Math.max(g.total, c.setCount);
     g.last = Math.max(g.last, c.added);
     if (!g.name || g.name === "No set") g.name = c.set || "No set";
   }
-  return [...groups.values()].map((g) => ({ ...g, cards: g.cards.sort(byNumber) })).sort((a, b) => b.last - a.last);
+  return [...groups.values()]
+    .map((g) => {
+      delete g.seen;
+      return { ...g, cards: g.cards.sort(byNumber) };
+    })
+    .sort((a, b) => b.last - a.last);
 }
 
 // A backup's collection added to this one: cards on both keep the higher count, binders with the same name are joined

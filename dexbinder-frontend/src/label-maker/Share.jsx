@@ -285,7 +285,7 @@ export function SharedView() {
   const cards = shared.cards.map((c) => {
     const f = found[c.key];
     const base = f && !f.failed ? f : { cardId: c.cardId, lang: c.lang, name: c.name || (f?.failed ? c.cardId : "Loading…"), set: c.set, number: c.number || "", img: "", link: "", s2: "" };
-    return { ...base, id: c.key, name: c.lang === "ja" && c.name ? c.name : base.name, qty: shared.copies ? c.qty : 1, price: c.price, added: 0 };
+    return { ...base, id: c.key, name: c.lang === "ja" && c.name ? c.name : base.name, qty: shared.copies ? c.qty : 1, price: c.price, added: 0, version: c.version };
   });
   const priced = cards.filter((c) => c.price !== null);
   const total = priced.reduce((n, c) => n + c.price, 0);
