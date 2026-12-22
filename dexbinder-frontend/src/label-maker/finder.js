@@ -13,6 +13,10 @@ const TYPE_NAME = Object.fromEntries(Object.entries(TYPE_CODE).map(([n, c]) => [
 export const CATEGORIES = [["Pokemon", "Pokémon"], ["Trainer", "Trainer"], ["Energy", "Energy"]];
 export const TRAINERS = [["Supporter", "Supporter"], ["Item", "Item"], ["Stadium", "Stadium"], ["Tool", "Tool"], ["Technical Machine", "TM"]];
 export const ENERGIES = [["Basic", "Basic"], ["Special", "Special"]];
+// TCGdex calls basic energy "Normal", and a few energy cards have no type at all: those are basic when named like one
+export const BASIC_ENERGY = /^(?:basic\s+)?(?:grass|fire|water|lightning|psychic|fighting|darkness|metal|fairy)\s+energy$|^基本.+エネルギー$/i;
+// 1 basic, 2 special, 0 not an energy card (older downloads have 0 for every basic energy)
+const energyKind = (r) => r[14] || (r[4] === 2 ? (BASIC_ENERGY.test(r[2]) ? 1 : 2) : 0);
 export const STAGES = [["Basic", "Basic"], ["Stage1", "Stage 1"], ["Stage2", "Stage 2"], ["MEGA", "Mega"], ["VMAX", "VMAX"], ["VSTAR", "VSTAR"], ["BREAK", "BREAK"], ["V-UNION", "V-UNION"], ["LEVEL-UP", "LV.X"], ["Baby", "Baby"], ["RESTORED", "Restored"]];
 export const SUFFIXES = [["ex", "ex"], ["EX", "EX"], ["V", "V"], ["GX", "GX"], ["TAG TEAM-GX", "TAG TEAM"], ["Prime", "Prime"], ["Legend", "LEGEND"], ["SP", "SP"]];
 export const MARKS = ["D", "E", "F", "G", "H", "I", "J"];
@@ -65,7 +69,7 @@ export async function searchOnline(f, lang, sort, signal) {
   const add = (k, op, v) => q.push(`${k}=${op}:${encodeURIComponent(v)}`);
   if (f.cat) add("category", "eq", f.cat);
   if (f.trainer) add("trainerType", "eq", f.trainer);
-  if (f.energy) add("energyType", "eq", f.energy);
+  if (f.energy) add("energyType", "eq", f.energy === "Basic" ? "Normal" : f.energy);
   if (f.stage) add("stage", "eq", f.stage);
   if (f.suffix) add("suffix", "eq", f.suffix);
   if (on(f, "hp")) add("hp", f.hpOp, +f.hp);
@@ -216,7 +220,7 @@ export function searchDb(db, f, sort, species) {
       fitsName(r) &&
       (!f.cat || r[4] === cat) &&
       (!f.trainer || word("trainer", r[13]) === f.trainer) &&
-      (!f.energy || r[14] === (f.energy === "Basic" ? 1 : 2)) &&
+      (!f.energy || energyKind(r) === (f.energy === "Basic" ? 1 : 2)) &&
       (!types.length || types.some((t) => r[5].includes(t))) &&
       (!f.stage || word("stage", r[6]) === f.stage) &&
       (!f.suffix || word("suffix", r[12]) === f.suffix) &&

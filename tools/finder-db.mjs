@@ -13,6 +13,11 @@ const COLS = ["set", "localId", "name", "image", "category", "types", "stage", "
 // One letter per type, as on the cards' energy symbols
 export const TYPE = { Grass: "G", Fire: "R", Water: "W", Lightning: "L", Psychic: "P", Fighting: "F", Darkness: "D", Metal: "M", Dragon: "N", Fairy: "Y", Colorless: "C" };
 const CATEGORY = { Pokemon: 0, Trainer: 1, Energy: 2 };
+// Energy column: 1 basic, 2 special, 0 not an energy card. TCGdex calls basic energy "Normal"; the few energy cards
+// with no type are basic when named like one (the same rule as BASIC_ENERGY in the app's finder.js), else special.
+const BASIC_ENERGY = /^(?:basic\s+)?(?:grass|fire|water|lightning|psychic|fighting|darkness|metal|fairy)\s+energy$|^基本.+エネルギー$/i;
+const energyKind = (c) =>
+  c.category !== "Energy" ? 0 : c.energyType === "Normal" || c.energyType === "Basic" ? 1 : c.energyType === "Special" ? 2 : BASIC_ENERGY.test(String(c.name || "")) ? 1 : 2;
 const POCKET = /^tcgp$/i;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -92,6 +97,7 @@ async function build(lang) {
         r[10] = word("illus", 10);
         r[12] = word("suffix", 12);
         r[13] = word("trainer", 13);
+        if (r[4] === 2 && !r[14]) r[14] = BASIC_ENERGY.test(r[2]) ? 1 : 2;
         cards.push(r);
         continue;
       }
@@ -111,7 +117,7 @@ async function build(lang) {
         String(c.regulationMark || ""),
         dicts.suffix.id(c.suffix),
         dicts.trainer.id(c.trainerType),
-        c.energyType === "Basic" ? 1 : c.energyType === "Special" ? 2 : 0,
+        energyKind(c),
         +(c.dexId?.[0] || 0),
         codes(c.weaknesses),
         codes(c.resistances),
