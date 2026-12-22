@@ -51,7 +51,7 @@ export function TrainerAvatar({ name, className }) {
 export function TrainerFooter({ name, onClick }) {
   return (
     <div className="mt-auto border-t px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-      <button type="button" onClick={onClick} className="flex min-h-14 w-full items-center gap-3 rounded-lg px-2 text-left transition-colors hover:bg-muted">
+      <button type="button" onClick={onClick} data-tour="trainer" className="flex min-h-14 w-full items-center gap-3 rounded-lg px-2 text-left transition-colors hover:bg-muted">
         <TrainerAvatar name={name} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-bold">{name || "Add your Trainer name"}</span>

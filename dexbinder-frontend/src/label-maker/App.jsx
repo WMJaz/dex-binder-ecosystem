@@ -1012,7 +1012,7 @@ export default function App() {
     {tour && (
       <Tour
         key={tour.key}
-        steps={tour.key === "welcome" ? welcomeSteps(tour.page, wide) : PAGE_TIPS[tour.key === "binder" && (binderOpen === ALL || collection.binders.some((b) => b.id === binderOpen)) ? "binderOpen" : tour.key]}
+        steps={tour.key === "welcome" ? welcomeSteps(tour.page, wide, Boolean(trainer)) : PAGE_TIPS[tour.key === "binder" && (binderOpen === ALL || collection.binders.some((b) => b.id === binderOpen)) ? "binderOpen" : tour.key]}
         onDone={endTour}
       />
     )}

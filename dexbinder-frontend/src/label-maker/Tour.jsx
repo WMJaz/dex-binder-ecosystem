@@ -75,8 +75,9 @@ export const PAGE_TIPS = {
   ],
 };
 
-// The first tour: hello, the menu (its pages and tools), the page you are on, and where the ? is
-export function welcomeSteps(page, wide) {
+// The first tour: hello, the menu (its pages and tools), the page you are on, where the ? is, and (if there is
+// none yet) the Trainer name: tapping it opens its window, where the name can be saved or left for later
+export function welcomeSteps(page, wide, hasTrainer) {
   return [
     { title: "Hi Trainer, Welcome to Dex-Binder!", body: "Your all-in-one tool for Trainers: track, sort, sell and share your cards. Want a quick look around? It takes under a minute.", button: "Start tour" },
     ...(wide ? [] : [{ at: "menu", tap: true, title: "The Menu", body: "Tap here to open the menu." }]),
@@ -84,7 +85,13 @@ export function welcomeSteps(page, wide) {
     { at: "tools", title: "Others", list: OTHERS },
     ...(wide ? [] : [{ at: `nav-${page}`, tap: true, title: `You're on ${NAMES[page]}`, body: "Tap it to close the menu and look around." }]),
     ...PAGE_TIPS[page],
-    { at: "help", title: "Need help later?", body: "Tap ? on any page to see its tips again.", button: "Got it" },
+    { at: "help", title: "Need help later?", body: "Tap ? on any page to see its tips again.", button: hasTrainer ? "Got it" : "Next" },
+    ...(hasTrainer
+      ? []
+      : [
+          ...(wide ? [] : [{ at: "menu", tap: true, title: "One last thing", body: "Open the menu once more." }]),
+          { at: "trainer", tap: true, later: true, title: "Your Trainer name", body: "Tap here to add your name. It goes with your backups, so your collection is yours on any device. You can also do it later." },
+        ]),
   ];
 }
 
@@ -97,10 +104,11 @@ const visible = (el) => {
 };
 
 // A see-through hand that keeps tapping the lit-up part: only on steps where you tap something yourself.
-// (x, y) is the middle of the part; the fingertip lands there.
+// (x, y) is the middle of the part; the fingertip lands there. Near the bottom of the screen the hand comes from above.
 function TapHand({ x, y }) {
+  const flip = y > innerHeight - 70;
   return (
-    <div aria-hidden="true" data-tour-hand="" className="pointer-events-none absolute z-10" style={{ left: x, top: y }}>
+    <div aria-hidden="true" data-tour-hand={flip ? "down" : "up"} className="pointer-events-none absolute z-10" style={{ left: x, top: y, transform: flip ? "scaleY(-1)" : undefined }}>
       <span className="absolute -top-4 -left-4 size-8 rounded-full border-2 border-white bg-white/25 animate-[tour-ripple_1.4s_ease-out_infinite] motion-reduce:hidden" />
       <svg viewBox="0 0 24 24" className="absolute size-11 opacity-85 drop-shadow-md animate-[tour-tap_1.4s_ease-in-out_infinite] motion-reduce:animate-none" style={{ left: -20, top: -1 }}>
         <path
@@ -266,7 +274,11 @@ export function Tour({ steps: all, onDone }) {
             {step.tap && <span className="sr-only">Press Enter to tap it.</span>}
           </div>
           <div className="mt-3 flex min-h-9 items-center justify-between gap-2">
-            {last ? <span /> : (
+            {last && step.later ? (
+              <Button variant="ghost" size="sm" className="-ml-2 h-9 text-muted-foreground" onClick={() => doneRef.current("done")}>
+                Maybe later
+              </Button>
+            ) : last ? <span /> : (
               <Button variant="ghost" size="sm" className="-ml-2 h-9 text-muted-foreground" onClick={() => doneRef.current("skip")}>
                 Skip tour
               </Button>
