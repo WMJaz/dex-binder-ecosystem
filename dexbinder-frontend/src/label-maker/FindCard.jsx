@@ -14,7 +14,7 @@ import Scanner from "./Scanner";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices } from "./MarketPrices";
 import { CardText, LegalTags, useCardText } from "./CardText";
-import { VersionChips } from "./Versions";
+import { VersionChips } from "./VersionPicker";
 import { commonVersion, versionsOf } from "./versions";
 import Lightbox from "./Lightbox";
 import { chartingFix, setChartingFix, versionLink } from "./pricecharting";

@@ -5,7 +5,7 @@ import { cn } from "cn";
 import { TabLoading } from "./LoadingScreen";
 import { rarityName } from "./cards";
 import { getCard, useCard } from "./cardstore";
-import { variantKey, variantOf, versionName, versionType } from "./versions";
+import { variantKey, variantOf, versionName, versionType, versionsOf } from "./versions";
 
 // TCGplayer and Cardmarket prices of a card, drawn by the app.
 // Neither site lets other apps show its pages inside them (they send "frame-ancestors 'self'" / "X-Frame-Options:
@@ -60,6 +60,9 @@ function tcgFor(variants, type, first) {
 export function versionPricing(card, key) {
   if (!card || !key) return null;
   const variant = variantOf(card, key);
+  // a plain version TCGdex doesn't list for this card (picked from "Not in TCGdex's list"): no price, rather than
+  // another version's
+  if (!variant && versionsOf(card).length) return { tcgplayer: null, cardmarket: null };
   const vkey = variant ? variantKey(variant) : key;
   const type = versionType(vkey);
   if (!type) return null;

@@ -7,7 +7,7 @@ import { cn } from "cn";
 import { moneyOf, versionPrice } from "./MarketPrices";
 import { EXTRAS, typedVersion, versionBadge, versionName, versionsOf } from "./versions";
 
-// The version of a card on screen: its badge, the chips to pick one when adding, and the full list (versions.js).
+// The version of a card on screen (VersionPicker.jsx): its badge, the chips to pick one when adding, and the full list (versions.js).
 
 const TONES = {
   reverse: "bg-sky-100 text-sky-900 dark:bg-sky-900/60 dark:text-sky-100",
@@ -35,7 +35,9 @@ export function VersionPicker({ open, onOpenChange, card, name, value, onPick, a
     onPick(key);
     onOpenChange(false);
   };
-  const row = (key, label, price) => (
+  // Normal, Holo and Reverse holo are always offered: TCGdex's list misses some (a non-holo copy from a deck)
+  const missing = ["normal", "holo", "reverse"].filter((k) => !list.some((v) => v.key === k));
+  const row = (key, label, price, note) => (
     <button
       key={key || "unset"}
       type="button"
@@ -44,7 +46,10 @@ export function VersionPicker({ open, onOpenChange, card, name, value, onPick, a
       className={cn("flex min-h-11 w-full items-center gap-2.5 rounded-lg border bg-card px-3 py-2 text-left text-sm transition-colors hover:bg-muted", value === key && "border-primary ring-1 ring-primary")}
     >
       <VersionBadge version={key} className="shrink-0" />
-      <span className="min-w-0 flex-1 break-words">{label}</span>
+      <span className="min-w-0 flex-1 break-words">
+        {label}
+        {note && <span className="block text-xs text-muted-foreground">{note}</span>}
+      </span>
       {price !== undefined && <span className="shrink-0 text-xs font-bold tabular-nums">{price ? moneyOf(price) : <span className="font-semibold text-muted-foreground">No price</span>}</span>}
       {value === key && <Check className="size-4 shrink-0 text-primary" />}
     </button>
@@ -59,6 +64,12 @@ export function VersionPicker({ open, onOpenChange, card, name, value, onPick, a
           <div className="space-y-1.5">
             <p className="text-xs font-bold text-muted-foreground">From the card database (TCGdex)</p>
             {list.map((v) => row(v.key, v.name, versionPrice(card, v.key)))}
+          </div>
+        )}
+        {missing.length > 0 && (
+          <div className="space-y-1.5">
+            <p className="text-xs font-bold text-muted-foreground">{list.length ? "Also" : "Plain versions"}</p>
+            {missing.map((k) => row(k, versionName(k), list.length ? null : undefined, list.length ? "Not in TCGdex's list for this card" : ""))}
           </div>
         )}
         <div className="space-y-1.5">

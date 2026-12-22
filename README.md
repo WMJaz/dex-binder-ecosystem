@@ -14,7 +14,7 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     a QR code for it, and pictures to post (`pictures.js`, drawn in the browser)
   - My Dex: sets newest first under era headings, with sort and filter, and All / Have / Missing inside a set,
     and an optional master set count (versions)
-  - Card versions (`versions.js`, `Versions.jsx`): each card you have can be a version (Normal, Holo, Reverse holo,
+  - Card versions (`versions.js`, `VersionPicker.jsx`): each card you have can be a version (Normal, Holo, Reverse holo,
     stamped, jumbo… from TCGdex's list, extra ones like Prize Pack, or typed), each its own entry with its own
     copies; prices, PriceCharting pages and labels follow the version
   - Advance Finder: search every card with detailed filters (TCGdex online), or offline in a downloaded card

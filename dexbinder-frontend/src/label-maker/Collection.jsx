@@ -11,7 +11,7 @@ import { PricePage } from "./PricePage";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices, loadPricing } from "./MarketPrices";
 import { CardText, LegalTags, useCardText } from "./CardText";
-import { VersionBadge, VersionChips, VersionPicker } from "./Versions";
+import { VersionBadge, VersionChips, VersionPicker } from "./VersionPicker";
 import { commonVersion, versionName, versionsOf } from "./versions";
 import { eraOf, rarityFromCode } from "./cards";
 import { SetLine } from "./SetArt";
