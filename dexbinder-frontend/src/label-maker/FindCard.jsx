@@ -149,7 +149,6 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
         !list.length ? "No match. Clear a filter or try only the name, or paste the link below."
         : (found > list.length ? `Showing ${list.length} of ${found} cards. Add a name or a set to narrow it down.` : `Pick your card (${found}).`) + noPictures
       );
-      if (list.length === 1) choose(list[0]);
     } catch {
       if (no === searchNo.current) setMessage(OFFLINE);
     }
