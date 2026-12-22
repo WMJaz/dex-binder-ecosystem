@@ -14,8 +14,10 @@ import Scanner from "./Scanner";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices } from "./MarketPrices";
 import { CardText, LegalTags, hasLegal, useCardText } from "./CardText";
+import { VersionChips } from "./Versions";
+import { commonVersion, versionsOf } from "./versions";
 import Lightbox from "./Lightbox";
-import { setChartingFix } from "./pricecharting";
+import { chartingFix, setChartingFix, versionLink } from "./pricecharting";
 
 const OFFLINE = "The card search did not answer. Check your internet, or paste the link below.";
 // Find card before a card is picked: no card text to ask for
@@ -85,6 +87,8 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const [hits, setHits] = useState([]);
   const [chosen, setChosen] = useState(null); // the tapped result
   const [pick, setPick] = useState(null); // its full details
+  // the version to add or label (versions.js): the most common one until another is picked
+  const [picked, setPicked] = useState({ id: null, key: "" });
   const [own, setOwn] = useState("");
   const [enName, setEnName] = useState(""); // English name typed for a card that has none (Trainer, Energy)
   const [loadedUrl, setLoadedUrl] = useState(null); // the preview that has finished loading
@@ -255,7 +259,9 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   // A pasted link takes over the preview, so it can be checked before using it
   const pasted = own.trim() ? cardLink(own) : {};
   const typedName = enName.trim();
-  const pickUrl = pick?.needsName ? (typedName ? japaneseURL(pick.card.set.id, typedName, num(pick.card.localId)) : "") : pick?.url;
+  const version = pick ? (picked.id === pick.card.id ? picked.key : commonVersion(versionsOf(pick.card))) : "";
+  // the page of the version picked: one fixed by hand for it, or the card's (PriceCharting has reverse holo pages)
+  const pickUrl = pick?.needsName ? (typedName ? japaneseURL(pick.card.set.id, typedName, num(pick.card.localId)) : "") : pick && (chartingFix(pick.card.id, version) || versionLink(pick.url, version));
   const preview = pasted.url || pickUrl;
   const viewing = Boolean(chosen || pasted.url); // the page is open below the results
 
@@ -266,9 +272,9 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     const link = own.trim() ? pasted : { url: pickUrl };
     if (own.trim() ? !link.url : !pick) return setMessage(link.msg || "Pick a card first.");
     // img is cleared when there is no picture, so an older card's picture does not stay
-    const details = pick ? cardDetails(pick, typedName) : { img: "" };
+    const details = pick ? { ...cardDetails(pick, typedName), version } : { img: "" };
     // a page pasted for a picked card is kept for that card: it shows again next time (pricecharting.js)
-    if (own.trim() && pick && link.url) setChartingFix(pick.card.id, link.url);
+    if (own.trim() && pick && link.url) setChartingFix(pick.card.id, link.url, version);
     if (!collect) return onUse({ ...details, link: link.url || "" });
     // My Collection: add it, say so, and get ready for the next card
     const entry = collect.add({ ...details, link: link.url || "" });
@@ -284,7 +290,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const right = tabs ? market : "price"; // computer, and the phone's price tabs
   const hit = hits.find((c) => c.id === chosen);
   const details = pick ? cardDetails(pick, typedName) : null;
-  const priceCard = { cardId: chosen, lang: chosenLang, name: details?.name || hit?.en || hit?.name || "", number: pick ? String(pick.card.localId) : hit?.localId };
+  const priceCard = { cardId: chosen, lang: chosenLang, name: details?.name || hit?.en || hit?.name || "", number: pick ? String(pick.card.localId) : hit?.localId, version };
   const have = details && owned ? owned(details) : null;
   const qr = useMemo(() => (preview && !collect ? qrSVG(preview) : ""), [preview, collect]); // drawing a QR code is slow: only when the link changes
   const tabClass = (on) => cn("h-9 rounded-full px-1 text-[13px] font-semibold tracking-tight transition-colors", on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted");
@@ -337,6 +343,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
           </dl>
         </div>
       </div>
+      <VersionChips card={pick.card} name={details.name} value={version} onChange={(key) => setPicked({ id: pick.card.id, key })} />
       <CardText state={cardInfo} />
       {have && (
         <p className="flex items-start gap-2 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground" role="status">

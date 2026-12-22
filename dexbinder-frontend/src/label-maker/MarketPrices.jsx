@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { TabLoading } from "./LoadingScreen";
 import { rarityName } from "./cards";
+import { variantKey, variantOf, versionName, versionType } from "./versions";
 
 // TCGplayer and Cardmarket prices of a card, drawn by the app.
 // Neither site lets other apps show its pages inside them (they send "frame-ancestors 'self'" / "X-Frame-Options:
@@ -41,6 +42,51 @@ function readPricing(pricing) {
   }
   return { tcgplayer, cardmarket };
 }
+
+// ---- Prices of one version (versions.js). TCGdex gives each version it lists its own prices: TCGplayer splits
+// a card into Normal / Holofoil / Reverse holofoil, Cardmarket into the card and its reverse holo ("-holo"), and a
+// stamped copy is its own product. Returns { tcgplayer, cardmarket } like readPricing, narrowed to the version,
+// or null when the version isn't one TCGdex has prices for (a typed one, or an extra it doesn't list).
+const firstEd = (k) => /1st/i.test(k);
+function tcgFor(variants, type, first) {
+  const norm = (k) => k.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const fits = variants.filter((v) => {
+    const k = norm(v.key);
+    if (type === "reverse") return k.includes("reverse");
+    if (type === "holo") return k.includes("holo") && !k.includes("reverse");
+    return !k.includes("holo");
+  });
+  const pool = fits.length ? fits : variants.length === 1 ? variants : [];
+  return pool.find((v) => firstEd(v.key) === first) || pool[0] || null;
+}
+export function versionPricing(card, key) {
+  if (!card || !key) return null;
+  const variant = variantOf(card, key);
+  const vkey = variant ? variantKey(variant) : key;
+  const type = versionType(vkey);
+  if (!type) return null;
+  const plain = /^(normal|holo|reverse)(\+1st-edition)?$/.test(vkey);
+  const pricing = variant?.pricing || (plain ? card.pricing : null);
+  if (!pricing) return { tcgplayer: null, cardmarket: null };
+  const data = readPricing(pricing);
+  const tv = data.tcgplayer && tcgFor(data.tcgplayer.variants, type, vkey.includes("+1st-edition"));
+  const cm = data.cardmarket;
+  const part = cm && (type === "reverse" ? cm.holo : cm.normal); // Cardmarket's "-holo" prices are the reverse holo
+  return {
+    tcgplayer: tv ? { ...data.tcgplayer, productId: tv.productId || data.tcgplayer.productId, variants: [tv] } : null,
+    cardmarket: part ? { ...cm, normal: part, holo: null } : null,
+  };
+}
+// One price to show beside a version: TCGplayer's market price, else Cardmarket's trend. { value, unit, site } | null
+export function versionPrice(card, key) {
+  const p = versionPricing(card, key);
+  const t = p?.tcgplayer?.variants[0]?.market;
+  if (isNum(t)) return { value: t, unit: p.tcgplayer.unit, site: "TCGplayer" };
+  const c = p?.cardmarket?.normal?.trend;
+  if (isNum(c)) return { value: c, unit: p.cardmarket.unit, site: "Cardmarket" };
+  return null;
+}
+export const moneyOf = (p) => (p ? new Intl.NumberFormat(undefined, { style: "currency", currency: p.unit }).format(p.value) : "");
 
 export function loadPricing(cardId, lang = "en") {
   const key = `${lang}/${cardId}`;
@@ -168,10 +214,15 @@ function CardmarketPrices({ data }) {
 }
 
 // One tab's page. site: "tcg" | "cm". active: the tab is on screen (prices load only then).
+// card.version: the version's price comes first (versions.js); the card's other prices follow under "All versions".
 export function MarketPrices({ site, card, active, online = true }) {
   const [state, retry] = usePricing(card, active);
   const s = SITES[site];
-  const data = state.status === "done" ? state.data[site === "tcg" ? "tcgplayer" : "cardmarket"] : null;
+  const part = site === "tcg" ? "tcgplayer" : "cardmarket";
+  const all = state.status === "done" ? state.data[part] : null;
+  const mine = state.status === "done" && card.version ? versionPricing(state.data.card, card.version) : null;
+  const own = mine?.[part] || null; // this version's prices on this site
+  const data = own || all;
   // The same footer as the PriceCharting tab: a bar at the bottom with the site's link on the right
   const open = (card.cardId || card.name) && (
     <div className="flex min-h-10 shrink-0 items-center justify-between gap-3 border-t px-4">
@@ -212,8 +263,27 @@ export function MarketPrices({ site, card, active, online = true }) {
         Prices need internet. Cards whose prices you opened before still show them offline.
       </p>
     );
-  else if (!data) body = <p className="text-sm text-muted-foreground">{s.name} has no price for this card yet.{card.lang === "ja" ? " Japanese cards often have none." : ""}</p>;
-  else body = site === "tcg" ? <TCGplayerPrices data={data} /> : <CardmarketPrices data={data} />;
+  else if (!all && !own) body = <p className="text-sm text-muted-foreground">{s.name} has no price for this card yet.{card.lang === "ja" ? " Japanese cards often have none." : ""}</p>;
+  else if (card.version) {
+    // your version first; then every version's prices, for comparing (not when they are the same ones)
+    const prices = (d) => (site === "tcg" ? <TCGplayerPrices data={d} /> : <CardmarketPrices data={d} />);
+    body = (
+      <>
+        <p className="flex flex-wrap items-center gap-1.5 text-sm font-bold">
+          Your version: <span className="font-extrabold">{versionName(card.version)}</span>
+        </p>
+        {own ? prices(own) : <p className="rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">No {s.name} price for this version yet. Its prices are not the same as the other versions', so none is shown.</p>}
+        {all && (
+          <details className="group rounded-lg border">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-sm font-bold [&::-webkit-details-marker]:hidden">
+              All versions of this card <span className="text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true">▾</span>
+            </summary>
+            <div className="border-t p-3">{prices(all)}</div>
+          </details>
+        )}
+      </>
+    );
+  } else body = site === "tcg" ? <TCGplayerPrices data={data} /> : <CardmarketPrices data={data} />;
 
   return (
     <div className="flex h-full flex-col">

@@ -11,7 +11,7 @@
 // binder is switched back to Collection (hidden), so switching back brings them back.
 //
 // "All collection" is not stored: it is simply every card. My Dex is worked out from the cards, grouped by set.
-import { upToDateLink } from "./pricecharting";
+import { upToDateLink, versionLink } from "./pricecharting";
 import { meantAsCode, setCode, setsOfCode } from "./setcodes";
 import { cleanVersion } from "./versions";
 
@@ -150,7 +150,7 @@ export function setVersion(collection, id, version) {
   const entry = collection.cards.find((c) => c.id === id);
   const key = cleanVersion(version);
   if (!entry || (entry.version || "") === key) return { collection, id };
-  const changed = { ...entry, version: key };
+  const changed = { ...entry, version: key, link: versionLink(entry.link, key) }; // reverse holo has its own page
   const twin = collection.cards.find((c) => c.id !== id && sameCard(c, changed));
   if (!twin) return { collection: { ...collection, cards: collection.cards.map((c) => (c.id === id ? changed : c)) }, id };
   const joined = { ...twin, qty: Math.min(999, twin.qty + entry.qty), added: Math.min(twin.added, entry.added), img: twin.img || entry.img, link: twin.link || entry.link };

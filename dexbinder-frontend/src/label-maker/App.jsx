@@ -14,7 +14,8 @@ import Preview from "./Preview";
 import { CardSheet, SearchBar } from "./Collection";
 import Finder from "./Finder";
 import { FilterChips, SortFilterButton, SortFilterSheet, binderFilters, dexFilters, filterCards, filterSets, rarityOf, useSortFilter } from "./SortFilter";
-import { ALL, addCard, cardFromLabel, copiesOf, dexSets, loadCollection, matchCard, mergeCollection, newId as entryId, readSaved, saveCollection } from "./collection";
+import { ALL, addCard, cardFromLabel, copiesOf, dexSets, loadCollection, matchCard, mergeCollection, newId as entryId, readSaved, saveCollection, setVersion } from "./collection";
+import { versionName } from "./versions";
 import BackupDialog from "./BackupDialog";
 import { OfflineInfo, StatusBar, useOnline, useUpdate } from "./OfflineInfo";
 import { NavList, SideMenu } from "./SideMenu";
@@ -28,7 +29,7 @@ import { labelHTML } from "./label";
 import { cardDetails, loadCard } from "./cards";
 import { loadPricing } from "./MarketPrices";
 import { PAGE_TIPS, Tour, loadTourSeen, saveTourSeen, welcomeSteps } from "./Tour";
-import { chartingFix, refreshPcSets } from "./pricecharting";
+import { chartingFix, refreshPcSets, versionLink } from "./pricecharting";
 import { refreshSetCodes } from "./setcodes";
 
 const SAMPLES = [
@@ -446,8 +447,8 @@ export default function App() {
   const deleteBinder = (id) => setCollection((c) => ({ ...c, binders: c.binders.filter((b) => b.id !== id || b.locked) }));
   // A new label filled from a card you own
   const makeLabel = (card) => {
-    const { name, s2, img, link, cardId, setId, lang, number, setCount } = card;
-    insert({ ...blank(), name, s1: card.set, s2, img, link, cardId, setId, lang, number, setCount, ...(card.rarity && { rarity: card.rarity }), ...(card.style && { style: card.style }) });
+    const { name, s2, img, link, cardId, setId, lang, number, setCount, version } = card;
+    insert({ ...blank(), name, s1: card.set, s2, img, link, cardId, setId, lang, number, setCount, version: version || "", ...(card.rarity && { rarity: card.rarity }), ...(card.style && { style: card.style }) });
     setCardOpen(null);
     setTab("labels");
   };
@@ -482,10 +483,11 @@ export default function App() {
       current = false;
     };
   }, [missingId, online]); // eslint-disable-line react-hooks/exhaustive-deps
-  const addMissing = () => {
+  const addMissing = (version = "") => {
     const d = missingOpen?.details;
     if (!d) return;
-    const { collection: next, entry } = addCard(colRef.current, cardFromLabel(d));
+    const link = chartingFix(missingOpen.base.cardId, version) || versionLink(d.link, version); // the version's page
+    const { collection: next, entry } = addCard(colRef.current, cardFromLabel({ ...d, version, link }));
     colRef.current = next;
     setCollection(next);
     keepData();
@@ -892,8 +894,9 @@ export default function App() {
           online={online}
           onClose={() => setMissingOpen(null)}
           onLink={(link) => setMissingOpen((m) => m && { ...m, details: m.details && { ...m.details, link } })}
-          onLabel={() => {
-            insert({ ...blank(), ...missingOpen.details });
+          onLabel={(version = "") => {
+            const d = missingOpen.details;
+            insert({ ...blank(), ...d, version, link: chartingFix(missingOpen.base.cardId, version) || versionLink(d.link, version) });
             setMissingOpen(null);
             setTab("labels");
           }}
@@ -922,6 +925,14 @@ export default function App() {
           onLink={(link) => updateCard(openCard.id, { link })}
           onBinder={(binder, on) => putInBinder(binder, [openCard.id], on)}
           onLabel={() => makeLabel(openCard)}
+          onVersion={(version) => {
+            // a version you already have: the two become one entry (collection.js)
+            const r = setVersion(colRef.current, openCard.id, version);
+            colRef.current = r.collection;
+            setCollection(r.collection);
+            keepData();
+            if (r.joined) setCardOpen({ ...cardOpen, id: r.id, note: `Joined with your other ${versionName(version) || "copies"}: you have ${r.collection.cards.find((c) => c.id === r.id)?.qty}` });
+          }}
           onRemove={() => removeCard(openCard.id)}
           onLeaveBinder={() => {
             putInBinder(cardOpen.binder, [openCard.id], false);

@@ -235,6 +235,11 @@ export function loadSet(setId,lang="en"){
     return {cardId:c.id,number:String(c.localId),name:c.name,img:image?`${image}/low.webp`:""};
   })).catch(e=>{delete sets[key];throw e}));
 }
+// How many prints a set has for a master set (every card in each of its plain versions: normal, holo, reverse holo,
+// 1st edition), from TCGdex's count; 0 when unknown
+export function loadSetPrints(setId,lang="en"){
+  return getSet(setId,lang).then(s=>{const n=s.cardCount||{};return ["normal","holo","reverse","firstEd"].reduce((t,k)=>t+(Number.isFinite(+n[k])?+n[k]:0),0)});
+}
 // Everything kept about a picked card (loadCard's answer): the label fields, its picture, and the ids that let
 // My Dex group it by set. Used by Find card and by the window of a card you don't own yet.
 export function cardDetails(pick,typedName=""){

@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { cn } from "cn";
 import { rarityFromCode, savedSetDates } from "./cards";
 import { byNumber } from "./collection";
+import { versionBadge } from "./versions";
 
 // Pokémon types, in the order the game lists them, with their color (text: the color that reads on it)
 export const TYPES = [
@@ -19,8 +20,10 @@ const LANGS = [["en", "English"], ["ja", "Japanese"]];
 export const BINDER_SORTS = [["new", "Recently added"], ["old", "Oldest added"], ["name", "Name A–Z"], ["set", "Set"], ["rarity", "Rarity"]];
 export const DEX_SORTS = [["newest", "Newest set"], ["complete", "Most complete"], ["name", "Name A–Z"], ["recent", "Recently added to"]];
 const PROGRESS = [["progress", "In progress"], ["done", "Completed"]];
+// Version groups (versions.js badge tones): any of them
+const VERSIONS = [["plain", "Normal"], ["holo", "Holo"], ["reverse", "Reverse holo"], ["stamp", "Stamped & others"], ["prize", "Prize Pack"], ["unset", "Version not set"]];
 
-const BINDER = { sort: "new", lang: "", cat: "", types: [], rarity: "", dupes: false };
+const BINDER = { sort: "new", lang: "", cat: "", types: [], rarity: "", dupes: false, versions: [] };
 const DEX = { sort: "newest", lang: "", progress: "" };
 const KEY = "dexSortFilter";
 const pick = (v, list, fallback) => (list.some(([k]) => k === v) ? v : fallback);
@@ -43,6 +46,7 @@ function load() {
       types: Array.isArray(b.types) ? b.types.filter((t) => TYPES.some(([n]) => n === t)) : [],
       rarity: typeof b.rarity === "string" ? b.rarity.slice(0, 60) : "",
       dupes: b.dupes === true,
+      versions: Array.isArray(b.versions) ? b.versions.filter((v) => VERSIONS.some(([k]) => k === v)) : [],
     },
     dex: { sort: pick(d.sort, DEX_SORTS, "newest"), lang: pick(d.lang, LANGS, ""), progress: pick(d.progress, PROGRESS, "") },
   };
@@ -89,7 +93,8 @@ export function filterCards(list, f) {
       (!f.cat || (c.cardId && (!known(c) || c.category === f.cat))) &&
       (!f.types.length || (c.cardId && (!known(c) || (c.category === "Pokemon" && (c.types || []).some((t) => f.types.includes(t)))))) &&
       (!f.rarity || rarityOf(c) === f.rarity) &&
-      (!f.dupes || c.qty > 1)
+      (!f.dupes || c.qty > 1) &&
+      (!f.versions?.length || f.versions.includes(versionBadge(c.version || "").tone))
   );
 }
 // recency(c): bigger is more recent (when it was added to the collection, or to this binder)
@@ -105,7 +110,7 @@ export function sortCards(list, sort, recency = (c) => c.added) {
   const date = (c) => (c.setId && dates[`${c.lang}:${c.setId}`]) || "";
   return out.sort((a, b) => date(b).localeCompare(date(a)) || a.set.localeCompare(b.set) || byNumber(a, b));
 }
-export const binderFilters = (f) => (f.lang ? 1 : 0) + (f.cat ? 1 : 0) + f.types.length + (f.rarity ? 1 : 0) + (f.dupes ? 1 : 0);
+export const binderFilters = (f) => (f.lang ? 1 : 0) + (f.cat ? 1 : 0) + f.types.length + (f.rarity ? 1 : 0) + (f.dupes ? 1 : 0) + (f.versions?.length || 0);
 
 // ---- Sets (My Dex). The list comes in newest-set order already.
 const done = (g) => g.total > 0 && g.have >= g.total;
@@ -147,6 +152,7 @@ export function FilterChips({ page, f, onChange }) {
           ...f.types.map((t) => [t, { types: f.types.filter((x) => x !== t) }]),
           f.rarity && [f.rarity, { rarity: "" }],
           f.dupes && ["2+ copies", { dupes: false }],
+          ...(f.versions || []).map((v) => [label(VERSIONS, v), { versions: f.versions.filter((x) => x !== v) }]),
         ];
   const on = chips.filter(Boolean);
   if (!on.length) return null;
@@ -244,6 +250,16 @@ export function SortFilterSheet({ page, f, onChange, onReset, shown, rarities = 
               {rarities.length > 0 && (
                 <Group title="RARITY">{one(rarities.map((r) => [r, r]), f.rarity, (rarity) => onChange({ rarity }), "All")}</Group>
               )}
+              <Group title="VERSION (ANY OF THEM)">
+                {VERSIONS.map(([k, name]) => {
+                  const on = f.versions.includes(k);
+                  return (
+                    <Chip key={k} on={on} onClick={() => onChange({ versions: on ? f.versions.filter((x) => x !== k) : [...f.versions, k] })}>
+                      {name}
+                    </Chip>
+                  );
+                })}
+              </Group>
               <Group title="COPIES">
                 <Chip on={f.dupes} onClick={() => onChange({ dupes: !f.dupes })}>2 or more (for trading)</Chip>
               </Group>

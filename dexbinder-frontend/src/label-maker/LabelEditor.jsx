@@ -7,6 +7,8 @@ import { Field, SelectField } from "./fields";
 import { RAR, STYLES, cardLink } from "./label";
 import Lightbox from "./Lightbox";
 import { setCode } from "./setcodes";
+import { versionName } from "./versions";
+import { Switch } from "@/components/ui/switch";
 
 // drag (from SortableLabels): ref, style, grip and hold handlers, and how to look:
 // compact = folded while any label is dragged, placeholder = the empty slot, overlay = the lifted copy under the finger
@@ -127,6 +129,16 @@ export default function LabelEditor({ item, index, tour, open: isOpen, owned, on
             )}
           </div>
           <Field className="col-span-2 sm:col-span-1" label="Line 3" value={item.s2} onChange={set("s2")} placeholder="Number · year · language" />
+          {/* the card's version (versions.js) as a line of its own: off until switched on */}
+          {versionName(item.version) && (
+            <label className="col-span-2 flex min-h-11 items-center justify-between gap-3 rounded-lg border bg-card px-3 text-sm font-semibold">
+              <span className="min-w-0">
+                Show version on the label
+                <span className="block truncate text-xs font-normal text-muted-foreground">{versionName(item.version)}</span>
+              </span>
+              <Switch checked={Boolean(item.showVersion)} onCheckedChange={(showVersion) => onChange({ showVersion })} />
+            </label>
+          )}
           <SelectField className="col-span-2" label="Rarity (box on the right)" value={item.rarity} onChange={set("rarity")}>
             {Object.entries(RAR).map(([k, v]) => (
               <option key={k} value={k}>{v.n}{v.ab ? ` (${v.ab})` : ""}</option>

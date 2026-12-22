@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { eraOf, loadSet, loadSetDates, savedSetDates } from "./cards";
+import { Switch } from "@/components/ui/switch";
+import { eraOf, loadSet, loadSetDates, loadSetPrints, savedSetDates } from "./cards";
+import { masterKey } from "./versions";
 import { SetArt, artOf, useSetLogos } from "./SetArt";
 import { dexSets, matchCard } from "./collection";
 import { CardTile, GrowingGrid, Progress, SearchCount, SearchResults } from "./Collection";
@@ -45,6 +47,7 @@ function byEra(sets) {
   const named = [...groups].filter(([era]) => era);
   return groups.has("") ? [...named, ["Other sets", groups.get("")]] : named;
 }
+const MASTER = "dexMasterSet"; // "1": My Dex also counts versions (master set)
 // One set: the cards you have, and (when the set is known to the card database) the ones you are missing
 const SHOW = [["all", "All"], ["have", "Have"], ["missing", "Missing"]];
 function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
@@ -66,6 +69,33 @@ function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
   }, [missing, group.setId, group.lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const total = full.state === "ok" ? Math.max(full.list.length, group.total) : group.total;
+
+  // Master set (optional, kept in this browser): every version you have, of the set's prints (TCGdex's count)
+  const [master, setMaster] = useState(() => {
+    try {
+      return localStorage.getItem(MASTER) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [prints, setPrints] = useState(0);
+  useEffect(() => {
+    if (!master || !group.setId) return;
+    let live = true;
+    loadSetPrints(group.setId, group.lang).then((n) => live && setPrints(n), () => {});
+    return () => {
+      live = false;
+    };
+  }, [master, group.setId, group.lang]);
+  const versionsHave = new Set(group.cards.map(masterKey).filter(Boolean)).size;
+  const switchMaster = (on) => {
+    setMaster(on);
+    try {
+      localStorage.setItem(MASTER, on ? "1" : "0");
+    } catch {
+      /* not remembered */
+    }
+  };
 
   // The whole set in order, your own copies in place of each card you have (each version of it)
   let grid = group.cards.map((c) => ({ card: c }));
@@ -99,6 +129,24 @@ function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
           <span className="shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">{total ? `${have} of ${total}` : plural(have, "card")}</span>
         </div>
         {total > 0 && <Progress have={have} total={total} />}
+        {group.setId && (
+          <div className="space-y-1.5 border-t pt-3">
+            <label className="flex min-h-9 items-center justify-between gap-3 text-sm font-semibold">
+              Count versions (master set)
+              <Switch checked={master} onCheckedChange={switchMaster} />
+            </label>
+            {master && (
+              <>
+                <div className="flex items-baseline justify-between gap-3 text-xs font-semibold text-muted-foreground tabular-nums">
+                  <span>Versions</span>
+                  <span>{prints ? `${versionsHave} of ${prints}` : plural(versionsHave, "version")}</span>
+                </div>
+                {prints > 0 && <Progress have={versionsHave} total={prints} gold />}
+                <p className="text-xs text-muted-foreground">Normal, holo, reverse holo and 1st edition copies. Set the version of a card in its window.</p>
+              </>
+            )}
+          </div>
+        )}
       </Card>
       {group.setId ? (
         <div className="flex items-center gap-3 sm:justify-center">

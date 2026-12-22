@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import { CURRENCIES, formatPrice, parsePrice } from "./collection";
-import { loadPricing } from "./MarketPrices";
+import { loadPricing, versionPricing } from "./MarketPrices";
 
 export const isSale = (b) => b?.type === "sale";
 export const TYPES = [
@@ -63,12 +63,17 @@ export function useMarket(card, wanted) {
     if (!wanted || !card.cardId || !navigator.onLine) return;
     let live = true;
     loadPricing(card.cardId, card.lang)
-      .then((p) => live && setText(marketText(p) || "No market price yet"))
+      .then((p) => {
+        if (!live) return;
+        // a card with a version: that version's prices (versions.js); none when the shops have none for it
+        const own = card.version ? versionPricing(p.card, card.version) : p;
+        setText(own ? marketText(own) || (card.version ? "No market price for this version yet" : "No market price yet") : "No market price for this version yet");
+      })
       .catch(() => {});
     return () => {
       live = false;
     };
-  }, [wanted, card.cardId, card.lang]);
+  }, [wanted, card.cardId, card.lang, card.version]);
   return text;
 }
 

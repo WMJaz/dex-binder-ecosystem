@@ -12,7 +12,11 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     freezes a binder, sort and filter (card type, Pokémon type, language, rarity, 2+ copies), and sharing
   - Sharing a binder: a view-only link (the binder travels inside the link after `#view=`, a snapshot; no server),
     a QR code for it, and pictures to post (`pictures.js`, drawn in the browser)
-  - My Dex: sets newest first under era headings, with sort and filter, and All / Have / Missing inside a set
+  - My Dex: sets newest first under era headings, with sort and filter, and All / Have / Missing inside a set,
+    and an optional master set count (versions)
+  - Card versions (`versions.js`, `Versions.jsx`): each card you have can be a version (Normal, Holo, Reverse holo,
+    stamped, jumbo… from TCGdex's list, extra ones like Prize Pack, or typed), each its own entry with its own
+    copies; prices, PriceCharting pages and labels follow the version
   - Advance Finder: search every card with detailed filters (TCGdex online), or offline in a downloaded card
     database. The databases (`docs/finder/en.json`, `ja.json`, `manifest.json`) are built from TCGdex by
     `tools/finder-db.mjs`, run weekly by `.github/workflows/finder-db.yml` (only new or recent sets are asked again).

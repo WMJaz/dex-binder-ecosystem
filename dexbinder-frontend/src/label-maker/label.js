@@ -1,4 +1,5 @@
 import qrcode from "qrcode-generator";
+import { versionName } from "./versions";
 
 export const STYLES={
   classic:{n:"Classic white",bgc:"#ffffff",txt:"#14171f",stripe:"#1f3a93",bd:"#1f3a93",tagbg:"#1f3a93",tagtx:"#fff"},
@@ -62,7 +63,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 // print sheet ask for every label again and again.
 const designs=new Map();
 export function labelHTML(it,cut){
-  const key=JSON.stringify([cut?1:0,it.style,it.rarity,it.name,it.s1,it.s2,it.note,it.big,it.small,it.link]);
+  const key=JSON.stringify([cut?1:0,it.style,it.rarity,it.name,it.s1,it.s2,it.note,it.big,it.small,it.link,it.showVersion?it.version:""]);
   let html=designs.get(key);
   if(html==null){
     html=drawLabel(it,cut);
@@ -78,6 +79,7 @@ function drawLabel(it,cut){
   const tag=(R&&R.s)?`<div class="rb"><div class="sy">${symSVG(it.rarity)}</div><span>${esc(R.n)}${R.ab?" ("+R.ab+")":""}</span></div>`:(it.rarity==="custom"&&(it.big||it.small))?`<div class="tag"><b>${esc(it.big)}</b>${it.small?`<i>${esc(it.small)}</i>`:""}</div>`:"<div></div>";
   const link=cardLink(it.link).url;
   const qr=link?`<div class="qr">${qrSVG(link)}</div>`:"";
-  const html=`<div class="lbl${st.holo?" holo":""}${qr?" hasqr":""}" style="${vars}"><div class="t"><div class="nm">${esc(it.name)}</div>${it.s1?`<div class="s1">${esc(it.s1)}</div>`:""}${it.s2?`<div class="s2">${esc(it.s2)}</div>`:""}${it.note?`<div class="nt">${esc(it.note)}</div>`:""}</div>${qr}${tag}</div>`;
+  const version=it.showVersion?versionName(it.version):""; // the card's version, when switched on in the label editor
+  const html=`<div class="lbl${st.holo?" holo":""}${qr?" hasqr":""}" style="${vars}"><div class="t"><div class="nm">${esc(it.name)}</div>${it.s1?`<div class="s1">${esc(it.s1)}</div>`:""}${it.s2?`<div class="s2">${esc(it.s2)}</div>`:""}${version?`<div class="nt">${esc(version)}</div>`:""}${it.note?`<div class="nt">${esc(it.note)}</div>`:""}</div>${qr}${tag}</div>`;
   return cut?`<div class="cutw">${html}</div>`:html;
 }

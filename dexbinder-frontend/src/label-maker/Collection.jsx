@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookmarkPlus, CircleCheck, ExternalLink, Loader2, Lock, Minus, Plus, Search, Tag, Trash2, Wifi, WifiOff, X, ZoomIn } from "lucide-react";
+import { BookmarkPlus, CircleCheck, ExternalLink, Loader2, Lock, Minus, Pencil, Plus, Search, Tag, Trash2, Wifi, WifiOff, X, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "cn";
@@ -11,12 +11,14 @@ import { PricePage } from "./PricePage";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices, loadPricing } from "./MarketPrices";
 import { CardText, LegalTags, hasLegal, useCardText } from "./CardText";
+import { VersionBadge, VersionChips, VersionPicker } from "./Versions";
+import { commonVersion, versionName, versionsOf } from "./versions";
 import { eraOf, rarityFromCode } from "./cards";
 import { SetLine } from "./SetArt";
 import { binderFilters, filterCards, sortCards } from "./SortFilter";
 import { PriceBox, TypePicker } from "./ForSale";
 import { cardLink } from "./label";
-import { chartingSearch, chartingSure, chartingURL, setChartingFix } from "./pricecharting";
+import { chartingFix, chartingSearch, chartingSure, chartingURL, setChartingFix, versionLink } from "./pricecharting";
 
 // A card's picture with a loading shimmer. No picture (or a broken one) shows the name instead.
 // faded: a card you don't own (My Dex). Only the picture is faded, so its loading spinner still shows clearly
@@ -87,6 +89,13 @@ export function CardTile({ card, onClick, missing, selected, price, owned }) {
           </span>
         )}
         {selected && <span className="absolute inset-0 flex items-start justify-start bg-primary/15 p-1"><span className="rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground">✓</span></span>}
+        {/* the version of a card you have (versions.js): every version has the same picture. In someone's shared
+            binder (no "added"), only a version they set */}
+        {!missing && typeof card.version === "string" && (card.version || card.added > 0) && (
+          <span className="absolute start-1 bottom-1 flex max-w-[calc(100%-0.5rem)] shadow-sm">
+            <VersionBadge version={card.version} />
+          </span>
+        )}
       </span>
       <span className={cn("truncate text-xs font-semibold", missing && "text-muted-foreground")}>{card.name}</span>
       <span className="-mt-1 truncate text-[11px] text-muted-foreground">{missing ? `#${card.number} · Missing` : [card.number && `#${card.number}`, card.set].filter(Boolean).join(" · ")}</span>
@@ -202,12 +211,14 @@ const addedAt = (t) => (t > 946684800000 /* after 2000: a real date, not a broke
 // The card's info: set, number, year, rarity, language, illustrator and (cards you own) when you added it.
 // Cards saved before these were kept get them from the short line ("#238/191 · 2024 · English") and the
 // rarity code; rows with nothing to say are left out.
-function CardFacts({ card, owned, legal }) {
+// version: the Version row (a card you have, or one shared with you), or nothing
+function CardFacts({ card, owned, legal, version }) {
   const parts = String(card.s2 || "").split("·").map((p) => p.trim()).filter(Boolean);
   const facts = [
     ["Set", card.set && <SetLine setId={card.setId} lang={card.lang} name={card.set} />],
     ["Era", eraOf(card.setId, card.lang)],
     ["Number", parts.find((p) => p.startsWith("#")) || (card.number ? `#${card.number}` : "")],
+    ["Version", version],
     ["Year", card.year || parts.find((p) => /^\d{4}$/.test(p))],
     ["Rarity", card.rarityName || rarityFromCode(card.rarity)],
     ["Language", parts.find((p) => /^(English|Japanese)$/i.test(p)) || (card.cardId ? (card.lang === "ja" ? "Japanese" : "English") : "")],
@@ -315,12 +326,11 @@ function FixLink({ card, onCancel, onSave }) {
   );
 }
 
-export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, online = true, missing, note, sale, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo, onLink }) {
+export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, online = true, missing, note, sale, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo, onLink, onVersion }) {
   const [confirm, setConfirm] = useState(false);
   // "Wrong card? Fix it": the right PriceCharting page, pasted by hand (kept for this card in this browser)
   const [fixing, setFixing] = useState(false);
   const [fixed, setFixed] = useState("");
-  const link = fixed || card.link;
   const [zoom, setZoom] = useState(false);
   // A card saved before rarity names and illustrators were kept: look them up once (the same answer the
   // TCGplayer and Cardmarket tabs use) and save them with the card
@@ -342,6 +352,25 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
   }, [card.id, online]); // eslint-disable-line react-hooks/exhaustive-deps
   // What's printed on the card and its legality, from the same TCGdex answer (CardText.jsx)
   const cardInfo = useCardText(card.cardId, card.lang, online);
+  // A card you don't own: the version to add (versions.js), the most common one until another is picked
+  const [pickedVersion, setPickedVersion] = useState(null);
+  const addVersion = pickedVersion ?? (cardInfo.raw ? commonVersion(versionsOf(cardInfo.raw)) : "");
+  // a card you don't own yet: the page of the version picked to add (PriceCharting has reverse holo pages)
+  const link = fixed || (missing ? chartingFix(card.cardId, addVersion) || versionLink(card.link, addVersion) : card.link);
+  // A card you have: its Version row, tapped to change it (not in a locked binder, nor a shared one)
+  const [choosing, setChoosing] = useState(false);
+  const canChange = !missing && !viewOnly && !lockedHere && onVersion;
+  const versionRow = !missing && (card.version || canChange) && (
+    <span className="flex flex-wrap items-center gap-1.5">
+      <VersionBadge version={card.version} />
+      {card.version && <span>{versionName(card.version)}</span>}
+      {canChange && (
+        <button type="button" onClick={() => setChoosing(true)} className="inline-flex items-center gap-1 rounded text-sm font-bold text-primary underline-offset-2 hover:underline">
+          <Pencil className="size-3.5" /> {card.version ? "Change" : "Pick the version"}
+        </button>
+      )}
+    </span>
+  );
   const [view, setView] = useState("details"); // phone: which tab is on screen
   const [market, setMarket] = useState("price"); // the price page on screen: price (PriceCharting) | tcg | cm
   // A page only loads once it is on screen: on a computer the right side always shows one, on a phone after its tab
@@ -372,18 +401,18 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
     </div>
   );
   const label = (
-    <Button className="h-12 w-full text-base font-bold" onClick={onLabel}>
+    <Button className="h-12 w-full text-base font-bold" onClick={() => onLabel()}>
       <Tag /> Make a label for this card
     </Button>
   );
   // A card you don't own: add it (once its details have loaded, which needs internet), or make a label
   const addButtons = missing && (
     <>
-      <Button className="h-12 w-full text-base font-bold" disabled={!missing.ready} onClick={missing.onAdd}>
+      <Button className="h-12 w-full text-base font-bold" disabled={!missing.ready} onClick={() => missing.onAdd(addVersion)}>
         {missing.ready || !online ? <BookmarkPlus /> : <Loader2 className="animate-spin" />} Add to My Collection
       </Button>
       {!online && !missing.ready && <p className="-mt-1 text-center text-xs text-muted-foreground">Adding needs internet.</p>}
-      <Button variant="secondary" className="h-11 w-full font-bold" disabled={!missing.ready} onClick={onLabel}>
+      <Button variant="secondary" className="h-11 w-full font-bold" disabled={!missing.ready} onClick={() => onLabel(addVersion)}>
         <Tag /> Make a label for this card
       </Button>
     </>
@@ -461,7 +490,8 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                 </p>
               )}
               {sale && <PriceBox card={card} binder={sale.binder} locked={lockedHere} onPrice={sale.onPrice} onCurrency={sale.onCurrency} />}
-              <CardFacts card={card} owned={!missing && !viewOnly} legal={hasLegal(cardInfo, card.lang) && <LegalTags state={cardInfo} lang={card.lang} />} />
+              <CardFacts card={card} owned={!missing && !viewOnly} version={versionRow} legal={hasLegal(cardInfo, card.lang) && <LegalTags state={cardInfo} lang={card.lang} />} />
+              {canChange && <VersionPicker open={choosing} onOpenChange={setChoosing} card={cardInfo.raw} name={card.name} value={card.version || ""} onPick={onVersion} allowUnset />}
               <CardText state={cardInfo} />
               {viewOnly ? null : missing ? (
                 <div className="space-y-3">
@@ -470,6 +500,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                     {missing.have && <p className="text-muted-foreground">{missing.have}</p>}
                   </div>
                   {missing.error && <p className="text-sm text-destructive" role="alert">{missing.error}</p>}
+                  {cardInfo.raw && <VersionChips card={cardInfo.raw} name={card.name} value={addVersion} onChange={setPickedVersion} />}
                   <div className="grid gap-2 max-sm:hidden">{addButtons}</div>
                 </div>
               ) : (
@@ -533,7 +564,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
             </div>
             {market !== "price" && (
               <div className="min-h-0 flex-1">
-                <MarketPrices key={market} site={market} card={card} online={online} active={onScreen(market)} />
+                <MarketPrices key={market} site={market} card={missing ? { ...card, version: addVersion } : card} online={online} active={onScreen(market)} />
               </div>
             )}
             {/* PriceCharting stays loaded while another tab is on screen, so coming back doesn't load it again */}
@@ -544,7 +575,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
               <PriceChartingOffline />
             ) : fixing ? (
               <FixLink card={card} onCancel={() => setFixing(false)} onSave={(url) => {
-                if (card.cardId) setChartingFix(card.cardId, url);
+                if (card.cardId) setChartingFix(card.cardId, url, missing ? addVersion : card.version);
                 setFixed(url);
                 onLink?.(url);
                 setFixing(false);
@@ -643,7 +674,8 @@ export function ConfirmDialog({ title, children, action, onConfirm, onClose }) {
 // A thin bar showing how much of a set you have
 // A set's progress: the percentage, then the bar. Rounded down, so 100% means really complete,
 // and a set with a card or two shows "<1%" instead of 0%.
-export function Progress({ have, total }) {
+// gold: the master set's bar (versions), told apart from the cards' red one
+export function Progress({ have, total, gold }) {
   const exact = total ? Math.min(100, (have / total) * 100) : 0;
   const pct = Math.floor(exact);
   const label = have > 0 && pct === 0 ? "<1%" : `${pct}%`;
@@ -658,9 +690,9 @@ export function Progress({ have, total }) {
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={have}
-        aria-valuetext={`${label} complete, ${have} of ${total} cards`}
+        aria-valuetext={`${label} complete, ${have} of ${total} ${gold ? "versions" : "cards"}`}
       >
-        <span className="block h-full rounded-full bg-primary" style={{ width: `${exact}%` }} />
+        <span className={cn("block h-full rounded-full", gold ? "bg-gold" : "bg-primary")} style={{ width: `${exact}%` }} />
       </span>
     </span>
   );

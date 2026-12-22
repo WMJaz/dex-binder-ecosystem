@@ -140,12 +140,22 @@ export function chartingSearch(name, number, setName) {
   return `${PC}search-products?type=prices&q=${encodeURIComponent([name, num(number || ""), setName].filter(Boolean).join(" "))}`;
 }
 
-export const chartingFix = (cardId) => (cardId && fixes[cardId]) || "";
+// A version's page (versions.js). PriceCharting gives reverse holo copies their own page: "raging-bolt-reverse-holo-111".
+// Other versions keep the card's page (their pages vary; "Wrong card? Fix it" keeps the right one per version).
+export function versionLink(link, version) {
+  if (!isChartingLink(link)) return link;
+  const base = link.replace(/-reverse-holo-([^-/]+)$/, "-$1");
+  return /^reverse(\+1st-edition)?$/.test(version || "") ? base.replace(/-([^-/]+)$/, "-reverse-holo-$1") : base;
+}
 
-// "Wrong card? Fix it": the right page for this card, kept in this browser
-export function setChartingFix(cardId, url) {
+// A page fixed by hand: for that version of the card, else for the card (made into the version's page)
+const fixKey = (cardId, version) => (version ? `${cardId}|${version}` : cardId);
+export const chartingFix = (cardId, version = "") => (cardId && (fixes[fixKey(cardId, version)] || (fixes[cardId] && versionLink(fixes[cardId], version)))) || "";
+
+// "Wrong card? Fix it": the right page for this card (and version), kept in this browser
+export function setChartingFix(cardId, url, version = "") {
   if (!cardId || !isChartingLink(url)) return;
-  fixes = { ...fixes, [cardId]: url };
+  fixes = { ...fixes, [fixKey(cardId, version)]: url };
   write(FIXES, fixes);
 }
 

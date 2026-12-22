@@ -137,3 +137,11 @@ export function variantOf(card, key) {
   return null;
 }
 export const versionType = (key) => parts(key)?.type || "";
+
+// For a master set count: the plain version a key counts as ("cardId|reverse"), or "" for stamps, extras, typed and
+// not set (TCGdex's set counts are of normal, holo, reverse holo and 1st edition prints only)
+export function masterKey(card) {
+  const p = parts(card.version || "");
+  if (!p || p.jumbo || p.stamps.some((s) => s !== "1st-edition")) return "";
+  return `${card.cardId || card.name}|${p.type}${p.stamps.length ? "+1st" : ""}`;
+}

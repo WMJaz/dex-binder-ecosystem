@@ -56,29 +56,31 @@ function stageAfter(evolveFrom, lang) {
 }
 const stageWrong = (t) => Boolean(t?.category === "Pokemon" && t.evolveFrom && (!t.stage || t.stage === "Basic"));
 
-// { status: "loading" | "done" | "offline" | "error", data } for a card. known: TCGdex's card when already loaded
+// { status: "loading" | "done" | "offline" | "error", data, raw } for a card. known: TCGdex's card when already loaded
 // (Find card), else it is asked (the same answer as the TCGplayer and Cardmarket tabs, asked once).
 export function useCardText(cardId, lang, online, known) {
   const [state, setState] = useState({ status: "loading" });
   useEffect(() => {
     let live = true;
     // a wrong stage (see stageAfter) is left out until it is worked out
-    const show = (data, id) => {
+    // raw: TCGdex's whole answer (for the card's versions and their prices, Versions.jsx)
+    const show = (raw, id) => {
+      const data = cardText(raw);
       const wrong = stageWrong(data);
-      setState({ status: "done", data: wrong ? { ...data, stage: "" } : data, id });
+      setState({ status: "done", data: wrong ? { ...data, stage: "" } : data, id, raw });
       if (wrong)
         stageAfter(data.evolveFrom, lang).then(
-          (stage) => live && setState({ status: "done", data: { ...data, stage }, id }),
+          (stage) => live && setState({ status: "done", data: { ...data, stage }, id, raw }),
           () => {}
         );
     };
-    if (known) show(cardText(known), cardId);
+    if (known) show(known, cardId);
     else if (!cardId) setState({ status: "done", data: null });
     else if (!online) setState((s) => (s.status === "done" && s.id === cardId ? s : { status: "offline" }));
     else {
       setState((s) => (s.status === "done" && s.id === cardId ? s : { status: "loading" }));
       loadPricing(cardId, lang).then(
-        (d) => live && show(cardText(d.card), cardId),
+        (d) => live && show(d.card, cardId),
         () => live && setState({ status: "error" })
       );
     }
