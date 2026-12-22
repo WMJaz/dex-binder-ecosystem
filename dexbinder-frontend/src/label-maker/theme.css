@@ -54,3 +54,13 @@
   button:not(:disabled) { cursor: pointer; }
 }
 
+
+/* The guided tour (Tour.jsx): the ring around the lit-up part, and the tip's shake after a tap elsewhere */
+@keyframes tour-pulse {
+  0% { opacity: 1; transform: scale(0.97); }
+  100% { opacity: 0; transform: scale(1.12); }
+}
+@keyframes tour-shake {
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}

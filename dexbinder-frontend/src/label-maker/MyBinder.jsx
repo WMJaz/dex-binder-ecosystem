@@ -151,6 +151,7 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
           })}
           <button
             type="button"
+            data-tour="new-binder"
             onClick={() => setDialog("new")}
             className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed text-sm font-semibold text-muted-foreground hover:bg-muted"
           >

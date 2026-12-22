@@ -9,7 +9,7 @@ import Lightbox from "./Lightbox";
 
 // drag (from SortableLabels): ref, style, grip and hold handlers, and how to look:
 // compact = folded while any label is dragged, placeholder = the empty slot, overlay = the lifted copy under the finger
-export default function LabelEditor({ item, index, open: isOpen, owned, online = true, drag = {}, onToggle, onChange, onDuplicate, onRemove, onFind, onCollect }) {
+export default function LabelEditor({ item, index, tour, open: isOpen, owned, online = true, drag = {}, onToggle, onChange, onDuplicate, onRemove, onFind, onCollect }) {
   const open = isOpen && !drag.compact;
   const style = STYLES[item.style] || STYLES.classic;
   const set = (key) => (e) => onChange({ [key]: e.target.value });
@@ -28,7 +28,7 @@ export default function LabelEditor({ item, index, open: isOpen, owned, online =
         drag.overlay && "scale-[1.03] cursor-grabbing shadow-xl ring-2 ring-primary"
       )}
     >
-      <div className={cn("flex items-center gap-1 pr-2", drag.placeholder && "invisible")}>
+      <div data-tour={drag.overlay ? undefined : tour} className={cn("flex items-center gap-1 pr-2", drag.placeholder && "invisible")}>
         {(drag.grip || drag.overlay) && (
           <button
             type="button"

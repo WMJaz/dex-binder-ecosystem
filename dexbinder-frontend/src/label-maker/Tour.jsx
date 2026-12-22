@@ -1,0 +1,262 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { BookOpen, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Tag, WifiOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { FinderIcon } from "./SideMenu";
+import { useBackLayer } from "./back";
+
+// The guided tour: the screen dims, one part of the app lights up with a short tip beside it.
+//
+// Who sees it: only a brand-new user (nothing saved in this browser yet). The welcome tour runs on the page the app
+// opens on; every other page (and the inside of a set in My Dex) has its own short tour, shown the first time it opens.
+// "Skip tour" or "Got it" marks that tour as seen for good. The ? in the header replays the tips for the page on screen.
+//
+// Saved as { welcome: 1, binder: 1, dex: 1, set: 1, finder: 1, labels: 1 } in this browser.
+const KEY = "dexTour";
+const TOURS = ["welcome", "binder", "dex", "set", "finder", "labels"];
+const USED = ["slabLabels", "dexCollection", "dexView", "slabSheet"]; // anything here means the app was used before
+
+export function loadTourSeen() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (saved && typeof saved === "object" && !Array.isArray(saved)) return saved;
+    if (!USED.some((k) => localStorage.getItem(k) != null)) return {}; // a brand-new user
+  } catch {}
+  // Someone already using the app (or a browser that can't save): no tour pops up by itself. The ? still works.
+  return Object.fromEntries(TOURS.map((k) => [k, 1]));
+}
+export function saveTourSeen(seen) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(seen));
+  } catch {}
+}
+
+const NAMES = { binder: "My Binder", dex: "My Dex", finder: "Advance Finder", labels: "Slab Label Maker" };
+const PAGES = [
+  [FolderOpen, "My Binder", "your cards in binders"],
+  [BookOpen, "My Dex", "every set, and what's missing"],
+  [FinderIcon, "Advance Finder", "search any card"],
+  [Tag, "Slab Label Maker", "print slab labels"],
+];
+const TOOLS = [
+  [DatabaseBackup, "Backup"],
+  [Moon, "Dark mode"],
+  [WifiOff, "What works offline?"],
+  [MonitorSmartphone, "Install the app"],
+];
+
+// Each page's tips. "at" is the data-tour name of the part that lights up; a part that isn't on screen is left out.
+export const PAGE_TIPS = {
+  binder: [
+    { at: "add", title: "Add your cards", body: "Tap Find card to search for a card, or the camera to scan one. Every card goes into All collection." },
+    { at: "new-binder", title: "Make binders", body: "Keep binders for trades, sales or favorites. Choose For Sale to put a price on each card." },
+  ],
+  dex: [
+    { at: "dex-sets", title: "Your sets", body: "Every card you add shows up here under its set, grouped by era, with how many you have." },
+    { at: "add", title: "Add cards here too", body: "Find card and the camera work on this page as well." },
+  ],
+  set: [{ at: "set-show", title: "All, Have and Missing", body: "Tap Missing to see the cards you still need. Tap any card for its details and prices." }],
+  finder: [
+    { at: "finder-search", title: "Search every card", body: "Type a card name, then use Filters for type, HP, set, rarity and more." },
+    { at: "finder-scan", title: "Scan to find", body: "Point your camera at a card to see its matches." },
+    { at: "finder-offline", title: "Use it offline", body: "Download the card list once to search without internet." },
+  ],
+  labels: [
+    { at: "label-first", title: "Your labels", body: "Each one is a label. Tap it to open it, then use Find card to fill it in for you." },
+    { at: "label-views", title: "Edit and Preview", body: "Preview shows how your labels will look before you print." },
+    { at: "label-bar", title: "Add and print", body: "Print at 100% (actual size) so the labels fit your slabs." },
+  ],
+};
+
+// The first tour: hello, the menu (its pages and tools), the page you are on, and where the ? is
+export function welcomeSteps(page, wide) {
+  return [
+    { title: "Welcome to Dex-Binder!", body: "Your whole collection in one app. Want a quick look around? It takes under a minute.", button: "Start tour" },
+    ...(wide ? [] : [{ at: "menu", tap: true, title: "Your menu", body: "Tap here to open the menu." }]),
+    { at: "pages", title: "Your 4 pages", list: PAGES, foot: "Each page shows its own tips the first time you open it." },
+    { at: "tools", title: "Handy tools", grid: TOOLS, foot: "Backup saves your cards to a file. Do it often: your cards live only on this device." },
+    ...(wide ? [] : [{ at: `nav-${page}`, tap: true, title: `You're on ${NAMES[page]}`, body: "Tap it to close the menu and look around." }]),
+    ...PAGE_TIPS[page],
+    { at: "help", title: "Need help later?", body: "Tap ? on any page to see its tips again.", button: "Got it" },
+  ];
+}
+
+const PAD = 6; // the lit-up spot is a little bigger than the part
+const DIM = "rgba(15, 8, 8, 0.62)";
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const visible = (el) => {
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth;
+};
+
+// onDone("done" | "skip")
+export function Tour({ steps, onDone }) {
+  const [k, setK] = useState(0);
+  const [box, setBox] = useState(null); // where the lit-up part is on screen
+  const [tipH, setTipH] = useState(0);
+  const [shake, setShake] = useState(0);
+  const tip = useRef(null);
+  const target = useRef(null);
+  const step = steps[k];
+  const last = k === steps.length - 1;
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+  useBackLayer(true); // the phone's Back button skips the tour
+
+  const next = () => (k + 1 < steps.length ? setK(k + 1) : doneRef.current("done"));
+  const nextRef = useRef(next);
+  nextRef.current = next;
+
+  // Find the part to light up (it may still be sliding in), keep the spot on it, and leave the step out if it never shows
+  useEffect(() => {
+    target.current = null;
+    setBox(null);
+    if (!step.at) return;
+    let frame;
+    let scrolled = false;
+    const start = performance.now();
+    const loop = () => {
+      const el = [...document.querySelectorAll(`[data-tour="${step.at}"]`)].find(visible);
+      if (!el) {
+        if (performance.now() - start > 1500) return nextRef.current();
+        frame = requestAnimationFrame(loop);
+        return;
+      }
+      target.current = el;
+      let r = el.getBoundingClientRect();
+      if (!scrolled && (r.top < 0 || r.bottom > innerHeight)) {
+        scrolled = true;
+        el.scrollIntoView({ block: "center" });
+        r = el.getBoundingClientRect();
+      }
+      setBox((b) => (b && b.x === r.left && b.y === r.top && b.w === r.width && b.h === r.height ? b : { x: r.left, y: r.top, w: r.width, h: r.height }));
+      frame = requestAnimationFrame(loop);
+    };
+    loop();
+    return () => cancelAnimationFrame(frame);
+  }, [k]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useLayoutEffect(() => {
+    setTipH(tip.current?.offsetHeight || 0); // the tip's height, to fit it above or below the part
+  }, [k, box]);
+
+  // The tip takes the keyboard: its button, or the tip itself on a "tap it" step (Enter taps the lit-up part)
+  useEffect(() => {
+    (tip.current?.querySelector("[data-tour-next]") || tip.current)?.focus({ preventScroll: true });
+  }, [k]);
+
+  const tapTarget = () => {
+    target.current?.click();
+    next();
+  };
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") doneRef.current("skip");
+      else if ((e.key === "Enter" || e.key === " ") && step.tap && target.current && document.activeElement === tip.current) {
+        e.preventDefault();
+        tapTarget();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const onLayer = (e) => {
+    if (step.tap && box) {
+      const inside = e.clientX >= box.x - PAD && e.clientX <= box.x + box.w + PAD && e.clientY >= box.y - PAD && e.clientY <= box.y + box.h + PAD;
+      if (inside) return tapTarget();
+    }
+    setShake((n) => n + 1); // only the lit-up part (or the tip's buttons) moves the tour on
+  };
+
+  // Where the tip goes: beside a part on the left (a computer's sidebar), else below it, or above it when it is low
+  const vw = innerWidth;
+  const vh = innerHeight;
+  const tw = Math.min(320, vw - 24);
+  let spot = null;
+  let place = { left: "50%", top: "50%", transform: "translate(-50%, -50%)" };
+  if (step.at) {
+    if (!box) place = { left: 12, top: 12, visibility: "hidden" };
+    else {
+      spot = { left: Math.max(4, box.x - PAD), top: Math.max(4, box.y - PAD) };
+      spot.width = Math.min(vw - 4, box.x + box.w + PAD) - spot.left;
+      spot.height = Math.min(vh - 4, box.y + box.h + PAD) - spot.top;
+      const th = tipH || 160;
+      const right = spot.left + spot.width + 14;
+      if (box.x < vw * 0.3 && right + tw <= vw - 12) place = { left: right, top: clamp(spot.top, 12, vh - th - 12) };
+      else {
+        const below = spot.top + spot.height + 14;
+        const above = spot.top - 14 - th;
+        const top = box.y + box.h / 2 < vh / 2 ? (below + th <= vh - 12 ? below : above) : above >= 12 ? above : below;
+        place = { left: clamp(box.x + box.w / 2 - tw / 2, 12, vw - tw - 12), top: clamp(top, 12, vh - th - 12) };
+      }
+    }
+  }
+  const counted = steps.filter((s) => s.at);
+  const n = counted.indexOf(step) + 1;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[60]" data-tour-layer="">
+      <div className="absolute inset-0" style={spot ? undefined : { background: DIM }} onClick={onLayer} />
+      {spot && (
+        <div aria-hidden="true" className="pointer-events-none absolute rounded-xl transition-all duration-200 ease-out" style={{ ...spot, boxShadow: `0 0 0 9999px ${DIM}` }}>
+          <span className="absolute -inset-1.5 rounded-2xl border-2 border-gold animate-[tour-pulse_1.3s_ease-out_infinite] motion-reduce:animate-none" />
+        </div>
+      )}
+      <div
+        ref={tip}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tour-title"
+        aria-describedby="tour-body"
+        className="absolute rounded-2xl border bg-card p-4 text-card-foreground shadow-xl outline-none"
+        style={{ width: tw, ...place }}
+      >
+        <div key={shake} className={shake ? "animate-[tour-shake_.35s_ease-in-out]" : undefined}>
+          {n > 0 && counted.length > 1 && <p className="text-xs font-bold text-primary">{n} of {counted.length}</p>}
+          <h2 id="tour-title" className="text-base leading-snug font-extrabold">{step.title}</h2>
+          <div id="tour-body" className="text-sm text-muted-foreground">
+            {step.body && <p className="mt-1">{step.body}</p>}
+            {step.list && (
+              <ul className="mt-2 space-y-1.5">
+                {step.list.map(([Icon, name, what]) => (
+                  <li key={name} className="flex gap-2">
+                    <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
+                    <span><b className="font-bold text-foreground">{name}</b>: {what}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {step.grid && (
+              <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">
+                {step.grid.map(([Icon, name]) => (
+                  <li key={name} className="flex items-start gap-1.5 font-bold text-foreground">
+                    <Icon className="mt-0.5 size-4 shrink-0 text-primary" /> {name}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {step.foot && <p className="mt-2 text-xs">{step.foot}</p>}
+            {step.tap && <span className="sr-only">Press Enter to tap it.</span>}
+          </div>
+          <div className="mt-3 flex min-h-9 items-center justify-between gap-2">
+            {last ? <span /> : (
+              <Button variant="ghost" size="sm" className="-ml-2 h-9 text-muted-foreground" onClick={() => doneRef.current("skip")}>
+                Skip tour
+              </Button>
+            )}
+            {step.tap ? (
+              <span className="text-xs font-bold text-primary" aria-hidden="true">Tap the glowing spot</span>
+            ) : (
+              <Button data-tour-next="" className="h-9 px-4 font-bold" onClick={next}>
+                {step.button || (last ? "Got it" : "Next")}
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}

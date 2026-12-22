@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Camera, Menu, Plus, Printer, Search, Settings2 } from "lucide-react";
+import { Camera, CircleHelp, Menu, Plus, Printer, Search, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -27,6 +27,7 @@ import { Field, SelectField } from "./fields";
 import { labelHTML } from "./label";
 import { cardDetails, loadCard } from "./cards";
 import { loadPricing } from "./MarketPrices";
+import { PAGE_TIPS, Tour, loadTourSeen, saveTourSeen, welcomeSteps } from "./Tour";
 
 const SAMPLES = [
   { name: "Pikachu ex", s1: "Surging Sparks", s2: "#238/191 · 2024 · English", big: "", small: "", rarity: "sir", note: "Ungraded", style: "lightning", qty: 1 },
@@ -49,9 +50,9 @@ function loadView() {
 }
 
 // The switch inside a main tab: Edit / Preview, or My Dex / My Binder
-function Views({ label, value, onChange, options }) {
+function Views({ label, value, onChange, options, tour }) {
   return (
-    <div role="tablist" aria-label={label} className="mt-1 mb-3 grid grid-cols-2 gap-1 rounded-full border bg-card p-1 sm:max-w-sm">
+    <div data-tour={tour} role="tablist" aria-label={label} className="mt-1 mb-3 grid grid-cols-2 gap-1 rounded-full border bg-card p-1 sm:max-w-sm">
       {options.map(([v, name]) => (
         <button
           key={v}
@@ -168,6 +169,10 @@ export default function App() {
   const [typesTry, setTypesTry] = useState(0); // the card-type fill-in (below) goes on after a round that found nothing
   const update = useUpdate(online); // a newer version of the app is ready
   const [offlineInfo, setOfflineInfo] = useState(false);
+  // The guided tour (Tour.jsx): which tours were seen, and the one on screen ({ key, page })
+  const [tourSeen, setTourSeen] = useState(loadTourSeen);
+  const [tour, setTour] = useState(null);
+  useEffect(() => saveTourSeen(tourSeen), [tourSeen]);
 
   const width = measure(sheet.w, "w", 70);
   const height = measure(sheet.h, "h", 20);
@@ -612,6 +617,7 @@ export default function App() {
           key={it.id}
           item={it}
           index={i}
+          tour={i === 0 ? "label-first" : undefined}
           drag={items.length > 1 ? drag : {}}
           open={openId === it.id}
           owned={owned(it)}
@@ -654,9 +660,30 @@ export default function App() {
   const titles = {
     labels: ["Slab Label Maker", `${items.length} ${items.length === 1 ? "label" : "labels"}`],
     dex: ["My Dex", `${cardCount} ${cardCount === 1 ? "card" : "cards"}`],
-    binder: ["My Binder", `${collection.binders.length + 1} binders`],
+    binder: ["My Binder", `${collection.binders.length + 1} ${collection.binders.length ? "binders" : "binder"}`],
     finder: ["Advance Finder", "Search every card"],
   };
+  // Which tour belongs to the screen: a page's, or (in My Dex) the inside of a set
+  const setOpenNow = page === "dex" && Boolean(dexOpen) && dexSets(collection.cards).some((g) => g.key === dexOpen);
+  const tourKey = setOpenNow ? "set" : page;
+  // A brand-new user: the welcome tour, on the page the app opened on
+  useEffect(() => {
+    if (tourSeen.welcome) return;
+    const wait = setTimeout(() => setTour({ key: "welcome", page }), 800);
+    return () => clearTimeout(wait);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // After the welcome: each page's own tour, the first time it opens
+  useEffect(() => {
+    if (tour || !tourSeen.welcome || tourSeen[tourKey]) return;
+    const wait = setTimeout(() => setTour({ key: tourKey }), 450);
+    return () => clearTimeout(wait);
+  }, [tourKey, tour, tourSeen]);
+  const endTour = () => {
+    setTourSeen((s) => ({ ...s, [tour.key]: 1, ...(tour.key === "welcome" && { [tour.page]: 1 }) }));
+    setTour(null);
+    setMenuOpen(false);
+  };
+
   const nav = (
     <NavList
       page={page}
@@ -683,7 +710,7 @@ export default function App() {
         <StatusBar online={online} update={update} saveError={saveError} onInfo={() => setOfflineInfo(true)} onBackup={() => setBackupOpen(true)} />
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2.5">
           {!wide && (
-            <Button variant="ghost" size="icon" className="relative -ml-1 size-11 shrink-0" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen}>
+            <Button variant="ghost" size="icon" className="relative -ml-1 size-11 shrink-0" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen} data-tour="menu">
               <Menu className="size-6" />
               {remind && <span className="absolute top-2 right-2 size-2.5 rounded-full border-2 border-background bg-destructive" aria-label="Not backed up" />}
             </Button>
@@ -692,6 +719,9 @@ export default function App() {
             <h1 className="truncate text-lg leading-tight font-extrabold sm:text-xl">{titles[page][0]}</h1>
             <p className="truncate text-xs text-muted-foreground">{titles[page][1]}</p>
           </div>
+          <Button variant="ghost" size="icon" className="-mr-1 size-11 shrink-0 text-primary [&_svg:not([class*='size-'])]:size-6" onClick={() => setTour({ key: tourKey })} aria-label="Tips for this page" title="Tips for this page" data-tour="help">
+            <CircleHelp />
+          </Button>
         </div>
       </header>
 
@@ -704,7 +734,7 @@ export default function App() {
             </div>
           ) : (
             <>
-              <Views label="Slab Label Maker" value={tab} onChange={setTab} options={[["labels", "Edit"], ["preview", "Preview"]]} />
+              <Views label="Slab Label Maker" tour="label-views" value={tab} onChange={setTab} options={[["labels", "Edit"], ["preview", "Preview"]]} />
               {tab === "preview" ? preview : labels}
             </>
           )
@@ -889,7 +919,7 @@ export default function App() {
       {/* Advance Finder has no bottom bar: it searches and scans in the page itself */}
       {page !== "finder" && <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur lg:left-64">
         {page === "labels" ? (
-          <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+          <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]" data-tour="label-bar">
             <Button variant="secondary" className="h-12 text-base font-bold" onClick={add}>
               <Plus /> Add label
             </Button>
@@ -901,7 +931,7 @@ export default function App() {
           // My Collection: the same Find card window (Scan is inside it), ending with "Add to My Collection".
           // Beside it, a smaller Scan button (camera only) that opens the window on its Scan tab
           <div className="mx-auto max-w-6xl p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
-            <div className="grid grid-cols-[7fr_3fr] gap-3 sm:mx-auto sm:max-w-md">
+            <div className="grid grid-cols-[7fr_3fr] gap-3 sm:mx-auto sm:max-w-md" data-tour="add">
               <Button className="h-12 text-base font-bold" disabled={!online} onClick={() => setFinding2("find")}>
                 <Search /> Find card
               </Button>
@@ -977,6 +1007,14 @@ export default function App() {
           }}
         />
       </SideMenu>
+    )}
+
+    {tour && (
+      <Tour
+        key={tour.key}
+        steps={tour.key === "welcome" ? welcomeSteps(tour.page, wide) : PAGE_TIPS[tour.key]}
+        onDone={endTour}
+      />
     )}
     </>
   );

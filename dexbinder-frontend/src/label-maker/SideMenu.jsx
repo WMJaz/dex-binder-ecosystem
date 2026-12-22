@@ -34,9 +34,9 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
           <p className="text-xs text-muted-foreground">Slab labels, binders and your Dex</p>
         </div>
       </div>
-      <nav aria-label="Pages" className="space-y-0.5 px-2">
+      <nav aria-label="Pages" className="space-y-0.5 px-2" data-tour="pages">
         {pages.map(([id, name, Icon, count]) => (
-          <button key={id} type="button" aria-current={page === id ? "page" : undefined} onClick={() => onGo(id)} className={cn(item, page === id && "bg-primary/10 text-primary hover:bg-primary/15")}>
+          <button key={id} type="button" data-tour={`nav-${id}`} aria-current={page === id ? "page" : undefined} onClick={() => onGo(id)} className={cn(item, page === id && "bg-primary/10 text-primary hover:bg-primary/15")}>
             <Icon className="size-5 shrink-0" />
             <span className="flex-1">{name}</span>
             <span className={cn("text-xs tabular-nums", page === id ? "text-primary" : "text-muted-foreground")}>{count}</span>
@@ -44,7 +44,7 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
         ))}
       </nav>
       <div className="mx-4 my-3 border-t" />
-      <div className="space-y-0.5 px-2 pb-4">
+      <div className="space-y-0.5 px-2 pb-4" data-tour="tools">
         <button type="button" onClick={onBackup} className={item}>
           <DatabaseBackup className="size-5 shrink-0" />
           <span className="flex-1">Backup</span>

@@ -100,7 +100,7 @@ function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
       </Card>
       {group.setId ? (
         <div className="flex items-center gap-3 sm:justify-center">
-          <div className="grid max-w-sm flex-1 grid-cols-3 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Show">
+          <div className="grid max-w-sm flex-1 grid-cols-3 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Show" data-tour="set-show">
             {SHOW.map(([v, name]) => (
               <Button key={v} type="button" variant={show === v ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={show === v} onClick={() => setShow(v)}>
                 {name}
@@ -158,15 +158,15 @@ export default function MyDex({ collection, query = "", filters, open, setOpen, 
         </p>
       </div>
       {!sets.length && (
-        <Card className="items-center gap-2 px-4 text-center text-sm text-muted-foreground">
+        <Card className="items-center gap-2 px-4 text-center text-sm text-muted-foreground" data-tour="dex-sets">
           <BookOpen className="size-8" />
           <p>Your Dex fills itself. Tap “Find card” below (or “Add to my collection” on a label): each card shows up here under its set.</p>
         </Card>
       )}
       {sets.length > 0 && !shown.length && <p className="text-sm text-muted-foreground">No sets match your filters.</p>}
       {/* Era headings only in newest-set order; any other order is one plain list */}
-      {(filters?.sort && filters.sort !== "newest" ? [["", shown]] : byEra(shown)).map(([era, list]) => (
-        <section key={era || "all"} className="space-y-2 pt-1" aria-label={era || "Sets"}>
+      {(filters?.sort && filters.sort !== "newest" ? [["", shown]] : byEra(shown)).map(([era, list], i) => (
+        <section key={era || "all"} className="space-y-2 pt-1" aria-label={era || "Sets"} data-tour={i === 0 ? "dex-sets" : undefined}>
           {era && <h2 className="flex items-center gap-2 px-0.5 text-xs font-extrabold tracking-wide text-primary after:h-px after:flex-1 after:bg-border">{era}</h2>}
           <div className="grid gap-2 sm:grid-cols-2">
             {list.map((g) => (

@@ -253,6 +253,7 @@ function DbChip({ kept, entry, useDb, open, onClick }) {
     <button
       type="button"
       onClick={onClick}
+      data-tour="finder-offline"
       aria-expanded={open}
       aria-label={`Card database: ${text}, ${more}`}
       className={cn(
@@ -446,7 +447,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
 
   return (
     <div className="space-y-3">
-      {wide && <DatabaseCard lang={lang} online={online} entry={manifest?.[lang]} kept={keptHere} busy={Boolean(loading)} onAsk={askDownload} onRemove={() => setRemoving(true)} />}
+      {wide && <div data-tour="finder-offline"><DatabaseCard lang={lang} online={online} entry={manifest?.[lang]} kept={keptHere} busy={Boolean(loading)} onAsk={askDownload} onRemove={() => setRemoving(true)} /></div>}
       {res.note && <p className="text-sm text-destructive" role="alert">{res.note}</p>}
 
       <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Language">
@@ -460,7 +461,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
       <div className="lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start lg:gap-4">
         {wide && <aside className="sticky top-24 max-h-[calc(100dvh-8rem)] overflow-y-auto pr-1" aria-label="Filters">{filtersBody}</aside>}
         <div className="space-y-3">
-          <div className="flex gap-2">
+          <div className="flex gap-2" data-tour="finder-search">
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input type="search" enterKeyHint="search" className="h-11 pl-9 text-base md:text-sm" value={f.name} onChange={(e) => set({ name: e.target.value.slice(0, 60) })} placeholder="Card name, e.g. Charizard" aria-label="Card name" />
@@ -471,7 +472,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
                 {count > 0 && <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">{count}</span>}
               </Button>
             )}
-            <Button size="icon" className="size-11 shrink-0" disabled={!online && !scanReady} onClick={() => setScanning(true)} aria-label="Scan a card" title={!online && !scanReady ? "Scanning needs internet the first time" : "Scan a card"}>
+            <Button size="icon" className="size-11 shrink-0" data-tour="finder-scan" disabled={!online && !scanReady} onClick={() => setScanning(true)} aria-label="Scan a card" title={!online && !scanReady ? "Scanning needs internet the first time" : "Scan a card"}>
               <Camera className="size-5" />
             </Button>
           </div>
