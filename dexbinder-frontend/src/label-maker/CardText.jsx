@@ -32,7 +32,7 @@ export function cardText(c) {
     legal: c.legal && typeof c.legal === "object" ? { standard: Boolean(c.legal.standard), expanded: Boolean(c.legal.expanded) } : null,
   };
 }
-const hasText = (t) => Boolean(t && (t.hp || t.abilities.length || t.attacks.length || t.effect || t.description));
+const hasText = (t) => Boolean(t && (t.abilities.length || t.attacks.length || t.effect));
 
 // { status: "loading" | "done" | "offline" | "error", data } for a card. known: TCGdex's card when already loaded
 // (Find card), else it is asked (the same answer as the TCGplayer and Cardmarket tabs, asked once).
@@ -119,7 +119,11 @@ export function CardText({ state }) {
     );
   if (state.status === "error") return <p className="text-sm text-muted-foreground">The card text couldn't load. Try again later.</p>;
   const t = state.data;
-  if (!hasText(t)) return null;
+  if (!t || !t.category) return null;
+  // TCGdex hasn't typed in every card's text yet (newest sets, some kits and promos): say so, rather than nothing.
+  // A basic Energy has no text to give.
+  const basicEnergy = t.category === "Energy" && (t.energyType === "Normal" || !t.energyType);
+  const missingText = !hasText(t) && !basicEnergy;
   const pokemon = t.category === "Pokemon";
   const kind = pokemon
     ? [t.stage && (t.stage === "Basic" ? "Basic" : t.stage.replace(/^Stage(\d)$/, "Stage $1")), t.types.join(" / "), t.hp && `${t.hp} HP`]
@@ -169,6 +173,7 @@ export function CardText({ state }) {
         </dl>
       )}
       {t.description && <p className="text-xs leading-snug text-muted-foreground italic">{t.description}</p>}
+      {missingText && <p className="rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">The card database (TCGdex) doesn't have this card's text yet.</p>}
     </section>
   );
 }
