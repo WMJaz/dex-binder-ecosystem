@@ -13,7 +13,7 @@ import { MarketPrices, loadPricing } from "./MarketPrices";
 import { CardText, LegalTags, useCardText } from "./CardText";
 import { VersionBadge, VersionChips, VersionPicker } from "./VersionPicker";
 import { commonVersion, versionName, versionsOf } from "./versions";
-import { eraOf, rarityFromCode } from "./cards";
+import { eraOf, rarityFromCode, rarityName, savedSetDates } from "./cards";
 import { SetLine } from "./SetArt";
 import { binderFilters, filterCards, sortCards } from "./SortFilter";
 import { PriceBox, TypePicker } from "./ForSale";
@@ -212,17 +212,20 @@ const addedAt = (t) => (t > 946684800000 /* after 2000: a real date, not a broke
 // Cards saved before these were kept get them from the short line ("#238/191 · 2024 · English") and the
 // rarity code; rows with nothing to say are left out.
 // version: the Version row (a card you have, or one shared with you), or nothing
-function CardFacts({ card, owned, legal, version }) {
+// raw: TCGdex's card kept on this device (cardstore.js): fills in what the saved card lacks, offline too
+function CardFacts({ card, owned, legal, version, raw }) {
   const parts = String(card.s2 || "").split("·").map((p) => p.trim()).filter(Boolean);
+  const official = raw?.set?.cardCount?.official;
+  const number = card.number || raw?.localId || "";
   const facts = [
     ["Set", card.set && <SetLine setId={card.setId} lang={card.lang} name={card.set} />],
     ["Era", eraOf(card.setId, card.lang)],
-    ["Number", parts.find((p) => p.startsWith("#")) || (card.number ? `#${card.number}` : "")],
+    ["Number", parts.find((p) => p.startsWith("#")) || (number ? `#${number}${official && /^\d+$/.test(number) ? `/${official}` : ""}` : "")],
     ["Version", version],
-    ["Year", card.year || parts.find((p) => /^\d{4}$/.test(p))],
-    ["Rarity", card.rarityName || rarityFromCode(card.rarity)],
+    ["Year", card.year || parts.find((p) => /^\d{4}$/.test(p)) || (card.setId && savedSetDates()[`${card.lang}:${card.setId}`]?.slice(0, 4))],
+    ["Rarity", card.rarityName || rarityFromCode(card.rarity) || (raw?.rarity ? rarityName(raw.rarity) : "")],
     ["Language", parts.find((p) => /^(English|Japanese)$/i.test(p)) || (card.cardId ? (card.lang === "ja" ? "Japanese" : "English") : "")],
-    ["Illustrator", card.illustrator],
+    ["Illustrator", card.illustrator || raw?.illustrator],
     ["Legal", legal],
     ["Added", owned ? addedAt(card.added) : ""],
   ].filter(([, v]) => v);
@@ -335,7 +338,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
   // A card saved before rarity names and illustrators were kept: look them up once (the same answer the
   // TCGplayer and Cardmarket tabs use) and save them with the card
   useEffect(() => {
-    if (missing || !onInfo || !online || !card.cardId || (card.illustrator && card.rarityName && card.category)) return;
+    if (missing || !onInfo || !card.cardId || (card.illustrator && card.rarityName && card.category)) return;
     let live = true;
     loadPricing(card.cardId, card.lang)
       .then(({ info = {} }) => {
@@ -489,7 +492,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                 </p>
               )}
               {sale && <PriceBox card={card} binder={sale.binder} locked={lockedHere} onPrice={sale.onPrice} onCurrency={sale.onCurrency} />}
-              <CardFacts card={card} owned={!missing && !viewOnly} version={versionRow} legal={card.cardId && <LegalTags state={cardInfo} lang={card.lang} />} />
+              <CardFacts card={card} owned={!missing && !viewOnly} raw={cardInfo.raw} version={versionRow} legal={card.cardId && <LegalTags state={cardInfo} lang={card.lang} />} />
               {canChange && <VersionPicker open={choosing} onOpenChange={setChoosing} card={cardInfo.raw} name={card.name} value={card.version || ""} onPick={onVersion} allowUnset />}
               <CardText state={cardInfo} />
               {viewOnly ? null : missing ? (

@@ -1,6 +1,7 @@
 import { STYLES } from "./label";
 import { JA_MORE, JA_SETS, KNOWN_JA, englishName, japaneseURL, loadSpecies, matchSpecies } from "./japan";
 import { chartingFix, chartingSure, chartingURL } from "./pricecharting";
+import { getCard } from "./cardstore";
 import { codeInSearch, jaSetOfCode, setsOfCode } from "./setcodes";
 
 // TCGdex has some Scarlet & Violet pictures it does not list. A wrong guess just shows "No picture".
@@ -146,13 +147,18 @@ async function searchJapanese(name,want,set,rarity){
   if(name)all.sort((a,b)=>order.indexOf(setIdOf(b))-order.indexOf(setIdOf(a)));   // newest first
   return {found:all.length,list:all.slice(0,300)};
 }
+// The card comes from the copy kept on this device when there is one (cardstore.js), so a card opened before
+// opens offline too. Its year: the set's release date, asked once, else the one kept for My Dex.
 export async function loadCard(id,lang="en"){
-  const card=await getJSON("cards/"+encodeURIComponent(id),lang);
+  const kept=await getCard(id,lang);
+  if(!kept)throw new Error("not found");
+  const card={...kept};
   if(lang==="ja")card.image=jaPicture(card);
   const set=await getSet(card.set.id,lang).catch(()=>({})); // asked once per set (a shared binder opens many cards of one set)
   rememberEra(lang,card.set.id,set.serie?.name); // its era, from the same answer: no extra download
-  const year=(set.releaseDate||"").slice(0,4);
-  const pokemon=lang==="ja"&&card.dexId?.length?(await loadSpecies())[card.dexId[0]-1]:"";
+  if(/^\d{4}-\d{2}-\d{2}/.test(set.releaseDate||""))rememberSetDate(lang,card.set.id,set.releaseDate.slice(0,10));
+  const year=(set.releaseDate||savedSetDates()[lang+":"+card.set.id]||"").slice(0,4);
+  const pokemon=lang==="ja"&&card.dexId?.length?((await loadSpecies().catch(()=>null))?.[card.dexId[0]-1]||""):"";
   return pickOf(card,year,lang,pokemon);
 }
 // loadCard's answer from a card (TCGdex's shape) that is already known, e.g. from Advance Finder's database.
@@ -213,6 +219,11 @@ export const eraOf=(setId,lang="en")=>seriesOf(setId)||(setId&&savedSetEras()[(l
 function rememberEra(lang,setId,name){
   if(lang==="ja"||!setId||!name||seriesOf(setId)||savedSetEras()[lang+":"+setId])return;
   try{localStorage.setItem(ERAS,JSON.stringify({...savedSetEras(),[lang+":"+setId]:String(name)}))}catch{/* not kept */}
+}
+// A set's release date, kept when a card of it is opened (so its year shows offline later)
+function rememberSetDate(lang,setId,date){
+  if(!setId||savedSetDates()[lang+":"+setId]===date)return;
+  try{localStorage.setItem(DATES,JSON.stringify({...savedSetDates(),[lang+":"+setId]:date}))}catch{/* not kept */}
 }
 export async function loadSetDates(groups){
   const want=groups.filter(g=>g.setId&&!savedSetDates()[g.lang+":"+g.setId]);

@@ -98,16 +98,17 @@ function fetchCard(cardId, lang) {
     );
   return asking.get(key);
 }
-// A card already in hand (Find card has just loaded it): kept, no question
+// A card already in hand (Find card has just loaded it): kept, no question. Only TCGdex's answer for that very card.
 export function keepCard(cardId, lang, card) {
-  if (cardId && card && typeof card === "object") write(keyOf(cardId, lang), card);
+  if (cardId && card && typeof card === "object" && card.id === cardId && card.set) write(keyOf(cardId, lang), card);
 }
 
 // TCGdex's card (null when TCGdex doesn't have it): the kept copy while fresh, else asked again; the kept copy when
 // asking fails (offline). Throws only when there is neither.
 export async function getCard(cardId, lang = "en") {
   const kept = await read(keyOf(cardId, lang));
-  if (kept && Date.now() - kept.at < FRESH) return kept.card;
+  if (kept && (Date.now() - kept.at < FRESH || !navigator.onLine)) return kept.card;
+  if (!navigator.onLine) throw new Error("offline");
   try {
     return (await fetchCard(cardId, lang)).card;
   } catch (e) {

@@ -473,12 +473,13 @@ export default function App() {
   const [missingOpen, setMissingOpen] = useState(null); // { base: what the set list knows, details, error }
   const missingId = missingOpen && !missingOpen.details && !missingOpen.error && `${missingOpen.base.lang}:${missingOpen.base.cardId}`;
   useEffect(() => {
-    if (!missingId || !online) return;
+    if (!missingId) return;
     let current = true;
     const { cardId, lang } = missingOpen.base;
+    // a card opened before comes from the copy kept on this device (cardstore.js), offline too
     loadCard(cardId, lang)
       .then((pick) => current && setMissingOpen((m) => (m && m.base.cardId === cardId ? { ...m, details: cardDetails(pick) } : m)))
-      .catch(() => current && setMissingOpen((m) => (m && m.base.cardId === cardId ? { ...m, error: "This card's details couldn't load. Check your internet, then close and open it again." } : m)));
+      .catch(() => current && online && setMissingOpen((m) => (m && m.base.cardId === cardId ? { ...m, error: "This card's details couldn't load. Check your internet, then close and open it again." } : m)));
     return () => {
       current = false;
     };
