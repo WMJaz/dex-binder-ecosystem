@@ -51,7 +51,9 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   (a magnifier shows while dragging) before Scan. The corners start on the outline found (`outline.js`: edges, faint
   edges, smoothed edges for holo, gold and slabbed cards, brightness and colour; a box turned sideways and small in the
   picture is skipped, as it is a box inside a card), else on the whole photo when it is card-shaped, else on a card-
-  shaped box in the middle. The live camera is unchanged. A number read with its slash misread as "7" or "1"
+  shaped box in the middle. With the camera, a tap on Scan that ends "not sure" opens the same screen with the picture
+  just taken (corners on the card's outline, else the guide frame): Scan checks again, Show results lists that try's
+  closest cards. A sure result goes straight to the card, and live scanning is unchanged. A number read with its slash misread as "7" or "1"
   ("09070868") is put right only when a real card has that number and set size
 - `docs/scan/` the card scanner's picture index, downloaded the first time Scan is used (`scan.js`: the photo's picture is
   matched against it, the printed number such as "122/086" and the name at the top are read (Tesseract: English, and

@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { ImageUp, ScanLine } from "lucide-react";
+import { ImageUp, List, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 // "Fit the card": a chosen photo with four corners the user can drag onto the card's corners before it is scanned.
 // photo: an ImageBitmap; start: four corners [[x, y] x 4] in the photo's pixels (top-left, top-right, bottom-right,
 // bottom-left); found: whether the corners came from the automatic outline.
 // onScan(corners, moved) scans with the fitted corners; onAnother opens the photo chooser; onCamera goes back.
+// unsure: the picture is the camera's, after a scan that was not sure: onShow shows that scan's closest cards instead.
 
 const HIT = 36; // how close (in screen pixels) a finger must land to pick up a corner
 const LENS = 56; // magnifier radius
 const ZOOM = 2.5;
 
-export default function FitCard({ photo, start, found, onScan, onAnother, onCamera }) {
+export default function FitCard({ photo, start, found, unsure = false, onScan, onAnother, onShow, onCamera }) {
   const box = useRef(null);
   const canvas = useRef(null);
   const [corners, setCorners] = useState(() => start.map((p) => [...p]));
@@ -180,15 +181,25 @@ export default function FitCard({ photo, start, found, onScan, onAnother, onCame
         />
       </div>
       <div className="min-h-11 text-center" role="status">
-        <p className="text-sm font-bold">Fit the card</p>
+        <p className="text-sm font-bold">{unsure ? "Not sure which card this is" : "Fit the card"}</p>
         <p className="text-xs text-muted-foreground">
-          {found ? "Card found. Check the 4 corners sit on the card's corners, then tap Scan." : "Couldn't find the card's edges. Drag the 4 corners onto the card's corners, then tap Scan."}
+          {unsure
+            ? "Drag the 4 corners onto the card's corners, then tap Scan to check again."
+            : found
+              ? "Card found. Check the 4 corners sit on the card's corners, then tap Scan."
+              : "Couldn't find the card's edges. Drag the 4 corners onto the card's corners, then tap Scan."}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <Button type="button" variant="secondary" className="h-12 font-bold" onClick={onAnother}>
-          <ImageUp /> Choose another
-        </Button>
+        {unsure ? (
+          <Button type="button" variant="secondary" className="h-12 font-bold" onClick={onShow}>
+            <List /> Show results
+          </Button>
+        ) : (
+          <Button type="button" variant="secondary" className="h-12 font-bold" onClick={onAnother}>
+            <ImageUp /> Choose another
+          </Button>
+        )}
         <Button type="button" className="h-12 font-bold" onClick={() => onScan(corners.map((p) => [...p]), moved)}>
           <ScanLine /> Scan
         </Button>

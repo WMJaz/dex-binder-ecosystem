@@ -190,7 +190,8 @@ export default function Scanner({ onResult }) {
   };
 
   // one picture (a tap on Scan, or a chosen photo): its closest cards, checked as above
-  const look = async (canvas, reading, tr = null) => {
+  // unsure (optional): called instead of onResult when the result is not sure, to offer the Fit the card screen
+  const look = async (canvas, reading, tr = null, unsure = null) => {
     busy.current = true;
     setWorking(true);
     setPhase("looking");
@@ -205,7 +206,12 @@ export default function Scanner({ onResult }) {
         tr.decision = decisionOf(matches, isClear(matches));
         publishReport(tr);
       }
-      if (alive.current) onResult(matches, isClear(matches), read);
+      if (!alive.current) return;
+      if (unsure && !isClear(matches)) {
+        setPhase("ready");
+        setStage("looking");
+        unsure(matches, read);
+      } else onResult(matches, isClear(matches), read);
     } catch (e) {
       if (!alive.current) return;
       setHint(friendly(e, "photo").text);
@@ -233,7 +239,19 @@ export default function Scanner({ onResult }) {
       tr.frames = liveFrames.current.slice();
       step(tr, "picture taken");
     }
-    look(canvas, { source: video.current, sw: g.vw, sh: g.vh, quad }, tr);
+    // a still of the whole frame: read from it (the video moves on), and shown on Fit the card if the result is not sure
+    const still = document.createElement("canvas");
+    still.width = g.vw;
+    still.height = g.vh;
+    still.getContext("2d").drawImage(video.current, 0, 0, g.vw, g.vh);
+    const found = Boolean(outline.current.video);
+    look(canvas, { source: still, sw: g.vw, sh: g.vh, quad }, tr, (matches, read) => {
+      stopCamera();
+      setCameraOn(false);
+      const again = newTrace("tap on Scan, fitted after a not-sure result");
+      step(again, "not sure: Fit the card shown");
+      setFit({ bitmap: still, quad, found, info: {}, tr: again, unsure: { matches, read } });
+    });
   };
 
   // The picture on top of the camera: corner marks that sit on the card when it is found (and on the guide frame
@@ -549,7 +567,7 @@ export default function Scanner({ onResult }) {
     }
     if (tr) {
       const r = bitmap.width / bitmap.height;
-      const start = r >= 0.64 && r <= 0.8 ? "whole photo" : "box in the middle";
+      const start = f.unsure ? "guide frame" : r >= 0.64 && r <= 0.8 ? "whole photo" : "box in the middle";
       tr.outline = { found, size: [bitmap.width, bitmap.height], ...info, ...(found ? {} : { method: `corners started on the ${start}` }), fitted: moved ? "corners moved by hand" : "corners kept as placed" };
       if (moved) tr.images.auto = outlinePicture(bitmap, bitmap.width, bitmap.height, f.quad, found);
       tr.images.seen = outlinePicture(bitmap, bitmap.width, bitmap.height, quad, true);
@@ -560,6 +578,14 @@ export default function Scanner({ onResult }) {
     setFit(null);
     setPhoto(true);
     look(crop, { source: bitmap, sw: bitmap.width, sh: bitmap.height, quad }, tr);
+  };
+
+  // Show results on Fit the card after a not-sure scan: the closest cards from the first try, as before
+  const showUnsure = () => {
+    const f = fit;
+    if (!f?.unsure) return;
+    setFit(null); // the page closes the scanner to show the results (if it stays, the camera comes back)
+    onResult(f.unsure.matches, false, f.unsure.read);
   };
 
   const backToCamera = () => {
@@ -630,8 +656,10 @@ export default function Scanner({ onResult }) {
           photo={fit.bitmap}
           start={fit.quad}
           found={fit.found}
+          unsure={Boolean(fit.unsure)}
           onScan={scanFitted}
           onAnother={() => fileInput.current?.click()}
+          onShow={showUnsure}
           onCamera={backToCamera}
         />
       ) : photo ? (
