@@ -58,7 +58,8 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   Japanese for names; the Japanese data, about 2 MB, comes in the background the first time Scan opens), and the
   closest cards' real pictures are compared detail by detail. A number or name read also brings in the cards printed
   with it, since gold and other full-foil cards look nearly alike to the picture match). When no number is found, the
-  number strips are read a second time with local contrast at double size (faint print beside glare). A name read
+  number strips are read a second time with local contrast at double size (faint print beside glare); that try
+  counts only numbers read with their slash. A name read
   without its first letter ("ugia") counts only when no name was read whole
 - `tools/scan-index.mjs` and `.github/workflows/scan-index.yml` keep `docs/scan/` up to date: after each weekly Finder
   database update (and when the tool changes) they add cards that are missing and now have a TCGdex picture (sets

@@ -235,10 +235,11 @@ async function prepare(onProgress) {
     const card = straighten(source, sw, sh, quad, 630, 880);
     const parts = [];
     const strips = [];
-    const readStrip = async (strip) => {
+    const readStrip = async (strip, second = false) => {
       if (info) (info.strips ||= []).push(strip.toDataURL("image/jpeg", 0.8));
       try {
-        parts.push((await reader.recognize(strip)).data.text.replace(/\s+/g, " ").trim());
+        const text = (await reader.recognize(strip)).data.text.replace(/\s+/g, " ").trim();
+        parts.push(second ? secondTryText(text) : text);
       } catch {
         /* this strip could not be read */
       }
@@ -272,7 +273,7 @@ async function prepare(onProgress) {
       if (info) info.secondTry = true;
       for (const strip of strips) {
         try {
-          await readStrip(localContrast(strip));
+          await readStrip(localContrast(strip), true);
         } catch {
           /* no second try for this strip */
         }
@@ -554,6 +555,10 @@ export const numberText = (text, nums) => {
   const [a, b] = nums.pairs[0];
   return `${String(a).padStart(3, "0")}/${String(b).padStart(3, "0")}`;
 };
+
+// The second try's text, keeping only numbers read with their slash: its runs of digits (where a slash read as 7 or
+// 1 could hide) are dropped, as the stronger contrast also turns specks into digits ("0867066844" is not 086/66)
+export const secondTryText = (text) => String(text || "").replace(/\d{5,}/g, " ").replace(/\s+/g, " ").trim();
 
 // Which card numbers does a text hold? "090/086" gives a number and a set size; lone numbers are weak hints.
 // loose: pairs that may hide in a run of digits whose slash was read as 7 or 1 ("0907086" is "090/086"); they only
