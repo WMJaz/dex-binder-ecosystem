@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import { moneyOf, versionPrice } from "./MarketPrices";
+import { formatMoney, useCurrency, useMoneyText } from "./rates";
 import { EXTRAS, typedVersion, versionBadge, versionName, versionsOf } from "./versions";
 
 // The version of a card on screen (VersionPicker.jsx): its badge, the chips to pick one when adding, and the full list (versions.js).
@@ -28,6 +29,19 @@ export function VersionBadge({ version, className }) {
 
 // The whole list: TCGdex's versions (with a price where a shop has one), the extra ones, your own words, and
 // (for a card you have) "Version not set". onPick(key) with the key chosen; the window closes.
+// A version's price at the right of its row: in the picked currency (rates.js), the shop's price small under it
+function RowPrice({ price }) {
+  const { convert, code } = useCurrency();
+  if (!price) return <span className="shrink-0 text-xs font-semibold text-muted-foreground">No price</span>;
+  const c = convert(price.value, price.unit);
+  return (
+    <span className="shrink-0 text-right text-xs font-bold tabular-nums">
+      {c === null ? moneyOf(price) : formatMoney(c, code)}
+      {c !== null && <span className="block font-semibold text-muted-foreground">{moneyOf(price)}</span>}
+    </span>
+  );
+}
+
 export function VersionPicker({ open, onOpenChange, card, name, value, onPick, allowUnset }) {
   const list = versionsOf(card);
   const [typing, setTyping] = useState(value?.startsWith("t:") ? value.slice(2) : "");
@@ -50,7 +64,7 @@ export function VersionPicker({ open, onOpenChange, card, name, value, onPick, a
         {label}
         {note && <span className="block text-xs text-muted-foreground">{note}</span>}
       </span>
-      {price !== undefined && <span className="shrink-0 text-xs font-bold tabular-nums">{price ? moneyOf(price) : <span className="font-semibold text-muted-foreground">No price</span>}</span>}
+      {price !== undefined && <RowPrice price={price} />}
       {value === key && <Check className="size-4 shrink-0 text-primary" />}
     </button>
   );
@@ -116,6 +130,7 @@ export function VersionPicker({ open, onOpenChange, card, name, value, onPick, a
 // The price follows the chip.
 export function VersionChips({ card, name, value, onChange }) {
   const [more, setMore] = useState(false);
+  const moneyText = useMoneyText();
   const list = versionsOf(card);
   const shown = list.slice(0, 4);
   const other = value && !shown.some((v) => v.key === value); // picked from More…: shown as its own chip
@@ -142,7 +157,7 @@ export function VersionChips({ card, name, value, onChange }) {
         </button>
       </div>
       <p className="text-xs text-muted-foreground" aria-live="polite">
-        {!value ? "No version picked." : price ? `${versionName(value)}: ${moneyOf(price)} on ${price.site}` : `${versionName(value)}: no shop price for this version yet.`}
+        {!value ? "No version picked." : price ? `${versionName(value)}: ${moneyText(price.value, price.unit)} on ${price.site}` : `${versionName(value)}: no shop price for this version yet.`}
       </p>
       <VersionPicker open={more} onOpenChange={setMore} card={card} name={name} value={value} onPick={onChange} />
     </div>

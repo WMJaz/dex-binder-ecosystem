@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, ChevronLeft, CircleCheck, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Sun, Tag, WifiOff } from "lucide-react";
+import { BookOpen, ChevronLeft, CircleCheck, Coins, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Sun, Tag, WifiOff } from "lucide-react";
+import { currencySign } from "./Currency";
+import { useCurrency } from "./rates";
 import { cn } from "cn";
 import { TrainerFooter } from "./Trainer";
 import { useBackLayer } from "./back";
@@ -17,7 +19,8 @@ export function FinderIcon({ className }) {
 }
 
 // The app's pages and settings. The same list is the sidebar on a computer and the slide-out menu on a phone.
-export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, onOffline, onInstall, installed, trainer, onTrainer }) {
+export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, onCurrency, onOffline, onInstall, installed, trainer, onTrainer }) {
+  const { code } = useCurrency();
   const item = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold transition-colors hover:bg-muted";
   const pages = [
     ["binder", "My Binder", FolderOpen, counts.binder],
@@ -53,6 +56,11 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
         <button type="button" onClick={onTheme} className={item}>
           {dark ? <Sun className="size-5 shrink-0" /> : <Moon className="size-5 shrink-0" />}
           <span className="flex-1">{dark ? "Light mode" : "Dark mode"}</span>
+        </button>
+        <button type="button" onClick={onCurrency} className={item} aria-label={`Currency: ${code || "Default"}`}>
+          <Coins className="size-5 shrink-0" />
+          <span className="flex-1">Currency</span>
+          <span className={cn("text-xs tabular-nums", code ? "font-bold text-primary" : "text-muted-foreground")}>{code ? `${currencySign(code)} ${code}` : "Default"}</span>
         </button>
         <button type="button" onClick={onOffline} className={item}>
           <WifiOff className="size-5 shrink-0" />

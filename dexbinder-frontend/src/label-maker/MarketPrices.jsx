@@ -6,6 +6,7 @@ import { TabLoading } from "./LoadingScreen";
 import { rarityName } from "./cards";
 import { getCard, useCard } from "./cardstore";
 import { variantKey, variantOf, versionName, versionType, versionsOf } from "./versions";
+import { formatMoney, rateDay, SITE_UNIT, useCurrency } from "./rates";
 
 // TCGplayer and Cardmarket prices of a card, drawn by the app.
 // Neither site lets other apps show its pages inside them (they send "frame-ancestors 'self'" / "X-Frame-Options:
@@ -87,7 +88,7 @@ export function versionPrice(card, key) {
   if (isNum(c)) return { value: c, unit: p.cardmarket.unit, site: "Cardmarket" };
   return null;
 }
-export const moneyOf = (p) => (p ? new Intl.NumberFormat(undefined, { style: "currency", currency: p.unit }).format(p.value) : "");
+export const moneyOf = (p) => (p ? formatMoney(p.value, p.unit) : "");
 
 // A card's prices and info from TCGdex (cardstore.js: kept on this device, asked again when old)
 const shape = (c) =>
@@ -109,7 +110,7 @@ function usePricing(card, online) {
   return [state, () => setAttempt((n) => n + 1)];
 }
 
-const money = (v, unit) => (isNum(v) ? new Intl.NumberFormat(undefined, { style: "currency", currency: unit }).format(v) : "—");
+const money = formatMoney;
 const day = (d) => {
   const t = new Date(d);
   return Number.isNaN(+t) ? "" : t.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -128,11 +129,23 @@ const SITES = {
   },
 };
 
-function Stat({ label, value }) {
+// A price in the currency picked in the side menu (rates.js), the shop's own price small under it; as it is on Default
+function Amount({ value, unit, className }) {
+  const { convert, code } = useCurrency();
+  const c = isNum(value) ? convert(value, unit) : null;
+  return (
+    <>
+      <p className={cn("tabular-nums", className)}>{money(c ?? value, c === null ? unit : code)}</p>
+      {c !== null && <p className="text-xs font-semibold text-muted-foreground tabular-nums">{money(value, unit)}</p>}
+    </>
+  );
+}
+
+function Stat({ label, value, unit }) {
   return (
     <div className="rounded-lg bg-muted px-3 py-2">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="font-bold tabular-nums">{value}</p>
+      <Amount value={value} unit={unit} className="font-bold" />
     </div>
   );
 }
@@ -143,17 +156,23 @@ function TCGplayerPart({ v, unit, main }) {
     <div className="space-y-3">
       <div>
         <p className="text-sm text-muted-foreground">{main ? `Market price · ${v.name}` : `${v.name} · market price`}</p>
-        <p className={cn("font-extrabold tabular-nums", main ? "text-3xl" : "text-2xl")}>{money(v.market, unit)}</p>
+        <Amount value={v.market} unit={unit} className={cn("font-extrabold", main ? "text-3xl" : "text-2xl")} />
         {main && <p className="text-xs text-muted-foreground">Average of recent sales on TCGplayer</p>}
       </div>
       <div className="grid grid-cols-3 gap-2">
-        <Stat label="Low" value={money(v.low, unit)} />
-        <Stat label="Mid" value={money(v.mid, unit)} />
-        <Stat label="High" value={money(v.high, unit)} />
+        <Stat label="Low" value={v.low} unit={unit} />
+        <Stat label="Mid" value={v.mid} unit={unit} />
+        <Stat label="High" value={v.high} unit={unit} />
       </div>
-      {isNum(v.directLow) && <p className="text-xs text-muted-foreground">TCGplayer Direct lowest: {money(v.directLow, unit)}</p>}
+      {isNum(v.directLow) && <DirectLow value={v.directLow} unit={unit} />}
     </div>
   );
+}
+
+function DirectLow({ value, unit }) {
+  const { convert, code } = useCurrency();
+  const c = convert(value, unit);
+  return <p className="text-xs text-muted-foreground">TCGplayer Direct lowest: {c === null ? money(value, unit) : `${money(c, code)} (${money(value, unit)})`}</p>;
 }
 
 function TCGplayerPrices({ data }) {
@@ -171,15 +190,15 @@ function CardmarketPart({ title, p, unit, main }) {
     <div className="space-y-3">
       <div>
         <p className="text-sm text-muted-foreground">{title}</p>
-        <p className={cn("font-extrabold tabular-nums", main ? "text-3xl" : "text-2xl")}>{money(p.trend, unit)}</p>
+        <Amount value={p.trend} unit={unit} className={cn("font-extrabold", main ? "text-3xl" : "text-2xl")} />
         {main && <p className="text-xs text-muted-foreground">Cardmarket's price trend from recent sales</p>}
       </div>
       <div className="grid grid-cols-3 gap-2">
-        <Stat label="Average" value={money(p.avg, unit)} />
-        <Stat label="Lowest" value={money(p.low, unit)} />
-        <Stat label="1-day avg" value={money(p.avg1, unit)} />
-        <Stat label="7-day avg" value={money(p.avg7, unit)} />
-        <Stat label="30-day avg" value={money(p.avg30, unit)} />
+        <Stat label="Average" value={p.avg} unit={unit} />
+        <Stat label="Lowest" value={p.low} unit={unit} />
+        <Stat label="1-day avg" value={p.avg1} unit={unit} />
+        <Stat label="7-day avg" value={p.avg7} unit={unit} />
+        <Stat label="30-day avg" value={p.avg30} unit={unit} />
       </div>
     </div>
   );
@@ -198,6 +217,7 @@ function CardmarketPrices({ data }) {
 // card.version: the version's price comes first (versions.js); the card's other prices follow under "All versions".
 export function MarketPrices({ site, card, online = true }) {
   const [state, retry] = usePricing(card, online);
+  const cur = useCurrency();
   const s = SITES[site];
   const part = site === "tcg" ? "tcgplayer" : "cardmarket";
   const all = state.status === "done" ? state.data[part] : null;
@@ -275,6 +295,12 @@ export function MarketPrices({ site, card, online = true }) {
           <span className="text-xs text-muted-foreground">{s.where}</span>
         </div>
         {body}
+        {data && cur.rate(data.unit) && (
+          <p className="text-xs text-muted-foreground">
+            Converted at {cur.rate(data.unit)}
+            {rateDay(cur.kept) && ` (rates of ${rateDay(cur.kept)})`}. {s.name} sells in {SITE_UNIT[data.unit] || data.unit}.
+          </p>
+        )}
         {data?.updated && <p className="text-xs text-muted-foreground">Updated {day(data.updated)} · from TCGdex</p>}
       </div>
       </div>

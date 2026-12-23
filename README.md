@@ -25,6 +25,12 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     Each English card row also keeps whether it is Standard or Expanded legal, from TCGdex, refreshed every week.
     It also writes one small file per set (`docs/finder/sets/<lang>/<setId>.json`, by `tools/set-files.mjs`):
     each card's rarity, illustrator, regulation mark and legality, so cards never opened still show them
+  - Currency (`rates.js`, `Currency.jsx`, side menu › Currency): TCGplayer and Cardmarket prices shown in the picked
+    currency (PHP, USD, JPY, EUR, GBP, CAD, AUD, SGD, KRW, MXN), with the shop's own price small under it; the
+    PriceCharting tab gets a strip with the US dollar rate. "Default" converts nothing. Prices typed in For Sale binders
+    are never converted. Rates come from Frankfurter (api.frankfurter.dev, free, no key; currency-api on jsDelivr if it
+    can't be reached), asked at most twice a day and only when a currency is picked, and kept in the browser
+    (`dexRates`, the choice in `dexCurrency`) so converting works offline
   - Card details (`cardstore.js`): each card opened (its card text, legality, versions and prices) and each set's
     card list and small file are kept in the browser (IndexedDB, `dexCardInfo`), so they show at once and offline.
     When online, old copies are asked again in the background (cards after 6 hours, sets after a day). Not in

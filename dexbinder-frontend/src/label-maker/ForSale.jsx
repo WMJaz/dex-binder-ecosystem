@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import { CURRENCIES, formatPrice, parsePrice } from "./collection";
 import { loadPricing, versionPricing } from "./MarketPrices";
+import { formatMoney, useCurrency } from "./rates";
 
 export const isSale = (b) => b?.type === "sale";
 export const TYPES = [
@@ -48,17 +49,20 @@ export function TypePicker({ value, onChange }) {
   );
 }
 
-// The card's market prices as they are (no conversion): "TCGplayer $41.20 · Cardmarket €38.50"
-const money = (v, unit) => new Intl.NumberFormat("en-US", { style: "currency", currency: unit }).format(v);
+// The card's market prices: "TCGplayer $41.20 · Cardmarket €38.50"; with a currency picked in the side menu
+// (rates.js) "TCGplayer ₱2,646 · Cardmarket ₱2,640", and the shops' own prices for the small line under it.
+// The binder's own prices are never converted: they are in the currency the seller chose.
 const num = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
-function marketText({ tcgplayer, cardmarket }) {
+function marketParts({ tcgplayer, cardmarket }) {
   const tp = tcgplayer?.variants.find((v) => num(v.market)) || tcgplayer?.variants.find((v) => num(v.mid));
   const cm = cardmarket && [cardmarket.normal?.trend, cardmarket.holo?.trend, cardmarket.normal?.avg30].find(num);
-  return [tp && `TCGplayer ${money(tp.market ?? tp.mid, tcgplayer.unit)}`, cm && `Cardmarket ${money(cm, cardmarket.unit)}`].filter(Boolean).join(" · ");
+  return [tp && { site: "TCGplayer", value: tp.market ?? tp.mid, unit: tcgplayer.unit }, cm && { site: "Cardmarket", value: cm, unit: cardmarket.unit }].filter(Boolean);
 }
-// The market line for a card: asked only when wanted (on screen) and online; the answer is shared with the price tabs
+// The market line for a card: asked only when wanted (on screen) and online; the answer is shared with the price tabs.
+// { text, shops }: shops is the shops' own prices when text is converted, else "".
 export function useMarket(card, wanted) {
-  const [text, setText] = useState("");
+  const [got, setGot] = useState(null); // { parts } | { none: text }
+  const { convert, code } = useCurrency();
   useEffect(() => {
     if (!wanted || !card.cardId || !navigator.onLine) return;
     let live = true;
@@ -67,14 +71,23 @@ export function useMarket(card, wanted) {
         if (!live) return;
         // a card with a version: that version's prices (versions.js); none when the shops have none for it
         const own = card.version ? versionPricing(p.card, card.version) : p;
-        setText(own ? marketText(own) || (card.version ? "No market price for this version yet" : "No market price yet") : "No market price for this version yet");
+        const parts = own ? marketParts(own) : [];
+        setGot(parts.length ? { parts } : { none: card.version ? "No market price for this version yet" : "No market price yet" });
       })
       .catch(() => {});
     return () => {
       live = false;
     };
   }, [wanted, card.cardId, card.lang, card.version]);
-  return text;
+  if (!got) return { text: "", shops: "" };
+  if (got.none) return { text: got.none, shops: "" };
+  const shops = got.parts.map((m) => `${m.site} ${formatMoney(m.value, m.unit)}`).join(" · ");
+  const conv = got.parts.map((m) => ({ ...m, c: convert(m.value, m.unit) }));
+  if (conv.every((m) => m.c === null)) return { text: shops, shops: "" };
+  return {
+    text: conv.map((m) => `${m.site} ${m.c === null ? formatMoney(m.value, m.unit) : formatMoney(m.c, code)}`).join(" · "),
+    shops: got.parts.map((m) => formatMoney(m.value, m.unit)).join(" · "),
+  };
 }
 
 function CurrencySelect({ value, onChange, className }) {
@@ -136,7 +149,8 @@ export function PriceBox({ card, binder, locked, onPrice, onCurrency }) {
         <p className="text-xs text-destructive" role="alert">Use numbers only, like 450 or 12.50.</p>
       ) : (
         <p className="text-xs text-muted-foreground" aria-live="polite">
-          {note || (market ? `Market: ${market}` : card.cardId ? "Only for this binder. Other binders don't show it." : "")}
+          {note || (market.text ? `Market: ${market.text}` : card.cardId ? "Only for this binder. Other binders don't show it." : "")}
+          {!note && market.shops && <span className="block tabular-nums">{market.shops}</span>}
         </p>
       )}
       {typeof saved === "number" && !note && (
@@ -167,7 +181,8 @@ function PriceRow({ card, typed, bad, currency, onType }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-bold">{card.name}</span>
-        <span className="block truncate text-xs text-muted-foreground">{market ? `Market: ${market}` : [card.number && `#${card.number}`, card.set].filter(Boolean).join(" · ")}</span>
+        <span className="block truncate text-xs text-muted-foreground">{market.text ? `Market: ${market.text}` : [card.number && `#${card.number}`, card.set].filter(Boolean).join(" · ")}</span>
+        {market.shops && <span className="block truncate text-[11px] text-muted-foreground tabular-nums">{market.shops}</span>}
       </span>
       <span className="relative w-28 shrink-0">
         <span className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-sm font-bold text-muted-foreground">{currency}</span>

@@ -18,6 +18,8 @@ import { ALL, addCard, cardFromLabel, copiesOf, dexSets, loadCollection, matchCa
 import { versionName } from "./versions";
 import BackupDialog from "./BackupDialog";
 import { OfflineInfo, StatusBar, useOnline, useUpdate } from "./OfflineInfo";
+import { CurrencyPicker } from "./Currency";
+import { refreshRates } from "./rates";
 import { NavList, SideMenu } from "./SideMenu";
 import LoadingScreen, { hideSplash } from "./LoadingScreen";
 import { InstallDialog, useInstallState } from "./Install";
@@ -172,6 +174,11 @@ export default function App() {
   const [typesTry, setTypesTry] = useState(0); // the card-type fill-in (below) goes on after a round that found nothing
   const update = useUpdate(online); // a newer version of the app is ready
   const [offlineInfo, setOfflineInfo] = useState(false);
+  const [currencyOpen, setCurrencyOpen] = useState(false);
+  // Side menu › Currency: new rates at most twice a day, only when a currency is picked (rates.js)
+  useEffect(() => {
+    if (online) refreshRates();
+  }, [online]);
   // The guided tour (Tour.jsx): which tours were seen, and the one on screen ({ key, page })
   // PriceCharting's set list (pricecharting.js) and new set codes (setcodes.js) from the site, newer than this
   // build: asked once, in the background
@@ -708,6 +715,7 @@ export default function App() {
       onGo={go}
       onBackup={() => setBackupOpen(true)}
       onTheme={toggleTheme}
+      onCurrency={() => setCurrencyOpen(true)}
       onOffline={() => setOfflineInfo(true)}
       onInstall={() => setInstallOpen(true)}
       installed={install !== "no"}
@@ -830,6 +838,7 @@ export default function App() {
       <LoadingScreen show={Boolean(busy)} message={busy || ""} delay={0} />
 
       {offlineInfo && <OfflineInfo online={online} onClose={() => setOfflineInfo(false)} />}
+      {currencyOpen && <CurrencyPicker online={online} onClose={() => setCurrencyOpen(false)} />}
 
       {installOpen && (
         <InstallDialog
@@ -1017,6 +1026,10 @@ export default function App() {
             setBackupOpen(true);
           }}
           onTheme={toggleTheme}
+          onCurrency={() => {
+            setMenuOpen(false);
+            setCurrencyOpen(true);
+          }}
           onOffline={() => {
             setMenuOpen(false);
             setOfflineInfo(true);
