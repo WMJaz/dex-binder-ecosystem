@@ -40,6 +40,9 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   `npm run dev:labels` to work on it, `npm run build:labels` to rebuild it
 - `docs/sw.js`, `docs/manifest.webmanifest` and the icons make it work offline and installable. They are copied
   from `dexbinder-frontend/label-maker/public/` by the same build
+- Version (`src/label-maker/version.json`, shown as "V 1.0.0" under the app name in the side menu and in the "new
+  version" bar): raised with every update: the last number for fixes, the middle one for new features, the first for a
+  big overhaul
 - `docs/scan/` the card scanner's picture index, downloaded the first time Scan is used (`scan.js`: the photo's picture is
   matched against it, the printed number such as "122/086" and the name at the top are read (Tesseract: English, and
   Japanese for names; the Japanese data, about 2 MB, comes in the background the first time Scan opens), and the

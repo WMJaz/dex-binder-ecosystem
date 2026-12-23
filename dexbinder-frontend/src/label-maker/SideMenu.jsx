@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { BookOpen, ChevronLeft, CircleCheck, Coins, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Sun, Tag, WifiOff } from "lucide-react";
 import { currencySign } from "./Currency";
 import { useCurrency } from "./rates";
+import { version } from "./version.json";
 import { cn } from "cn";
 import { TrainerFooter } from "./Trainer";
 import { useBackLayer } from "./back";
@@ -35,6 +36,7 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
         <div className="min-w-0">
           <p className="text-lg leading-tight font-extrabold">Dex-Binder App</p>
           <p className="text-xs text-muted-foreground">Slab labels, binders and your Dex</p>
+          <p className="text-[11px] font-semibold text-muted-foreground tabular-nums" aria-label={`Version ${version}`}>V {version}</p>
         </div>
       </div>
       <nav aria-label="Pages" className="space-y-0.5 px-2" data-tour="pages">

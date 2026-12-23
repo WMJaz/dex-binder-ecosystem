@@ -96,7 +96,7 @@ export function useUpdate(online) {
     const check = () => {
       if (document.visibilityState !== "visible" || Date.now() - last < 5 * 60 * 1000) return;
       last = Date.now();
-      checkForUpdate().then((found) => found && setReady(true));
+      checkForUpdate().then((found) => found && setReady(found));
     };
     const first = setTimeout(check, 3000);
     document.addEventListener("visibilitychange", check);
@@ -151,7 +151,7 @@ export function StatusBar({ online, update, saveError, onInfo, onBackup }) {
     return (
       <div className="flex items-center gap-2 bg-primary px-3 py-1.5 text-primary-foreground" role="status">
         <RefreshCw className="size-4 shrink-0" />
-        <p className="min-w-0 flex-1 text-xs leading-tight"><b>A new version is ready.</b> Your data stays as it is.</p>
+        <p className="min-w-0 flex-1 text-xs leading-tight"><b>A new version is ready{typeof update === "string" ? ` (V ${update})` : ""}.</b> Your data stays as it is.</p>
         <Button size="sm" variant="secondary" className="h-8 shrink-0 px-3 text-xs font-bold" onClick={() => (allowLeave(), location.reload())}>
           Reload
         </Button>
