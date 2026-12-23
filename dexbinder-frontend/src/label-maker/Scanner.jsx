@@ -572,7 +572,8 @@ export default function Scanner({ onResult }) {
         <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
           <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
         </div>
-        <p className="text-xs text-muted-foreground">{progress?.total ? `${mb(progress.loaded)} of ${mb(progress.total)} MB · ${pct}%` : "Starting the download…"}</p>
+        {/* the sizes are estimates: the total grows to what has come in, so it never reads "22.7 of 21.1 MB" */}
+        <p className="text-xs text-muted-foreground">{progress?.total ? `${mb(progress.loaded)} of ${mb(Math.max(progress.total, progress.loaded))} MB · ${pct}%` : "Starting the download…"}</p>
       </Notice>
     );
   }
