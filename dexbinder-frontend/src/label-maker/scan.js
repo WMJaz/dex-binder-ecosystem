@@ -10,8 +10,36 @@ const LIBRARY = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/di
 const MODEL = "Xenova/dinov2-small"; // same model, size and numbers as tools/scan-index/build-index.mjs
 const DIM = 384;
 const SCALE = 400;
-const INDEX = "scan/index.bin?v=2";
-const CARDS = "scan/cards.json?v=3";
+// The card list is rebuilt by a GitHub job when new cards get pictures (tools/scan-index.mjs). scan/version.json
+// names the current one; each version is downloaded once and kept, and the one before it is removed.
+const FIRST = { index: "scan/index.bin?v=2", cards: "scan/cards.json?v=3" }; // before the job wrote a version
+const LIST_SEEN = "dexScanList";
+const listFiles = (v) => (v ? { index: `scan/index.bin?v=${v}`, cards: `scan/cards.json?v=${v}` } : FIRST);
+const seenList = () => {
+  try {
+    return localStorage.getItem(LIST_SEEN) || "";
+  } catch {
+    return "";
+  }
+};
+// which card list is current: asked of the site (a tiny file, never kept); offline, the one this phone has
+async function listVersion() {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 4000);
+  try {
+    const r = await fetch(abs("scan/version.json"), { cache: "no-store", signal: stop.signal });
+    if (r.ok) {
+      const { v } = await r.json();
+      if (v) return String(v);
+    }
+    if (r.status === 404) return "";
+  } catch {
+    /* offline: the kept one */
+  } finally {
+    clearTimeout(timer);
+  }
+  return seenList();
+}
 const STORE = "dexbinder-scan";
 const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];
@@ -23,13 +51,17 @@ const NAME_SIZE = 2_100_000; // the name reader: the Japanese reading data (the 
 const OPENCV = "https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js"; // finds the card's outline
 const abs = (u) => new URL(u, document.baseURI).href;
 
+// the card list files this phone should use now (for tests and the debug report)
+export const currentListFiles = async () => listFiles(await listVersion());
+
 // Is the scanner already downloaded? Looks only at what the browser has saved: no download.
 export async function scannerStatus() {
   if (!("caches" in window)) return { supported: false };
   try {
     const [models, mine] = await Promise.all([caches.open("transformers-cache"), caches.open(STORE)]);
     const model = (await models.keys()).some((r) => r.url.includes(MODEL) && r.url.endsWith("model_quantized.onnx"));
-    const index = Boolean(await mine.match(abs(INDEX))) && Boolean(await mine.match(abs(CARDS))) && Boolean(await mine.match(OPENCV));
+    const list = listFiles(await listVersion());
+    const index = Boolean(await mine.match(abs(list.index))) && Boolean(await mine.match(abs(list.cards))) && Boolean(await mine.match(OPENCV));
     return { supported: true, ready: model && index && localStorage.getItem(OCR_FLAG) === "1" };
   } catch {
     return { supported: false };
@@ -85,9 +117,11 @@ async function prepare(onProgress) {
     report();
   };
 
+  const version = await listVersion();
+  const list = listFiles(version);
   const [binResponse, cardsResponse, lib, { cv }, reader] = await Promise.all([
-    keep(INDEX, track("index")),
-    keep(CARDS, track("cards")),
+    keep(list.index, track("index")),
+    keep(list.cards, track("cards")),
     import(/* @vite-ignore */ LIBRARY),
     loadOpenCV(track("opencv")),
     loadReader(track("ocr")), // optional: without it the scanner still works, just without the number check
@@ -104,7 +138,21 @@ async function prepare(onProgress) {
   });
   const bin = new Int8Array(await binResponse.arrayBuffer());
   const meta = await cardsResponse.json();
-  if (bin.length !== meta.cards.length * DIM) throw new Error("The scanner list does not match.");
+  if (bin.length !== meta.cards.length * DIM) {
+    // a mixed pair (one file from before an update): drop both, so the next try fetches them again
+    const cache = await caches.open(STORE);
+    await Promise.all([cache.delete(abs(list.index)), cache.delete(abs(list.cards))]);
+    throw new Error("The scanner list does not match.");
+  }
+  // this version is the one kept now: remove older card lists
+  try {
+    localStorage.setItem(LIST_SEEN, version);
+    const cache = await caches.open(STORE);
+    const mine = new Set([abs(list.index), abs(list.cards)]);
+    for (const r of await cache.keys()) if (/\/scan\/(index\.bin|cards\.json)/.test(r.url) && !mine.has(r.url)) await cache.delete(r);
+  } catch {
+    /* kept anyway */
+  }
 
   const embed = async (canvas) => {
     const { data } = canvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, 224, 224);
@@ -158,6 +206,27 @@ async function prepare(onProgress) {
     }
   };
 
+  // a strip with each part's contrast stretched on its own (CLAHE), twice the size
+  const localContrast = (strip) => {
+    const src = cv.matFromImageData(strip.getContext("2d").getImageData(0, 0, strip.width, strip.height));
+    const gray = new cv.Mat(), even = new cv.Mat(), big = new cv.Mat(), rgba = new cv.Mat();
+    const clahe = new cv.CLAHE(3, new cv.Size(8, 4));
+    try {
+      cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+      clahe.apply(gray, even);
+      cv.resize(even, big, new cv.Size(gray.cols * 2, gray.rows * 2), 0, 0, cv.INTER_CUBIC);
+      cv.cvtColor(big, rgba, cv.COLOR_GRAY2RGBA);
+      const out = document.createElement("canvas");
+      out.width = rgba.cols;
+      out.height = rgba.rows;
+      out.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba.data), rgba.cols, rgba.rows), 0, 0);
+      return out;
+    } finally {
+      clahe.delete();
+      [src, gray, even, big, rgba].forEach((m) => m.delete());
+    }
+  };
+
   // The collector numbers printed at the bottom of the card ("090/086"), read from a sharp, straightened copy.
   // Returns the text found, or "" when the number reader is not available.
   // info (optional, for the debug report): the strips it read, as pictures, and each strip's text
@@ -165,6 +234,15 @@ async function prepare(onProgress) {
     if (!reader) return "";
     const card = straighten(source, sw, sh, quad, 630, 880);
     const parts = [];
+    const strips = [];
+    const readStrip = async (strip) => {
+      if (info) (info.strips ||= []).push(strip.toDataURL("image/jpeg", 0.8));
+      try {
+        parts.push((await reader.recognize(strip)).data.text.replace(/\s+/g, " ").trim());
+      } catch {
+        /* this strip could not be read */
+      }
+    };
     for (const [a, b] of [[0.02, 0.55], [0.45, 0.98]]) {
       const x = Math.round(card.width * a), w = Math.round(card.width * (b - a));
       const y = Math.round(card.height * 0.9), h = Math.round(card.height * 0.09);
@@ -186,11 +264,18 @@ async function prepare(onProgress) {
       const span = Math.max(1, hi - lo);
       for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = ((d[i] - lo) * 255) / span;
       ctx.putImageData(img, 0, 0);
-      if (info) (info.strips ||= []).push(strip.toDataURL("image/jpeg", 0.8));
-      try {
-        parts.push((await reader.recognize(strip)).data.text.replace(/\s+/g, " ").trim());
-      } catch {
-        /* this strip could not be read */
+      strips.push(strip);
+      await readStrip(strip);
+    }
+    // no number found: a second try with local contrast (faint print beside glare stands out) at double size
+    if (!checkedNumbers(meta.cards, numbersIn(parts.join(" "))).pairs.length) {
+      if (info) info.secondTry = true;
+      for (const strip of strips) {
+        try {
+          await readStrip(localContrast(strip));
+        } catch {
+          /* no second try for this strip */
+        }
       }
     }
     if (info) info.parts = parts;
@@ -439,8 +524,10 @@ export function namesIn(text, cores) {
   const pairs = new Set();
   for (let i = 0; i < t.length - 1; i++) pairs.add(t.slice(i, i + 2));
   const found = [];
+  const missedFirst = []; // names read without their first letter (a fancy capital, as on Lugia's old-style card)
   for (const core of cores) {
     if (core.length < 3) continue;
+    if (core.length >= 5 && /^[a-z]+$/.test(core) && t.includes(core.slice(1))) missedFirst.push({ core, sim: (core.length - 1) / core.length });
     // a quick look first: enough of the name's letter pairs must be in the text
     let shared = 0;
     for (let i = 0; i < core.length - 1; i++) if (pairs.has(core.slice(i, i + 2))) shared++;
@@ -449,6 +536,8 @@ export function namesIn(text, cores) {
     // short names must be read exactly; long ones may have two letters off ("meralgreninja" is Mega Greninja)
     if (sim >= (core.length <= 5 ? 1 : core.length >= 10 ? 0.8 : 0.85)) found.push({ core, sim });
   }
+  // only when no name was read whole: "ugia" is Lugia, but "woobat" stays Woobat, not Swoobat
+  if (!found.length) found.push(...missedFirst);
   if (!found.length) return [];
   const longest = Math.max(...found.map((f) => f.core.length));
   return found

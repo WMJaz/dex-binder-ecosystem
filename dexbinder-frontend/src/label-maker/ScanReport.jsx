@@ -66,7 +66,7 @@ export function ScanReport({ className }) {
 
       <Part title="3 · What it read">
         <pre className="rounded bg-background/70 p-2 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap">
-          {`name: ${JSON.stringify(r.nameText ?? null)}\n→ ${(r.names || []).map((n) => `${n.core.normalize("NFC")} ${Math.round(n.sim * 100)}%`).join(", ") || "no name"}\nnumber: ${JSON.stringify(r.numberText ?? null)}\n→ ${r.numbers?.pairs?.length ? r.numbers.pairs.map(([a, b]) => `${a} of ${b}`).join(", ") : "no number"}\nbrought in: ${tr.brought?.length ? tr.brought.join(", ") : "none"}`}
+          {`name: ${JSON.stringify(r.nameText ?? null)}\n→ ${(r.names || []).map((n) => `${n.core.normalize("NFC")} ${Math.round(n.sim * 100)}%`).join(", ") || "no name"}\nnumber: ${JSON.stringify(r.numberText ?? null)}${r.secondTry ? " (read twice: second try with local contrast)" : ""}\n→ ${r.numbers?.pairs?.length ? r.numbers.pairs.map(([a, b]) => `${a} of ${b}`).join(", ") : "no number"}\nbrought in: ${tr.brought?.length ? tr.brought.join(", ") : "none"}`}
         </pre>
       </Part>
 

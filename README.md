@@ -57,7 +57,17 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   matched against it, the printed number such as "122/086" and the name at the top are read (Tesseract: English, and
   Japanese for names; the Japanese data, about 2 MB, comes in the background the first time Scan opens), and the
   closest cards' real pictures are compared detail by detail. A number or name read also brings in the cards printed
-  with it, since gold and other full-foil cards look nearly alike to the picture match)
+  with it, since gold and other full-foil cards look nearly alike to the picture match). When no number is found, the
+  number strips are read a second time with local contrast at double size (faint print beside glare). A name read
+  without its first letter ("ugia") counts only when no name was read whole
+- `tools/scan-index.mjs` and `.github/workflows/scan-index.yml` keep `docs/scan/` up to date: after each weekly Finder
+  database update (and when the tool changes) they add cards that are missing and now have a TCGdex picture (sets
+  released since the oldest set in the list). Cards already in the list keep their numbers. It first remakes the
+  numbers of 20 kept cards and goes on only if they match (0.95 or more; low.webp, q8, lanczos3 gave 0.991).
+  `docs/scan/build.json` says what each run checked, added and could not add (no picture yet: tried again next
+  run); `docs/scan/version.json` names the list, so phones download a new list once and drop the old one.
+  `node tools/scan-index.mjs --plan` lists what it would add. Not in the list until TCGdex has their pictures:
+  30th Classic Collection and the Japanese Mega era sets (M1L onward), Japanese Black Bolt and White Flare
 - `docs/ja-sets.json` English names for Japanese sets released after the last build. Edit it straight on GitHub
   (no build): Find card picks it up the next time it opens. New Japanese sets show up in Find card on their own,
   with their Japanese name, until they get a line here

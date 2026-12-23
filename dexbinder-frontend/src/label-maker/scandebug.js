@@ -141,7 +141,7 @@ export function reportPage(tr, version) {
 <h2>2 · Crops it used</h2><div class="row">${img(tr.images.card, "the card", 160)}<div>${img(tr.images.nameBand, "name band", 320)}<br>${(tr.images.numberStrips || []).map((s) => img(s, "number strip", 320)).join("<br>")}</div></div>
 <h2>3 · What it read</h2><pre>name read: ${esc(JSON.stringify(tr.reads.nameText ?? null))}
 → ${esc((tr.reads.names || []).map((n) => `${n.core} ${Math.round(n.sim * 100)}%`).join(", ") || "no name")}
-number read: ${esc(JSON.stringify(tr.reads.numberText ?? null))}
+number read: ${esc(JSON.stringify(tr.reads.numberText ?? null))}${tr.reads.secondTry ? " (read twice: second try with local contrast)" : ""}
 → ${esc(JSON.stringify(tr.reads.numbers ?? null))}
 cards brought in by number or name: ${esc(tr.brought.join(", ") || "none")}</pre>
 <h2>4 · Candidates</h2><table><tr><th>Card</th><th>Picture</th><th>Number</th><th>Name</th><th>Details</th><th>Total</th></tr>${rows}</table>

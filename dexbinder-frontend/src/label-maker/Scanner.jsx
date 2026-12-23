@@ -166,7 +166,7 @@ export default function Scanner({ onResult }) {
       names = nameText ? scanner.current.namesIn(nameText) : [];
       window.__dexScanName = { text: nameText, names }; // for checking by hand
       if (tr) {
-        tr.reads = { numberText: t, numberParts: numberInfo.parts, numbers: scanner.current.numbers(t), nameText, names };
+        tr.reads = { numberText: t, numberParts: numberInfo.parts, secondTry: Boolean(numberInfo.secondTry), numbers: scanner.current.numbers(t), nameText, names };
         tr.images.numberStrips = numberInfo.strips || [];
         tr.images.nameBand = nameInfo.band || "";
         if (scanner.current.canRead && !nameInfo.band) note(tr, "The name reader isn't ready yet (its Japanese data may still be downloading).");
@@ -382,7 +382,7 @@ export default function Scanner({ onResult }) {
                 const nums = scanner.current.numbers(t);
                 const names = nameText ? scanner.current.namesIn(nameText) : [];
                 if (tr) {
-                  tr.reads = { numberText: t, numberParts: numberInfo.parts, numbers: nums, nameText, names };
+                  tr.reads = { numberText: t, numberParts: numberInfo.parts, secondTry: Boolean(numberInfo.secondTry), numbers: nums, nameText, names };
                   tr.images.numberStrips = numberInfo.strips || [];
                   tr.images.nameBand = nameInfo.band || "";
                   step(tr, "number and name read");
