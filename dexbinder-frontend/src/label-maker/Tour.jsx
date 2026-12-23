@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { BookOpen, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Tag, WifiOff } from "lucide-react";
+import { BookOpen, Coins, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Tag, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FinderIcon } from "./SideMenu";
 import { useBackLayer } from "./back";
@@ -41,6 +41,7 @@ const PAGES = [
 const OTHERS = [
   [DatabaseBackup, "Backup", "save your cards to a file"],
   [Moon, "Dark mode", "easier on the eyes"],
+  [Coins, "Currency", "see prices in your money"],
   [WifiOff, "What works offline?", "a quick guide"],
   [MonitorSmartphone, "Install", "add it to your home screen"],
 ];
@@ -227,7 +228,12 @@ export function Tour({ steps: all, onDone }) {
       else {
         const below = spot.top + spot.height + 14;
         const above = spot.top - 14 - th;
-        const top = box.y + box.h / 2 < vh / 2 ? (below + th <= vh - 12 ? below : above) : above >= 12 ? above : below;
+        const fitsBelow = below + th <= vh - 12;
+        const fitsAbove = above >= 12;
+        let top = box.y + box.h / 2 < vh / 2 ? (fitsBelow ? below : above) : fitsAbove ? above : below;
+        // neither side fits (a tall part on a small phone): the side with more room, as close as the screen allows,
+        // so the tip covers as little of the part as it can
+        if (!fitsBelow && !fitsAbove) top = spot.top - 12 >= vh - 12 - (spot.top + spot.height) ? spot.top - 4 - th : spot.top + spot.height + 4;
         place = { left: clamp(box.x + box.w / 2 - tw / 2, 12, vw - tw - 12), top: clamp(top, 12, vh - th - 12) };
       }
     }
