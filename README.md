@@ -60,7 +60,9 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   once, opens Check the cards: a box on each card, each read on its own (picture, number, name, details). While any
   box is not sure every box shows its corner dots and a middle dot that moves the whole box; Scan all reads every box
   again; Add box and Remove fix missed or extra boxes; two boxes on one card are flagged. View N results is always the
-  big button (Scan all under it; boxes not read yet are read first); several photos are checked one after another
+  big button (boxes not read yet are read first). Boxes can be ticked (tap a box or its row); the ones moved, added or
+  not sure are ticked after each reading, and the second button reads Scan N selected (only those) or Scan all when
+  none or all are ticked; Remove takes away the ticked ones. Several photos are checked one after another
   and shown together. On the live camera,
   two or more cards seen twice in a row get a box each (white while read, green with the name, amber when not sure);
   all sure opens the results, otherwise Capture Now opens Check the cards keeping what is known. Find card shows one

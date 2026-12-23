@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LayoutGrid, Plus, ScanLine, Trash2 } from "lucide-react";
+import { Check, LayoutGrid, Plus, ScanLine, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { order, overlapping } from "./outline";
@@ -7,7 +7,9 @@ import { order, overlapping } from "./outline";
 // "Check the cards": several cards in one picture (a chosen photo, or the camera's picture after Capture Now), a box on
 // each. Every box is read on its own. While any box is not sure, every box shows its four corner dots (drag to fit
 // the card's corners) and a middle dot (drag to move the whole box); Scan all reads every box again. Add box puts a
-// new box in the middle for a card that was missed; Remove takes away the box picked. View results (the big button,
+// new box beside the others for a card that was missed. Boxes can be ticked (tap a box or its row): the ones moved,
+// added or not sure are ticked for you after each reading; Scan N selected then reads only those (Scan all when none
+// is ticked), and Remove takes away the ticked ones. View results (the big button,
 // always there) sends every box's cards to the page, sure or not: there each is checked and added on its own, and a
 // card that is not sure offers its closest matches. A box moved and not read yet is read first.
 //
@@ -82,7 +84,14 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
     if (extraBox) list.push({ id: nextId++, quad: newBox(photo, start), st: "new", fresh: true, result: null, why: "", origin: "added by hand" });
     return list;
   });
-  const [sel, setSel] = useState(() => (extraBox ? boxes?.[boxes.length - 1]?.id ?? null : null));
+  // the ticked boxes: those worth reading again (moved, added, not sure) start ticked
+  const [ticked, setTicked] = useState(() => new Set(boxes.filter((b) => b.st === "new" || b.st === "unsure").map((b) => b.id)));
+  const tick = (id, on) => setTicked((t) => {
+    const n = new Set(t);
+    if (on ?? !n.has(id)) n.add(id);
+    else n.delete(id);
+    return n;
+  });
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [msg, setMsg] = useState("");
@@ -116,7 +125,6 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
     const got = {};
     if (!ids.length) return got;
     setBusy(true);
-    setSel(null);
     setMsg("");
     setBoxes((bs) => bs.map((b) => (ids.includes(b.id) ? { ...b, st: "waiting", result: null, why: "" } : b)));
     for (const [n, id] of ids.entries()) {
@@ -143,6 +151,8 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
       });
     boxesRef.current = final;
     setBoxes(final);
+    // ticked from now: the boxes still not sure (and any not read), so the next scan reads just those
+    setTicked(new Set(final.filter((b) => b.st !== "sure").map((b) => b.id)));
     setProgress("");
     setBusy(false);
     onReport?.(final);
@@ -160,7 +170,7 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
     const notSure = boxes.filter((b) => b.st === "unsure").length;
     const waiting = boxes.filter((b) => b.st === "new").length;
     if (!boxes.length) setMsg("No boxes. Tap Add box and drag it onto a card.");
-    else if (notSure) setMsg(`${notSure} not sure. Fit the dots on its corners and tap Scan all, or View results to pick it from its closest matches.`);
+    else if (notSure) setMsg(`${notSure} not sure (ticked). Fit the dots on its corners and tap Scan selected, or View results to pick it from its closest matches.`);
     else if (waiting) setMsg(`Drag ${waiting === 1 ? "the new box" : "the new boxes"} onto ${waiting === 1 ? "a card" : "the cards"} with the middle dot, fit the corners, then View results.`);
     else setMsg(`All ${boxes.length} sure.`);
   }, [busy, boxes]);
@@ -194,7 +204,7 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
     boxesRef.current.forEach((b, n) => {
       const pts = on(b.quad);
       const col = COLOUR[b.st];
-      const picked = sel === b.id;
+      const picked = ticked.has(b.id);
       shape(ctx, pts);
       ctx.fillStyle = col + (picked ? "33" : "14");
       if (col !== "#ffffff") ctx.fill();
@@ -217,6 +227,23 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(String(n + 1), bx + 11, by + 11.5);
+      // ticked: a red check at its top right corner
+      if (picked) {
+        const [tx, ty] = [pts[1][0] - 12, pts[1][1] + 12];
+        ctx.beginPath();
+        ctx.arc(tx, ty, 10, 0, Math.PI * 2);
+        ctx.fillStyle = "#C62828";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#fff";
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(tx - 4.5, ty);
+        ctx.lineTo(tx - 1.5, ty + 3.5);
+        ctx.lineTo(tx + 4.5, ty - 3.5);
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+      }
       // its name under it once sure
       if (b.st === "sure" && b.result?.matches?.[0]) {
         const text = b.result.matches[0].en || b.result.matches[0].name;
@@ -343,13 +370,13 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
       canvas.current.setPointerCapture?.(e.pointerId);
       const b = boxesRef.current.find((q) => q.id === hit.id);
       drag.current = { ...hit, start: toPhoto([x, y]), orig: b.quad.map((p) => [...p]) };
-      setSel(hit.id);
+      tick(hit.id, true); // a box being fitted is one to read again
       return;
     }
     // a tap inside a box picks it (for Remove)
     const p = toPhoto([x, y]);
     const tapped = [...boxesRef.current].reverse().find((b) => inside(p, b.quad));
-    setSel(tapped ? tapped.id : null);
+    if (tapped) tick(tapped.id);
   };
   const move = (e) => {
     const d = drag.current, v = view.current;
@@ -386,18 +413,20 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
     if (busy) return;
     const b = { id: nextId++, quad: newBox(photo, boxes.map((x) => x.quad)), st: "new", fresh: true, result: null, why: "", origin: "added by hand" };
     setBoxes((bs) => [...bs, b]);
-    setSel(b.id);
+    tick(b.id, true);
   };
   const removeBox = () => {
     if (busy) return;
-    if (sel == null) return setMsg("Tap a box first, then Remove.");
-    setBoxes((bs) => bs.filter((b) => b.id !== sel));
-    setSel(null);
+    if (!ticked.size) return setMsg("Tick the boxes to remove first (tap a box or its row).");
+    setBoxes((bs) => bs.filter((b) => !ticked.has(b.id)));
+    setTicked(new Set());
   };
   const scanAll = () => {
     if (busy) return;
     if (!boxes.length) return setMsg("Tap Add box and drag it onto a card first.");
-    readAll(boxes.map((b) => b.id));
+    // the ticked boxes only, or every box when none is ticked
+    const some = boxes.filter((b) => ticked.has(b.id));
+    readAll((some.length ? some : boxes).map((b) => b.id));
   };
   const viewAll = async () => {
     if (busy) return;
@@ -445,14 +474,17 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
           const chip = { sure: ["Sure", "bg-green-600/15 text-green-700 dark:text-green-400"], unsure: ["Not sure", "bg-amber-500/15 text-amber-700 dark:text-amber-400"], new: ["Scan to check", "bg-blue-500/15 text-blue-700 dark:text-blue-400"], reading: ["Reading…", "bg-muted text-muted-foreground"], waiting: ["Waiting", "bg-muted text-muted-foreground"] }[b.st];
           return (
             <li key={b.id}>
-              <button type="button" className={cn("flex w-full items-center gap-2 px-3 py-2 text-left", sel === b.id && "bg-muted")} onClick={() => setSel(b.id)}>
+              <button type="button" className={cn("flex w-full items-center gap-2 px-3 py-2 text-left", ticked.has(b.id) && "bg-muted/60")} aria-pressed={ticked.has(b.id)} onClick={() => !busy && tick(b.id)}>
+                <span className={cn("grid size-5 flex-none place-items-center rounded-md border-2", ticked.has(b.id) ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/50")} aria-hidden="true">
+                  {ticked.has(b.id) && <Check className="size-3.5" strokeWidth={3} />}
+                </span>
                 <span className="grid size-6 flex-none place-items-center rounded-full text-xs font-bold text-white" style={{ background: COLOUR[b.st] === "#ffffff" ? "#666" : COLOUR[b.st] }}>
                   {i + 1}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{b.st === "sure" ? nameOf(m) : b.st === "unsure" && m ? `${nameOf(m)}?` : b.st === "new" ? (b.fresh ? "New box" : "Box moved") : "Card " + (i + 1)}</span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {b.why || (m && (b.st === "sure" || b.st === "unsure") ? `${m.setName} #${m.localId}${b.st === "unsure" ? " · fit the dots, then Scan all" : ""}` : b.st === "new" ? (b.fresh ? "Drag it onto a card (middle dot), fit the corners" : "Read on Scan all or View results") : "")}
+                    {b.why || (m && (b.st === "sure" || b.st === "unsure") ? `${m.setName} #${m.localId}${b.st === "unsure" ? " · fit the dots, then scan it" : ""}` : b.st === "new" ? (b.fresh ? "Drag it onto a card (middle dot), fit the corners" : "Read on Scan or View results") : "")}
                   </span>
                 </span>
                 <span className={cn("flex-none rounded-md px-2 py-0.5 text-xs font-bold", chip[1])}>{chip[0]}</span>
@@ -468,14 +500,17 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
           <LayoutGrid /> {busy ? progress : boxes.length === 1 ? "View result" : `View ${boxes.length} results`}
         </Button>
         <Button type="button" variant="secondary" className="h-11 font-bold" onClick={scanAll} disabled={busy}>
-          <ScanLine /> Scan all
+          <ScanLine /> {(() => {
+            const k = boxes.filter((b) => ticked.has(b.id)).length;
+            return k && k < boxes.length ? `Scan ${k} selected` : "Scan all";
+          })()}
         </Button>
         <div className="grid grid-cols-2 gap-1">
           <Button type="button" variant="ghost" className="h-10 font-bold text-primary hover:text-primary" onClick={addBox} disabled={busy}>
             <Plus /> Add box
           </Button>
           <Button type="button" variant="ghost" className="h-10 font-bold text-primary hover:text-primary" onClick={removeBox} disabled={busy}>
-            <Trash2 /> Remove
+            <Trash2 /> {ticked.size ? `Remove ${ticked.size}` : "Remove"}
           </Button>
         </div>
       </div>
