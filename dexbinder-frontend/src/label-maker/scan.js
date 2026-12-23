@@ -337,6 +337,9 @@ async function prepare(onProgress) {
 }
 
 // The matches are "clear" when the best one is well ahead of the second (measured on test photos)
+// The first card number in a text, as printed: "122/086", or ""
+export const numberText = (text) => (String(text || "").match(/\d{1,3}\s*\/\s*\d{2,3}/)?.[0] || "").replace(/\s+/g, "");
+
 // Which card numbers does a text hold? "090/086" gives a number and a set size; lone numbers are weak hints.
 export function numbersIn(text) {
   const pairs = [], weak = new Set();
@@ -368,7 +371,9 @@ function numberBoost(card, nums) {
   let best = 0;
   for (const [a, b] of nums.pairs) {
     const sameNumber = a === n, sameSize = card.total > 0 && b === card.total;
-    best = Math.max(best, sameNumber && sameSize ? 0.12 : sameNumber ? 0.05 : sameSize ? 0.03 : 0);
+    // both the number and the set size printed on the card: strong (a picture likeness is much weaker evidence,
+    // above all for gold and other full-foil cards); among cards sharing them, the picture and its details decide
+    best = Math.max(best, sameNumber && sameSize ? 0.3 : sameNumber ? 0.05 : sameSize ? 0.03 : 0);
   }
   return best || (nums.weak.has(n) ? 0.01 : 0);
 }

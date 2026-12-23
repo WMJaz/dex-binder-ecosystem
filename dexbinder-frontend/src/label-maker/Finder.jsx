@@ -423,8 +423,8 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
     setLoading(null);
   };
   // The scanner's answer: its closest cards, best first, go in the list
-  const onScan = (matches, clear) => {
-    setScanned({ list: matches.map(fromScan), clear });
+  const onScan = (matches, clear, read) => {
+    setScanned({ list: matches.map(fromScan), clear, read });
     setScanning(false);
   };
   // "See every …": search for all the cards with the scanned card's name
@@ -486,7 +486,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
                 <div className="min-w-0 flex-1 text-sm">
                   <p className="font-bold">{scanned.list.length ? (scanned.clear ? "Scanned card · best match first" : "Not sure which one it is") : "No match found"}</p>
                   <p className="text-xs text-muted-foreground">
-                    {scanned.list.length ? (scanned.clear ? "Tap your card to open it." : "Pick your card from the closest matches below, or scan again.") : "Try again with the whole card in view and good light."}
+                    {scanned.list.length ? (scanned.clear ? "Tap your card to open it." : `${scanned.read ? `Number read on the card: ${scanned.read}. ` : "The card number couldn't be read. "}Pick your card from the closest matches below, or scan again.`) : "Try again with the whole card in view and good light."}
                   </p>
                 </div>
                 <Button variant="ghost" size="icon" className="-mt-1 -mr-1 size-9" onClick={() => setScanned(null)} aria-label="Close the scan results" title="Back to search">

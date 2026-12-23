@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, CheckCircle2, ImageUp, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
-import { cropToCanvas, getScanner, isClear, makeVoter, numbersIn, scannerStatus } from "./scan";
+import { cropToCanvas, getScanner, isClear, makeVoter, numbersIn, numberText, scannerStatus } from "./scan";
 import { Binder, TabLoading } from "./LoadingScreen";
 
 const CARD = 63 / 88; // a card is 63 mm wide and 88 mm tall
@@ -27,7 +27,8 @@ function friendly(e, during) {
 }
 
 // Checks whether the scanner is downloaded (it downloads it if not), then shows the camera.
-// onResult(matches, clear) is called with the closest cards, best first.
+// onResult(matches, clear, read) is called with the closest cards, best first, and the card number read from the
+// card ("122/086", or "" when none could be read).
 export default function Scanner({ onResult }) {
   const [phase, setPhase] = useState("checking"); // checking | downloading | starting | ready | looking | error
   const [progress, setProgress] = useState(null);
@@ -155,7 +156,7 @@ export default function Scanner({ onResult }) {
     v.setPoints({ ...points, ...extraPoints });
     const list = v.verdict({ minFrames: 1 }).list;
     window.__dexScanLast = { text, list: list.map((m) => [m.key, +m.score.toFixed(3), m.points]) }; // for checking by hand
-    return list;
+    return { list, read: numberText(text) };
   };
 
   // one picture (a tap on Scan, or a chosen photo): its closest cards, checked as above
@@ -166,8 +167,9 @@ export default function Scanner({ onResult }) {
     setStage("scanning");
     try {
       let matches = await scanner.current.identify(canvas);
-      if (reading) matches = await refine(matches, reading.source, reading.sw, reading.sh, reading.quad);
-      if (alive.current) onResult(matches, isClear(matches));
+      let read = "";
+      if (reading) ({ list: matches, read } = await refine(matches, reading.source, reading.sw, reading.sh, reading.quad));
+      if (alive.current) onResult(matches, isClear(matches), read);
     } catch (e) {
       if (!alive.current) return;
       setHint(friendly(e, "photo").text);
@@ -272,6 +274,7 @@ export default function Scanner({ onResult }) {
 
     const voter = makeVoter();
     let include = []; // cards printed with the number read from this card: listed in every frame from then on
+    let read = ""; // that number, as printed
     let checking = "idle"; // the number and detail checks: idle | running | done
     let checkStarted = 0;
     let rounds = 0;
@@ -285,7 +288,7 @@ export default function Scanner({ onResult }) {
       stop = true;
       setStage("matched");
       setFound(v.list[0].en || v.list[0].name);
-      timer = setTimeout(() => alive.current && onResult(v.list, true), 900);
+      timer = setTimeout(() => alive.current && onResult(v.list, true, read), 900);
       return true;
     };
 
@@ -307,6 +310,7 @@ export default function Scanner({ onResult }) {
               .then((t) => {
                 const nums = numbersIn(t);
                 voter.setNumbers(nums);
+                read = numberText(t);
                 // the cards with that number join the vote (gold cards look alike: the picture may have missed them),
                 // and their real pictures are checked too
                 include = scanner.current.withNumber(nums);
@@ -344,7 +348,7 @@ export default function Scanner({ onResult }) {
         const matches = await scanner.current.identify(crop, 12, include);
         if (stop) return;
         voter.add(matches);
-        if (voter.count === 1) { checking = "idle"; rounds = 0; include = []; } // a new card
+        if (voter.count === 1) { checking = "idle"; rounds = 0; include = []; read = ""; } // a new card
         if (voter.count >= 3) startChecking(g);
         const done = decide();
         useFrame = straightened && !done && !voter.verdict().clear;

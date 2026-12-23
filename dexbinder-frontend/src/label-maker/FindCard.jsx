@@ -234,14 +234,16 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   };
 
   // The scanner's answer: one clear winner opens its PriceCharting page, otherwise the closest cards are listed
-  const scanned = (matches, clear) => {
+  const scanned = (matches, clear, read) => {
     const list = matches.map((m) => ({ id: m.id, lang: m.lang, name: m.name, en: m.en, localId: m.localId, image: m.image, setName: m.setName }));
     setHits(list);
     if (clear) {
       setMessage("Found it. Check that the page is your card, or go back to see other matches.");
       choose(list[0], list[0].lang);
     } else {
-      setMessage("Not sure which one this is. Pick your card from the closest matches, or scan again.");
+      setMessage(
+        `Not sure which one this is. ${read ? `Number read on the card: ${read}.` : "The card number couldn't be read."} Pick your card from the closest matches, or scan again.`,
+      );
     }
   };
 
