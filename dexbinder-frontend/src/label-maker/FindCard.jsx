@@ -248,6 +248,33 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     }
   };
 
+  // Several cards scanned at once (Check the cards): each card's best match is added, in its most common version,
+  // as Add to My Collection would. Returns the note the scanner shows.
+  const scannedMany = async (results) => {
+    const names = [];
+    const failed = [];
+    for (const r of results) {
+      const m = r?.matches?.[0];
+      if (!m) continue;
+      try {
+        const card = await loadCard(m.id, m.lang);
+        const version = commonVersion(versionsOf(card.card));
+        const link = card.needsName ? "" : chartingFix(card.card.id, version) || versionLink(card.url, version);
+        const entry = collect.add({ ...cardDetails(card, ""), version, link: link || "" });
+        names.push(entry.name);
+      } catch {
+        failed.push(m.en || m.name);
+      }
+    }
+    if (names.length) setAdded({ many: names });
+    const where = collect.binder ? ` to ${collect.binder}` : "";
+    const text = names.length
+      ? `Added ${names.length} card${names.length === 1 ? "" : "s"}${where}${failed.length ? `. Couldn't add ${failed.join(", ")} (check your internet)` : ""}.`
+      : `Couldn't add the cards (check your internet).`;
+    setMessage(text);
+    return { text };
+  };
+
   const scanAgain = () => {
     pickNo.current++;
     setHits([]);
@@ -393,9 +420,15 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             <p className="flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-sm font-semibold text-primary" role="status">
               <CircleCheck className="size-4 shrink-0" />
               <span className="min-w-0 truncate">
-                Added {added.name}
-                {added.version ? ` (${added.version})` : ""}
-                {collect?.binder ? ` to ${collect.binder}` : ""} · you have {added.qty}
+                {added.many ? (
+                  `Added ${added.many.length} card${added.many.length === 1 ? "" : "s"}${collect?.binder ? ` to ${collect.binder}` : ""}: ${added.many.join(", ")}`
+                ) : (
+                  <>
+                    Added {added.name}
+                    {added.version ? ` (${added.version})` : ""}
+                    {collect?.binder ? ` to ${collect.binder}` : ""} · you have {added.qty}
+                  </>
+                )}
               </span>
             </p>
           )}
@@ -475,7 +508,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
         {/* Nothing picked: a grid of cards. Picked: a strip, with the PriceCharting page below */}
         {scan && !hits.length && !chosen && (
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
-            <Scanner onResult={scanned} />
+            <Scanner onResult={scanned} onCards={collect ? scannedMany : undefined} />
           </div>
         )}
         <div

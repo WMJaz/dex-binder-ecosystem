@@ -53,7 +53,17 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   picture is skipped, as it is a box inside a card), else on the whole photo when it is card-shaped, else on a card-
   shaped box in the middle. With the camera, a tap on Capture Now that ends "not sure" opens the same screen with the picture
   just taken (corners on the card's outline, else the guide frame): Scan checks again, Show results lists that try's
-  closest cards. A sure result goes straight to the card, and live scanning is unchanged. A number read with its slash misread as "7" or "1"
+  closest cards. A sure result goes straight to the card, and live scanning is unchanged.
+- Several cards at once (`MultiCheck.jsx`, where the page takes several: Find card adding to your collection, and the
+  Advance Finder): `findCards` (`outline.js`) finds every card-shaped shape, keeps those not sitting on each other
+  and of about the same size, in reading order. A chosen photo with two or more cards, or several photos chosen at
+  once, opens Check the cards: a box on each card, each read on its own (picture, number, name, details). While any
+  box is not sure every box shows its corner dots and a middle dot that moves the whole box; Scan all reads every box
+  again; Add box and Remove fix missed or extra boxes; two boxes on one card are flagged. Add N cards appears only
+  when every box is sure; several photos are checked one after another and added together. On the live camera, two
+  or more cards seen twice in a row get a box each (white while read, green with the name, amber when not sure);
+  all sure adds them by themselves, otherwise Capture Now opens Check the cards keeping what is known. Two copies of
+  a card count as two. Find card adds each in its most common version and says so; one card at a time is unchanged A number read with its slash misread as "7" or "1"
   ("09070868") is put right only when a real card has that number and set size
 - `docs/scan/` the card scanner's picture index, downloaded the first time Scan is used (`scan.js`: the photo's picture is
   matched against it, the printed number such as "122/086" and the name at the top are read (Tesseract: English, and

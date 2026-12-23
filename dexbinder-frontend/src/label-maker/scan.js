@@ -4,7 +4,7 @@
 // into 384 numbers, and the closest matches are found in a list of the same numbers made for each
 // card ahead of time (docs/scan, built by tools/scan-index). The photo never leaves the phone.
 
-import { findCard } from "./outline";
+import { findCard, findCards } from "./outline";
 
 const LIBRARY = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js";
 const MODEL = "Xenova/dinov2-small"; // same model, size and numbers as tools/scan-index/build-index.mjs
@@ -183,6 +183,18 @@ async function prepare(onProgress) {
     ctx.drawImage(source, 0, 0, sw, sh, 0, 0, w, h);
     const q = findCard(cv, ctx.getImageData(0, 0, w, h).data, w, h, info);
     return q && q.map(([x, y]) => [(x * sw) / w, (y * sh) / h]);
+  };
+
+  // Every card in the picture (several cards at once), each as its four corners in the picture's pixels, in reading
+  // order. Looked for in a copy of about `pixels` pixels (cards are small when there are several).
+  const findAll = (source, sw, sh, info, pixels = 500000) => {
+    const k = Math.min(1, Math.sqrt(pixels / (sw * sh)));
+    const w = Math.max(1, Math.round(sw * k)), h = Math.max(1, Math.round(sh * k));
+    small.width = w;
+    small.height = h;
+    const ctx = small.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(source, 0, 0, sw, sh, 0, 0, w, h);
+    return findCards(cv, ctx.getImageData(0, 0, w, h).data, w, h, info).map((q) => q.map(([x, y]) => [(x * sw) / w, (y * sh) / h]));
   };
 
   // Cuts the card out along its corners and straightens it, 224 x 224
@@ -442,6 +454,7 @@ async function prepare(onProgress) {
 
   return {
     find,
+    findAll,
     straighten,
     verify,
     quality,

@@ -5,6 +5,7 @@ import { cn } from "cn";
 import { cropToCanvas, getScanner, isClear, makeVoter, numberText, scannerStatus } from "./scan";
 import { Binder, TabLoading } from "./LoadingScreen";
 import FitCard, { startCorners } from "./FitCard";
+import MultiCheck from "./MultiCheck";
 import { order } from "./outline";
 import { candidateRows, clearReport, decisionOf, newTrace, note, outlinePicture, publishReport, snapshot, step } from "./scandebug";
 
@@ -14,6 +15,9 @@ const MESSAGE = {
   detected: { title: () => "Card detected", text: "Hold it steady." },
   scanning: { title: () => "Scanning…", text: "Keep still for a moment." },
   matched: { title: (name) => `Found it: ${name}`, text: "Opening the price page." },
+  // several cards in view (a box on each)
+  several: { title: (n) => `${n} cards in view`, text: "Hold steady. Each card is read on its own." },
+  allSure: { title: (n) => `All ${n} cards sure`, text: "Adding them…" },
 };
 const mb = (bytes) => (bytes / 1e6).toFixed(1);
 
@@ -35,7 +39,10 @@ function friendly(e, during) {
 // Quality numbers for the debug report: sharpness (higher is sharper), glare (share of washed-out pixels)
 const roundQuality = (q) => ({ sharp: Math.round(q.sharp), glare: Math.round(q.glare * 1000) / 1000 });
 
-export default function Scanner({ onResult }) {
+// onCards (optional): several cards at once (a photo or the camera with two or more cards, or several photos):
+//   onCards(results) with one { matches, clear, read } per card; returns (or resolves to) { text } to show after.
+//   Without it, the scanner looks for one card at a time.
+export default function Scanner({ onResult, onCards }) {
   const [phase, setPhase] = useState("checking"); // checking | downloading | starting | ready | looking | error
   const [progress, setProgress] = useState(null);
   const [updating, setUpdating] = useState(false); // only a newer card list is downloading
@@ -45,10 +52,14 @@ export default function Scanner({ onResult }) {
   const [working, setWorking] = useState(false); // Scan or Choose a photo was pressed: both buttons wait until it is done
   const [photo, setPhoto] = useState(false); // a photo is being read: the camera is closed and a loading screen shows
   const [fit, setFit] = useState(null); // a chosen photo waiting on the Fit the card screen: { bitmap, quad, found, info, tr }
+  const [multi, setMulti] = useState(null); // several cards on Check the cards: { photo, start, known, label }
+  const [done, setDone] = useState(null); // several cards were sent: { text }
+  const queue = useRef({ files: [], results: [] }); // several photos chosen at once, checked one after another
+  const liveCards = useRef(null); // several cards on the live camera: [{ quad, state, result }] in reading order, or null
   const fitPhoto = useRef(null); // that photo, let go if the scanner closes while it waits
   useEffect(() => {
-    fitPhoto.current = fit?.bitmap || null;
-  }, [fit]);
+    fitPhoto.current = fit?.bitmap || multi?.photo || null;
+  }, [fit, multi]);
   useEffect(() => () => fitPhoto.current?.close?.(), []);
   const [hint, setHint] = useState("");
   const busy = useRef(false);
@@ -102,7 +113,7 @@ export default function Scanner({ onResult }) {
 
   // the camera starts once the scanner is ready
   useEffect(() => {
-    if (phase !== "ready" || photo || fit || stream.current) return;
+    if (phase !== "ready" || photo || fit || multi || done || stream.current) return;
     if (!navigator.mediaDevices?.getUserMedia) return setCameraNote("This browser cannot open the camera here. Choose a photo instead.");
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
@@ -118,7 +129,7 @@ export default function Scanner({ onResult }) {
         setCameraOn(true);
       })
       .catch(() => alive.current && setCameraNote("The camera is not available or was not allowed. Choose a photo instead."));
-  }, [phase, photo, fit]);
+  }, [phase, photo, fit, multi, done]);
 
   // Where the video sits in its box (it fills the box, so some of it is cut off), and the card-shaped guide frame
   const geometry = () => {
@@ -232,6 +243,22 @@ export default function Scanner({ onResult }) {
   };
 
   const snap = () => {
+    // several cards in view: Check the cards with the picture just taken, a box on each card, what is known kept
+    const many = liveCards.current;
+    if (onCards && many && many.length >= 2) {
+      const g = geometry();
+      if (!g) return;
+      const still = document.createElement("canvas");
+      still.width = g.vw;
+      still.height = g.vh;
+      still.getContext("2d").drawImage(video.current, 0, 0, g.vw, g.vh);
+      stopCamera();
+      setCameraOn(false);
+      liveCards.current = null;
+      queue.current = { files: [], results: [] };
+      setMulti({ photo: still, at: 0, start: many.map((t) => t.quad), known: many.map((t) => (t.state === "done" ? t.result : null)), label: "" });
+      return;
+    }
     const canvas = cardCrop();
     const g = geometry();
     if (!canvas || !g || busy.current) return;
@@ -282,6 +309,37 @@ export default function Scanner({ onResult }) {
       const ctx = canvas.getContext("2d");
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, w, h);
+      // several cards: a box on each, white while it is read, green with its name when sure, amber when not
+      const many = liveCards.current;
+      if (many && g) {
+        many.forEach((t, n) => {
+          const q = t.quad.map(([x, y]) => [x * g.s - g.ox, y * g.s - g.oy]);
+          const sure = t.state === "done" && t.result?.clear;
+          const col = t.state !== "done" ? "#ffffff" : sure ? "#97C459" : "#EF9F27";
+          ctx.beginPath();
+          ctx.moveTo(q[0][0], q[0][1]);
+          for (let i = 1; i < 4; i++) ctx.lineTo(q[i][0], q[i][1]);
+          ctx.closePath();
+          ctx.fillStyle = sure ? "rgba(99,153,34,.18)" : "rgba(0,0,0,0)";
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = col;
+          ctx.setLineDash(t.state === "done" ? [] : [7, 6]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          const label = sure ? t.result.matches[0].en || t.result.matches[0].name : t.state === "done" ? "Not sure" : t.state === "reading" ? "Reading…" : String(n + 1);
+          const [lx, ly] = [(q[3][0] + q[2][0]) / 2, Math.max(q[3][1], q[2][1]) + 5];
+          ctx.font = "bold 12px system-ui, sans-serif";
+          const tw = Math.min(ctx.measureText(label).width + 12, 170);
+          ctx.fillStyle = sure ? "#3B6D11" : t.state === "done" ? "#854F0B" : "rgba(0,0,0,.6)";
+          ctx.fillRect(lx - tw / 2, ly, tw, 18);
+          ctx.fillStyle = "#fff";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          ctx.fillText(label, lx, ly + 3, tw - 8);
+        });
+        return;
+      }
       const goal = outline.current.box || (g ? g.guide : [[w * 0.2, h * 0.07], [w * 0.8, h * 0.07], [w * 0.8, h * 0.93], [w * 0.2, h * 0.93]]);
       const now4 = outline.current.shown;
       if (!now4) outline.current.shown = goal.map((p) => [...p]);
@@ -358,6 +416,79 @@ export default function Scanner({ onResult }) {
     let checkStarted = 0;
     let rounds = 0;
     const sharpness = []; // recent sharpness of the card picture, to drop frames that are blurred by movement
+
+    // Several cards in view (only where the page takes several, onCards): about once a second every card in the
+    // picture is looked for. Two or more, twice in a row, switch to a box per card; each box is followed from look to
+    // look and read on its own (picture, number, name, details). When every box is sure, they are all added. Fewer
+    // than two for three looks in a row: back to one card at a time.
+    let several = false;
+    let seenMany = 0;
+    let seenFew = 0;
+    let lookedAll = 0;
+    let tracks = [];
+    liveCards.current = null;
+    const middleOf = (q) => [q.reduce((a, p) => a + p[0], 0) / 4, q.reduce((a, p) => a + p[1], 0) / 4];
+    const follow = (quads) => {
+      const width = (q) => Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]);
+      const next = quads.map((q) => {
+        const [x, y] = middleOf(q);
+        let best = null, bestD = Infinity;
+        for (const t of tracks) {
+          const [tx, ty] = middleOf(t.quad);
+          const d = Math.hypot(tx - x, ty - y);
+          if (d < bestD) { bestD = d; best = t; }
+        }
+        if (best && bestD < width(q) * 0.5 && !best.taken) {
+          best.taken = true;
+          // moved a lot: perhaps another card now, so read it again
+          const again = bestD > width(q) * 0.25 && best.state === "done";
+          return { ...best, quad: q, miss: 0, state: again ? "new" : best.state, result: again ? null : best.result, taken: false };
+        }
+        return { quad: q, miss: 0, state: "new", result: null };
+      });
+      // a box not seen this time stays for two more looks (a hand passing over it)
+      const lost = tracks.filter((t) => !t.taken && t.miss < 2).map((t) => ({ ...t, miss: t.miss + 1 }));
+      tracks.forEach((t) => (t.taken = false));
+      tracks = [...next, ...lost];
+      liveCards.current = tracks;
+    };
+    const readTrack = async (t, g) => {
+      busy.current = true;
+      t.state = "reading";
+      try {
+        const r = await readBox(video.current, g.vw, g.vh, t.quad.map((p) => [...p]));
+        if (stop) return;
+        if (t.state === "reading") {
+          t.state = "done";
+          t.result = r;
+        }
+      } catch {
+        t.state = "new";
+      } finally {
+        busy.current = false;
+      }
+      decideSeveral();
+    };
+    const decideSeveral = () => {
+      if (stop || !several || tracks.length < 2) return;
+      const notSure = tracks.filter((t) => t.state === "done" && !t.result?.clear).length;
+      if (tracks.some((t) => t.state !== "done")) return setHint("");
+      if (notSure) return setHint(`${notSure} not sure. Tap Capture Now to check ${notSure === 1 ? "it" : "them"}.`);
+      // every card sure: add them all, in reading order
+      stop = true;
+      setHint("");
+      setFound(String(tracks.length));
+      setStage("allSure");
+      const results = tracks.map((t) => t.result);
+      timer = setTimeout(() => {
+        if (!alive.current) return;
+        stopCamera();
+        setCameraOn(false);
+        liveCards.current = null;
+        queue.current = { files: [], results };
+        finishCards();
+      }, 900);
+    };
 
     // a clear vote opens the card, once the checks have had their chance
     const decide = () => {
@@ -481,6 +612,39 @@ export default function Scanner({ onResult }) {
     const tick = () => {
       if (stop) return;
       const g = geometry();
+      // about once a second with several cards, every 1.5 s while there is one (it costs the phone a little)
+      if (g && onCards && !busy.current && Date.now() - lookedAll > (several ? 900 : 1500)) {
+        lookedAll = Date.now();
+        let quads = [];
+        try { quads = scanner.current.findAll(video.current, g.vw, g.vh, null, 150000); } catch { /* none this time */ }
+        if (quads.length >= 2) { seenMany++; seenFew = 0; } else { seenFew++; seenMany = 0; }
+        if (!several && seenMany >= 2) {
+          several = true;
+          tracks = [];
+          outline.current.video = null;
+          outline.current.box = null;
+        }
+        if (several && seenFew >= 3) {
+          several = false;
+          tracks = [];
+          liveCards.current = null;
+          setHint("");
+        }
+        if (several) {
+          follow(quads.length >= 2 ? quads : []);
+          if (stageRef.current !== "several") setStage("several");
+          setFound(String(tracks.length));
+        }
+      }
+      if (g && several) {
+        if (!busy.current && !stop) {
+          const t = tracks.find((x) => x.state === "new" && x.miss === 0);
+          if (t) readTrack(t, g);
+          else decideSeveral();
+        }
+        if (!stop) timer = setTimeout(tick, 140);
+        return;
+      }
       if (g) {
         let quad = null;
         const finfo = tr ? {} : undefined;
@@ -525,12 +689,20 @@ export default function Scanner({ onResult }) {
     };
   }, [phase, cameraOn]);
 
-  // a photo from the phone's gallery or camera app: the card's outline is looked for, then the Fit the card screen
-  // shows it with four corners to check or move before it is scanned
+  // a photo from the phone's gallery or camera app. One card: its outline is looked for, then the Fit the card screen
+  // shows it with four corners to check or move before it is scanned. Two or more cards in it, or several photos
+  // chosen at once: Check the cards, with a box on each card, photo after photo.
   const chosenFile = async (e) => {
-    const file = e.target.files?.[0];
+    const files = [...(e.target.files || [])];
     e.target.value = "";
-    if (!file || working) return;
+    if (!files.length || working) return;
+    queue.current = { files: onCards ? files : files.slice(0, 1), results: [] };
+    openPhoto(0);
+  };
+
+  const openPhoto = async (at) => {
+    const { files } = queue.current;
+    const file = files[at];
     setWorking(true);
     setPhoto(true); // close the camera and show the loading screen while the outline is looked for
     setHint("");
@@ -540,16 +712,28 @@ export default function Scanner({ onResult }) {
       const tr = newTrace("chosen photo");
       const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
       step(tr, "photo opened");
-      let quad = null;
-      const info = {};
-      try {
-        quad = scanner.current.find(bitmap, bitmap.width, bitmap.height, info);
-      } catch (e) { note(tr, `Outline search failed: ${e?.message || e}`); }
-      const found = Boolean(quad);
-      if (!found) quad = startCorners(bitmap.width, bitmap.height);
-      step(tr, found ? "card outline found" : "no card outline: corners placed for the user to fit");
-      fit?.bitmap?.close?.();
-      setFit({ bitmap, quad, found, info, tr });
+      let cards = [];
+      if (onCards) {
+        try {
+          cards = scanner.current.findAll(bitmap, bitmap.width, bitmap.height);
+        } catch (e) { note(tr, `Several-card search failed: ${e?.message || e}`); }
+      }
+      if (onCards && (cards.length >= 2 || files.length > 1)) {
+        step(tr, `${cards.length} card${cards.length === 1 ? "" : "s"} found: Check the cards`);
+        publishReport(tr);
+        setMulti({ photo: bitmap, at, start: cards.length ? cards : [startCorners(bitmap.width, bitmap.height)], known: null, label: files.length > 1 ? `photo ${at + 1} of ${files.length}` : "" });
+      } else {
+        let quad = null;
+        const info = {};
+        try {
+          quad = scanner.current.find(bitmap, bitmap.width, bitmap.height, info);
+        } catch (e) { note(tr, `Outline search failed: ${e?.message || e}`); }
+        const found = Boolean(quad);
+        if (!found) quad = startCorners(bitmap.width, bitmap.height);
+        step(tr, found ? "card outline found" : "no card outline: corners placed for the user to fit");
+        fit?.bitmap?.close?.();
+        setFit({ bitmap, quad, found, info, tr });
+      }
       setPhoto(false);
     } catch {
       setHint(friendly(null, "photo").text);
@@ -557,6 +741,52 @@ export default function Scanner({ onResult }) {
     } finally {
       setWorking(false);
     }
+  };
+
+  // one box of several: its card cut out and straightened, matched by picture, then the number, name and details,
+  // as for one card
+  const readBox = async (source, sw, sh, quad) => {
+    const crop = scanner.current.straighten(source, sw, sh, quad);
+    const matches = await scanner.current.identify(crop);
+    const { list, read } = await refine(matches, source, sw, sh, quad, null);
+    return { matches: list, clear: isClear(list), read };
+  };
+
+  // Add on Check the cards: the next photo, or every card so far goes to the page
+  const multiAdded = (results) => {
+    const m = multi;
+    m?.photo?.close?.();
+    queue.current.results.push(...results);
+    const next = (m?.at ?? 0) + 1;
+    if (m && next < queue.current.files.length) {
+      setMulti(null);
+      openPhoto(next);
+    } else finishCards();
+  };
+
+  // every card checked goes to the page (Find card adds them), then a short note with Scan more
+  const finishCards = async () => {
+    const results = queue.current.results;
+    queue.current = { files: [], results: [] };
+    setMulti(null);
+    if (!results.length) return;
+    setDone({ text: "Adding the cards…" });
+    let out = null;
+    try {
+      out = await onCards(results);
+    } catch {
+      out = { text: "Some cards couldn't be added. Check your internet and try again." };
+    }
+    if (alive.current) setDone({ text: out?.text || `${results.length} card${results.length === 1 ? "" : "s"} found.` });
+  };
+
+  // Back to the camera on Check the cards: cards already checked on earlier photos are still added
+  const multiBack = () => {
+    multi?.photo?.close?.();
+    if (queue.current.results.length) return finishCards();
+    queue.current = { files: [], results: [] };
+    setMulti(null);
+    setHint("");
   };
 
   // Scan on the Fit the card screen: the card is cut out along the fitted corners
@@ -616,7 +846,7 @@ export default function Scanner({ onResult }) {
 
   const fileButton = (
     <>
-      <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={chosenFile} />
+      <input ref={fileInput} type="file" accept="image/*" multiple={Boolean(onCards)} className="hidden" onChange={chosenFile} />
       <Button type="button" variant="ghost" className="h-10 font-bold text-primary hover:text-primary" disabled={working} onClick={() => fileInput.current.click()}>
         <ImageUp /> Choose a photo
       </Button>
@@ -664,7 +894,24 @@ export default function Scanner({ onResult }) {
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <CheckCircle2 className="size-4 text-green-600" /> Scanner ready ({scanner.current?.cards.toLocaleString()} cards). Works with English and Japanese cards.
       </p>
-      {fit ? (
+      {done ? (
+        <Notice icon={<CheckCircle2 className="text-green-600" />} title={done.text} text="Ready for the next cards.">
+          <Button type="button" className="h-[60px] w-full font-bold" onClick={() => setDone(null)}>
+            <Camera /> Scan more
+          </Button>
+        </Notice>
+      ) : multi ? (
+        <MultiCheck
+          key={`${multi.at}-${multi.start.length}`}
+          photo={multi.photo}
+          start={multi.start}
+          known={multi.known}
+          label={multi.label}
+          read={(quad) => readBox(multi.photo, multi.photo.width, multi.photo.height, quad)}
+          onAdd={multiAdded}
+          onCamera={multiBack}
+        />
+      ) : fit ? (
         <FitCard
           photo={fit.bitmap}
           start={fit.quad}
@@ -687,13 +934,13 @@ export default function Scanner({ onResult }) {
             {cameraNote && <p className="absolute inset-x-3 top-3 rounded-md bg-black/70 p-2 text-center text-xs text-white">{cameraNote}</p>}
           </div>
           <div className="min-h-11 text-center" role="status">
-            <p className={cn("text-sm font-bold", stage === "matched" && "text-green-600")}>{MESSAGE[stage].title(found)}</p>
+            <p className={cn("text-sm font-bold", (stage === "matched" || stage === "allSure") && "text-green-600")}>{MESSAGE[stage].title(found)}</p>
             <p className="text-xs text-muted-foreground">{hint && stage !== "matched" ? hint : cameraOn ? MESSAGE[stage].text : "Fit the whole card inside the frame, flat, with light on it and no glare."}</p>
           </div>
         </>
       )}
-      {fit ? (
-        <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={chosenFile} />
+      {fit || multi || done ? (
+        <input ref={fileInput} type="file" accept="image/*" multiple={Boolean(onCards)} className="hidden" onChange={chosenFile} />
       ) : (
         // stacked: Capture Now big (the text stays the usual size), Choose a photo as a light button under it
         <div className="flex flex-col gap-1">

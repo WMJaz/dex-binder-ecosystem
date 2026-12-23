@@ -35,6 +35,52 @@ const convex = (q) => {
 
 // info (optional, for the scanner debug report): which map found the card, its shape and size, how many shapes passed
 export function findCard(cv, rgba, width, height, info) {
+  const all = shapes(cv, rgba, width, height, 0.06);
+  const best = all.reduce((b, c) => (!b || c.score > b.score ? c : b), null);
+  if (info) Object.assign(info, best ? { method: best.method, ratio: best.ratio, share: best.share, rotated: best.rotated, shapes: all.length } : { shapes: all.length });
+  return best ? best.q.map(([x, y]) => [x, y]) : null;
+}
+
+const centre = (q) => [q.reduce((s, p) => s + p[0], 0) / 4, q.reduce((s, p) => s + p[1], 0) / 4];
+export const inside = ([x, y], q) => {
+  let c = false;
+  for (let i = 0, j = 3; i < 4; j = i++) {
+    const [xi, yi] = q[i], [xj, yj] = q[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+};
+// two shapes on the same card: the middle of either is inside the other
+export const overlapping = (a, b) => inside(centre(a), b) || inside(centre(b), a);
+
+// Every card in the picture (several cards on a table, in a binder page or in a row of slabs): the card-shaped
+// shapes that do not sit on each other, best first where they do, in reading order (rows top to bottom, then left to
+// right). Cards may be small here: each needs only 1.2% of the picture.
+// info (optional): { shapes, cards: [{ method, ratio, share }] }
+export function findCards(cv, rgba, width, height, info) {
+  const all = shapes(cv, rgba, width, height, 0.012).sort((a, b) => b.score - a.score);
+  let kept = [];
+  for (const c of all) if (!kept.some((k) => overlapping(k.q, c.q))) kept.push(c);
+  // cards in one picture are about the same size: a shape far smaller than the biggest is a box on a card or a speck
+  const biggest = Math.max(0, ...kept.map((k) => k.share));
+  kept = kept.filter((k) => k.share >= biggest * 0.35);
+  // reading order: a card starts a new row when its middle is below the row's first card by over half a card
+  const tall = kept.length ? kept.map((k) => dist(k.q[0], k.q[3])).sort((a, b) => a - b)[kept.length >> 1] : 0;
+  kept.sort((a, b) => centre(a.q)[1] - centre(b.q)[1]);
+  const rows = [];
+  for (const k of kept) {
+    const row = rows.find((r) => Math.abs(centre(r[0].q)[1] - centre(k.q)[1]) < tall * 0.5);
+    if (row) row.push(k);
+    else rows.push([k]);
+  }
+  const ordered = rows.flatMap((r) => r.sort((a, b) => centre(a.q)[0] - centre(b.q)[0]));
+  if (info) Object.assign(info, { shapes: all.length, cards: ordered.map((k) => ({ method: k.method, ratio: k.ratio, share: k.share })) });
+  return ordered.map((k) => k.q.map(([x, y]) => [x, y]));
+}
+
+// every card-shaped four-sided shape found in the picture, by any of the ways of looking (minShare: the smallest
+// part of the picture a card may take)
+function shapes(cv, rgba, width, height, minShare) {
   const garbage = [];
   const keep = (m) => (garbage.push(m), m);
   try {
@@ -105,8 +151,7 @@ export function findCard(cv, rgba, width, height, info) {
 
     const frame = width * height;
     const NAMES = ["edges", "faint edges", "smoothed edges", "smoothed edges, wide", "lightly smoothed edges", "brightness", "brightness, inverted", "colour"];
-    let best = null;
-    let passed = 0;
+    const found = [];
     for (const [mi, map] of maps.entries()) {
       const work = keep(map.clone());
       const contours = keep(new cv.MatVector());
@@ -115,7 +160,7 @@ export function findCard(cv, rgba, width, height, info) {
       for (let i = 0; i < contours.size(); i++) {
         const c = contours.get(i);
         const area = cv.contourArea(c);
-        if (area < frame * 0.06 || area > frame * 0.9) { c.delete(); continue; }
+        if (area < frame * minShare || area > frame * 0.9) { c.delete(); continue; }
         const hull = keep(new cv.Mat());
         cv.convexHull(c, hull);
         c.delete();
@@ -136,7 +181,7 @@ export function findCard(cv, rgba, width, height, info) {
         const ratio = w / h;
         if (ratio < 0.64 || ratio > 0.79) continue; // not a card shape (allows for tilt)
         const quadArea = cv.contourArea(keep(cv.matFromArray(4, 1, cv.CV_32SC2, q.flat())));
-        if (quadArea < frame * 0.06) continue;
+        if (quadArea < frame * minShare) continue;
         if (area / quadArea < 0.82) continue; // a card is a clean rectangle, so the shape should fill its four corners
         // the shape should not touch the picture's edge (that is the table or the hand, not a whole card)
         if (q.some((p) => p[0] < 2 || p[1] < 2 || p[0] > width - 3 || p[1] > height - 3)) continue;
@@ -144,12 +189,10 @@ export function findCard(cv, rgba, width, height, info) {
         // box), not a card held sideways
         if (q.rotated && quadArea < frame * 0.35) continue;
         const score = quadArea * (1 - Math.min(1, Math.abs(ratio - RATIO) * 9)) * (q.rotated ? 0.6 : 1);
-        passed++;
-        if (!best || score > best.score) best = { score, q, method: NAMES[mi] || `map ${mi}`, ratio, share: quadArea / frame, rotated: q.rotated };
+        found.push({ score, q, method: NAMES[mi] || `map ${mi}`, ratio, share: quadArea / frame, rotated: q.rotated });
       }
     }
-    if (info) Object.assign(info, best ? { method: best.method, ratio: best.ratio, share: best.share, rotated: best.rotated, shapes: passed } : { shapes: passed });
-    return best ? best.q.map(([x, y]) => [x, y]) : null;
+    return found;
   } finally {
     garbage.forEach((m) => m.delete && m.delete());
   }

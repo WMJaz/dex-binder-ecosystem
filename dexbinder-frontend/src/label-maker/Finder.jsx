@@ -428,6 +428,14 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
     setScanned({ list: matches.map(fromScan), clear, read });
     setScanning(false);
   };
+  // several cards scanned at once: each card's best match, in order
+  const onScanMany = (results) => {
+    const all = results.map((r) => r?.matches?.[0]).filter(Boolean).map(fromScan);
+    const list = all.filter((r, i) => all.findIndex((x) => x.key === r.key) === i); // two copies show once here
+    setScanned({ list, clear: true, read: "", many: true });
+    setScanning(false);
+    return { text: `${all.length} cards scanned.` };
+  };
   // "See every …": search for all the cards with the scanned card's name
   const seeAll = (r) => {
     setLang(r.lang);
@@ -485,9 +493,9 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
               <div className="flex items-start gap-2">
                 <Camera className="mt-0.5 size-5 shrink-0 text-primary" />
                 <div className="min-w-0 flex-1 text-sm">
-                  <p className="font-bold">{scanned.list.length ? (scanned.clear ? "Scanned card · best match first" : "Not sure which one it is") : "No match found"}</p>
+                  <p className="font-bold">{scanned.many ? `Scanned ${scanned.list.length} cards` : scanned.list.length ? (scanned.clear ? "Scanned card · best match first" : "Not sure which one it is") : "No match found"}</p>
                   <p className="text-xs text-muted-foreground">
-                    {scanned.list.length ? (scanned.clear ? "Tap your card to open it." : `${scanned.read ? `Number read on the card: ${scanned.read}. ` : "The card number couldn't be read. "}Pick your card from the closest matches below, or scan again.`) : "Try again with the whole card in view and good light."}
+                    {scanned.many ? "Tap a card to open it." : scanned.list.length ? (scanned.clear ? "Tap your card to open it." : `${scanned.read ? `Number read on the card: ${scanned.read}. ` : "The card number couldn't be read. "}Pick your card from the closest matches below, or scan again.`) : "Try again with the whole card in view and good light."}
                   </p>
                 </div>
                 <Button variant="ghost" size="icon" className="-mt-1 -mr-1 size-9" onClick={() => setScanned(null)} aria-label="Close the scan results" title="Back to search">
@@ -496,7 +504,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="secondary" className="h-9 font-bold" onClick={() => setScanning(true)}><Camera /> Scan again</Button>
-                {scanned.list[0] && (
+                {scanned.list[0] && !scanned.many && (
                   <Button size="sm" variant="outline" className="h-9 max-w-full font-bold" onClick={() => seeAll(scanned.list[0])}>
                     <Search /> <span className="truncate">See every {scanned.list[0].lang === "ja" ? scanned.list[0].en : scanned.list[0].name}</span>
                   </Button>
@@ -611,7 +619,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
               <DialogDescription className="text-xs">English and Japanese cards. The closest matches show in Advance Finder.</DialogDescription>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
-              <Scanner onResult={onScan} />
+              <Scanner onResult={onScan} onCards={onScanMany} />
             </div>
           </DialogContent>
         </Dialog>
