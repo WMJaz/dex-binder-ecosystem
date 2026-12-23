@@ -137,15 +137,22 @@ export default function Scanner({ onResult }) {
 
   // The closest cards, re-ordered by two checks: the card number read from the card, and how many details the
   // photo shares with each candidate's real picture (that needs internet). Either check is skipped if it cannot run.
+  // The number also brings in the cards printed with it that the picture alone missed (gold cards look alike).
   const refine = async (matches, source, sw, sh, quad) => {
     const v = makeVoter();
-    v.add(matches);
-    const [text, points] = await Promise.all([
+    let extra = [];
+    const [text, points, extraPoints] = await Promise.all([
       scanner.current.canRead ? scanner.current.read(source, sw, sh, quad).catch(() => "") : "",
       scanner.current.verify(source, sw, sh, quad, matches).catch(() => ({})),
-    ]);
+    ]).then(async ([t, p]) => {
+      if (!t) return [t, p, {}];
+      const missing = scanner.current.withNumber(numbersIn(t)).filter((key) => !matches.some((m) => m.key === key));
+      extra = scanner.current.scoreLast(missing);
+      return [t, p, extra.length ? await scanner.current.verify(source, sw, sh, quad, extra).catch(() => ({})) : {}];
+    });
+    v.add([...matches, ...extra]);
     if (text) v.setNumbers(numbersIn(text));
-    v.setPoints(points);
+    v.setPoints({ ...points, ...extraPoints });
     const list = v.verdict({ minFrames: 1 }).list;
     window.__dexScanLast = { text, list: list.map((m) => [m.key, +m.score.toFixed(3), m.points]) }; // for checking by hand
     return list;
@@ -264,6 +271,7 @@ export default function Scanner({ onResult }) {
     stageRef.current = "looking";
 
     const voter = makeVoter();
+    let include = []; // cards printed with the number read from this card: listed in every frame from then on
     let checking = "idle"; // the number and detail checks: idle | running | done
     let checkStarted = 0;
     let rounds = 0;
@@ -293,7 +301,21 @@ export default function Scanner({ onResult }) {
       rounds++;
       const quad = currentQuad(g);
       Promise.all([
-        needNumbers ? scanner.current.read(video.current, g.vw, g.vh, quad).then((t) => voter.setNumbers(numbersIn(t))).catch(() => {}) : null,
+        needNumbers
+          ? scanner.current
+              .read(video.current, g.vw, g.vh, quad)
+              .then((t) => {
+                const nums = numbersIn(t);
+                voter.setNumbers(nums);
+                // the cards with that number join the vote (gold cards look alike: the picture may have missed them),
+                // and their real pictures are checked too
+                include = scanner.current.withNumber(nums);
+                const extra = scanner.current.scoreLast(include.filter((key) => !seen.has(key) && !cands.some((c) => c.key === key)));
+                if (extra.length) voter.addTo(extra);
+                return extra.length ? scanner.current.verify(video.current, g.vw, g.vh, quad, extra).then((p) => voter.setPoints(p)) : null;
+              })
+              .catch(() => {})
+          : null,
         cands.length ? scanner.current.verify(video.current, g.vw, g.vh, quad, cands).then((p) => voter.setPoints(p)).catch(() => {}) : null,
       ]).finally(() => {
         checking = "done";
@@ -319,10 +341,10 @@ export default function Scanner({ onResult }) {
       busy.current = true;
       try {
         if (!usable(crop)) return;
-        const matches = await scanner.current.identify(crop);
+        const matches = await scanner.current.identify(crop, 12, include);
         if (stop) return;
         voter.add(matches);
-        if (voter.count === 1) { checking = "idle"; rounds = 0; } // a new card
+        if (voter.count === 1) { checking = "idle"; rounds = 0; include = []; } // a new card
         if (voter.count >= 3) startChecking(g);
         const done = decide();
         useFrame = straightened && !done && !voter.verdict().clear;

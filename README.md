@@ -40,7 +40,10 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   `npm run dev:labels` to work on it, `npm run build:labels` to rebuild it
 - `docs/sw.js`, `docs/manifest.webmanifest` and the icons make it work offline and installable. They are copied
   from `dexbinder-frontend/label-maker/public/` by the same build
-- `docs/scan/` the card scanner's picture index, downloaded the first time Scan is used
+- `docs/scan/` the card scanner's picture index, downloaded the first time Scan is used (`scan.js`: the photo's picture is
+  matched against it, the printed number such as "122/086" is read, and the closest cards' real pictures are compared
+  detail by detail. A number read also brings in the cards printed with it, since gold and other full-foil cards look
+  nearly alike to the picture match)
 - `docs/ja-sets.json` English names for Japanese sets released after the last build. Edit it straight on GitHub
   (no build): Find card picks it up the next time it opens. New Japanese sets show up in Find card on their own,
   with their Japanese name, until they get a line here

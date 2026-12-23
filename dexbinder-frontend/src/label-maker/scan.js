@@ -293,6 +293,20 @@ async function prepare(onProgress) {
     return out;
   };
 
+  // ---- Matching against the list ----
+  const keyIndex = new Map(meta.cards.map((c, k) => [`${c[0]}:${c[1]}`, k]));
+  let last = null; // the last picture's numbers, for scoring cards found by their number
+  const scoreOf = (v, k) => {
+    let s = 0;
+    const at = k * DIM;
+    for (let d = 0; d < DIM; d++) s += v[d] * bin[at + d];
+    return s / SCALE;
+  };
+  const entry = (k, score) => {
+    const [lang, id, name, english, setName, localId, image, total, abbr] = meta.cards[k];
+    return { key: `${lang}:${id}`, lang, id, localId, name, en: english || name, setName, total: total || 0, abbr: abbr || "", image: "https://assets.tcgdex.net/" + image, score };
+  };
+
   return {
     find,
     straighten,
@@ -301,22 +315,24 @@ async function prepare(onProgress) {
     read,
     canRead: Boolean(reader),
     cards: meta.cards.length,
-    // canvas: the card, 224 x 224. Returns the closest cards, best first
-    async identify(canvas, top = 12) {
+    // canvas: the card, 224 x 224. Returns the closest cards, best first. include: keys of cards to list too, with
+    // their own scores, even when the picture alone doesn't put them near the top (cards whose number was read)
+    async identify(canvas, top = 12, include = []) {
       const v = await embed(canvas);
+      last = v;
       const scored = new Float32Array(meta.cards.length);
-      for (let k = 0; k < scored.length; k++) {
-        let s = 0;
-        const at = k * DIM;
-        for (let d = 0; d < DIM; d++) s += v[d] * bin[at + d];
-        scored[k] = s / SCALE;
-      }
+      for (let k = 0; k < scored.length; k++) scored[k] = scoreOf(v, k);
       const order = Array.from(scored.keys()).sort((a, b) => scored[b] - scored[a]).slice(0, top);
-      return order.map((k) => {
-        const [lang, id, name, english, setName, localId, image, total, abbr] = meta.cards[k];
-        return { key: `${lang}:${id}`, lang, id, localId, name, en: english || name, setName, total: total || 0, abbr: abbr || "", image: "https://assets.tcgdex.net/" + image, score: scored[k] };
-      });
+      for (const key of include) {
+        const k = keyIndex.get(key);
+        if (k !== undefined && !order.includes(k)) order.push(k);
+      }
+      return order.map((k, i) => (i < top ? entry(k, scored[k]) : { ...entry(k, scored[k]), extra: true }));
     },
+    // The cards printed with a number read from the card ("122/086": number 122 in an 86-card set), as keys
+    withNumber: (nums) => cardsWithNumber(meta.cards, nums).map((k) => `${meta.cards[k][0]}:${meta.cards[k][1]}`),
+    // Those cards as matches of the last picture looked at (identify), with their own scores
+    scoreLast: (keys) => (last ? keys.map((key) => keyIndex.get(key)).filter((k) => k !== undefined).map((k) => ({ ...entry(k, scoreOf(last, k)), extra: true })) : []),
   };
 }
 
@@ -327,6 +343,21 @@ export function numbersIn(text) {
   for (const m of text.matchAll(/(\d{1,3})\s*\/\s*(\d{2,3})/g)) pairs.push([parseInt(m[1], 10), parseInt(m[2], 10)]);
   for (const m of text.matchAll(/\d{1,3}/g)) weak.add(parseInt(m[0], 10));
   return { pairs, weak };
+}
+
+// The cards (their places in the list) whose printed number and set size are both what was read: "122/086" is number
+// 122 in an 86-card set. Gold and other full-foil cards look nearly alike to the picture model, so the right one may
+// not be among its closest; the number brings it in. At most 12.
+export function cardsWithNumber(rows, nums) {
+  if (!nums?.pairs?.length) return [];
+  const out = [];
+  rows.forEach((c, k) => {
+    const digits = String(c[5]).match(/\d+/);
+    if (!digits || !(c[7] > 0)) return;
+    const n = parseInt(digits[0], 10);
+    if (nums.pairs.some(([a, b]) => a === n && b === c[7])) out.push(k);
+  });
+  return out.slice(0, 12);
 }
 
 // How much a card's printed number and set size agree with what was read
@@ -361,6 +392,11 @@ export function makeVoter({ frames: window = 8, minFrames = 4, margin = 0.03 } =
     setNumbers(n) { nums = n; },
     setPoints(p) { points = { ...points, ...p }; },
     get checked() { return Object.keys(points); },
+    // cards that join the latest frame (found by their number, scored on that frame's picture)
+    addTo(extra) {
+      const f = frames[frames.length - 1];
+      if (f) frames[frames.length - 1] = [...f, ...extra.filter((e) => !f.some((m) => m.key === e.key))];
+    },
     add(matches) {
       if (Date.now() - last > 2500) api.reset(); // the card was taken away: start over
       last = Date.now();
@@ -371,7 +407,11 @@ export function makeVoter({ frames: window = 8, minFrames = 4, margin = 0.03 } =
     ranking() {
       const book = new Map();
       frames.forEach((frame) => frame.forEach((m) => { if (!book.has(m.key)) book.set(m.key, { m, sum: 0, seen: 0 }); }));
-      const floors = frames.map((f) => (f.length ? f[f.length - 1].score : 0));
+      // each frame's lowest score among its closest cards (cards added by their number don't count: they can be lower)
+      const floors = frames.map((f) => {
+        const own = f.filter((m) => !m.extra);
+        return own.length ? own[own.length - 1].score : 0;
+      });
       const list = [...book.values()].map((b) => {
         let sum = 0;
         frames.forEach((f, i) => {
