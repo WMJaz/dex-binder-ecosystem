@@ -70,7 +70,7 @@ export function CurrencyPicker({ online, onClose }) {
         )}
         <p className="text-xs text-muted-foreground">Rates are a guide (the mid-market rate): banks, wallets and cards charge their own.</p>
         <Button variant="outline" className="h-11 font-bold" onClick={onClose}>
-          Close
+          Done
         </Button>
       </DialogContent>
     </Dialog>

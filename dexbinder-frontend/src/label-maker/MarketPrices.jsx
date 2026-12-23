@@ -145,7 +145,7 @@ function Stat({ label, value, unit }) {
   return (
     <div className="rounded-lg bg-muted px-3 py-2">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <Amount value={value} unit={unit} className="font-bold" />
+      <Amount value={value} unit={unit} className="font-bold [overflow-wrap:anywhere]" />
     </div>
   );
 }
