@@ -1,0 +1,55 @@
+# The card scanner's list (docs/scan/): new cards added from TCGdex pictures after each weekly Finder database
+# update, and when the builder changes. Cards already in the list keep their numbers. docs/scan/build.json says
+# what each run checked, added and could not add.
+name: Scanner card list
+
+on:
+  workflow_run:
+    workflows: ["Finder database"]
+    types: [completed]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - tools/scan-index.mjs
+      - .github/workflows/scan-index.yml
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: scan-index
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install the picture model library
+        run: npm i --no-save --no-audit --no-fund --prefix tools @huggingface/transformers@4.3.2 sharp
+      - name: Add the missing cards
+        run: node tools/scan-index.mjs
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add docs/scan
+          if git diff --cached --quiet; then
+            echo "No change"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Scanner card list: new cards"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
