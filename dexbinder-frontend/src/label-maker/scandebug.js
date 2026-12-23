@@ -20,7 +20,6 @@ const subscribe = (f) => {
   return () => listeners.delete(f);
 };
 
-export const scanDebugOn = () => on;
 export function setScanDebug(value) {
   on = Boolean(value);
   try {

@@ -40,9 +40,11 @@ const AGREE = 0.95; // the check passes when the remade numbers are at least thi
 env.allowLocalModels = false;
 const read = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
 const report = { started: new Date().toISOString(), check: null, added: [], failed: [], sets: [] };
-const finish = (code = 0) => {
+// the report is written only when it says something new (cards added, a failed check, an error, --check), so a
+// week with nothing new makes no commit
+const finish = (code = 0, write = true) => {
   report.finished = new Date().toISOString();
-  fs.writeFileSync(path.join(DIR, "build.json"), JSON.stringify(report, null, 1) + "\n");
+  if (write) fs.writeFileSync(path.join(DIR, "build.json"), JSON.stringify(report, null, 1) + "\n");
   console.log(JSON.stringify({ ...report, added: report.added.length, failed: report.failed.slice(0, 20) }, null, 1));
   process.exit(code);
 };
@@ -202,4 +204,4 @@ if (rows.length) {
   report.version = v;
 }
 report.total = meta.cards.length;
-finish(0);
+finish(0, rows.length > 0);

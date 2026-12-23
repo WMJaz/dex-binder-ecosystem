@@ -25,7 +25,7 @@ const seenList = () => {
 // which card list is current: asked of the site (a tiny file, never kept); offline, the one this phone has
 async function listVersion() {
   const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), 4000);
+  const timer = setTimeout(() => stop.abort(), 2500);
   try {
     const r = await fetch(abs("scan/version.json"), { cache: "no-store", signal: stop.signal });
     if (r.ok) {
@@ -61,8 +61,11 @@ export async function scannerStatus() {
     const [models, mine] = await Promise.all([caches.open("transformers-cache"), caches.open(STORE)]);
     const model = (await models.keys()).some((r) => r.url.includes(MODEL) && r.url.endsWith("model_quantized.onnx"));
     const list = listFiles(await listVersion());
-    const index = Boolean(await mine.match(abs(list.index))) && Boolean(await mine.match(abs(list.cards))) && Boolean(await mine.match(OPENCV));
-    return { supported: true, ready: model && index && localStorage.getItem(OCR_FLAG) === "1" };
+    const listKept = Boolean(await mine.match(abs(list.index))) && Boolean(await mine.match(abs(list.cards)));
+    const tools = model && Boolean(await mine.match(OPENCV)) && localStorage.getItem(OCR_FLAG) === "1";
+    // update: everything is here but an older card list (the weekly job added cards): only the new list comes in
+    const olderList = (await mine.keys()).some((r) => /\/scan\/index\.bin/.test(r.url));
+    return { supported: true, ready: tools && listKept, update: tools && !listKept && olderList };
   } catch {
     return { supported: false };
   }

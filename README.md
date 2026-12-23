@@ -67,8 +67,8 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   database update (and when the tool changes) they add cards that are missing and now have a TCGdex picture (sets
   released since the oldest set in the list). Cards already in the list keep their numbers. It first remakes the
   numbers of 20 kept cards and goes on only if they match (0.95 or more; low.webp, q8, lanczos3 gave 0.991).
-  `docs/scan/build.json` says what each run checked, added and could not add (no picture yet: tried again next
-  run); `docs/scan/version.json` names the list, so phones download a new list once and drop the old one.
+  `docs/scan/build.json` says what the last run that changed something checked, added and could not add (no
+  picture yet: tried again next run; a week with nothing new writes nothing, so makes no commit); `docs/scan/version.json` names the list, so phones download a new list once and drop the old one.
   `node tools/scan-index.mjs --plan` lists what it would add. Not in the list until TCGdex has their pictures:
   30th Classic Collection and the Japanese Mega era sets (M1L onward), Japanese Black Bolt and White Flare
 - `docs/ja-sets.json` English names for Japanese sets released after the last build. Edit it straight on GitHub

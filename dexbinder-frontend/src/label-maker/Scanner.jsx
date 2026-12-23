@@ -38,12 +38,18 @@ const roundQuality = (q) => ({ sharp: Math.round(q.sharp), glare: Math.round(q.g
 export default function Scanner({ onResult }) {
   const [phase, setPhase] = useState("checking"); // checking | downloading | starting | ready | looking | error
   const [progress, setProgress] = useState(null);
+  const [updating, setUpdating] = useState(false); // only a newer card list is downloading
   const [error, setError] = useState(null); // { text, detail }
   const [cameraNote, setCameraNote] = useState("");
   const [cameraOn, setCameraOn] = useState(false);
   const [working, setWorking] = useState(false); // Scan or Choose a photo was pressed: both buttons wait until it is done
   const [photo, setPhoto] = useState(false); // a photo is being read: the camera is closed and a loading screen shows
   const [fit, setFit] = useState(null); // a chosen photo waiting on the Fit the card screen: { bitmap, quad, found, info, tr }
+  const fitPhoto = useRef(null); // that photo, let go if the scanner closes while it waits
+  useEffect(() => {
+    fitPhoto.current = fit?.bitmap || null;
+  }, [fit]);
+  useEffect(() => () => fitPhoto.current?.close?.(), []);
   const [hint, setHint] = useState("");
   const busy = useRef(false);
   const liveFrames = useRef([]); // the debug report's log of live frames
@@ -73,6 +79,7 @@ export default function Scanner({ onResult }) {
           setError({ text: "This browser cannot keep the scanner on your phone. Open the site from its normal web address, or try another browser." });
           return setPhase("error");
         }
+        setUpdating(Boolean(status.update));
         setPhase(status.ready ? "starting" : "downloading");
         scanner.current = await getScanner((p) => alive.current && setProgress(p));
         if (alive.current) setPhase("ready");
@@ -577,7 +584,8 @@ export default function Scanner({ onResult }) {
     }
     setFit(null);
     setPhoto(true);
-    look(crop, { source: bitmap, sw: bitmap.width, sh: bitmap.height, quad }, tr);
+    // the full-size photo is let go once it has been read (a 12 MP photo holds about 48 MB)
+    look(crop, { source: bitmap, sw: bitmap.width, sh: bitmap.height, quad }, tr).finally(() => bitmap.close?.());
   };
 
   // Show results on Fit the card after a not-sure scan: the closest cards from the first try, as before
@@ -600,6 +608,7 @@ export default function Scanner({ onResult }) {
     setPhase("checking");
     alive.current = true;
     scannerStatus().then((status) => {
+      setUpdating(Boolean(status.update));
       setPhase(status.ready ? "starting" : "downloading");
       return getScanner((p) => alive.current && setProgress(p));
     }).then((s) => { scanner.current = s; if (alive.current) setPhase("ready"); }).catch((e) => { if (!alive.current) return; setError(friendly(e)); setPhase("error"); });
@@ -621,7 +630,11 @@ export default function Scanner({ onResult }) {
   if (phase === "downloading") {
     const pct = progress?.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : 0;
     return (
-      <Notice icon={<Binder />} title="Downloading the scanner" text="This happens only once, and then it works without downloading again. Keep this window open, and use Wi-Fi if you can.">
+      <Notice
+        icon={<Binder />}
+        title={updating ? "Updating the scanner's card list" : "Downloading the scanner"}
+        text={updating ? "New cards were added to the scanner. This takes a moment, then it works without internet again." : "This happens only once, and then it works without downloading again. Keep this window open, and use Wi-Fi if you can."}
+      >
         <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
           <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
         </div>
