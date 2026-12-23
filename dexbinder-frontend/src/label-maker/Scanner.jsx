@@ -138,21 +138,27 @@ export default function Scanner({ onResult }) {
 
   // The closest cards, re-ordered by two checks: the card number read from the card, and how many details the
   // photo shares with each candidate's real picture (that needs internet). Either check is skipped if it cannot run.
-  // The number also brings in the cards printed with it that the picture alone missed (gold cards look alike).
+  // The number and the name also bring in the cards printed with them that the picture alone missed (gold cards
+  // look alike to it).
   const refine = async (matches, source, sw, sh, quad) => {
     const v = makeVoter();
     let extra = [];
+    let names = [];
     const [text, points, extraPoints] = await Promise.all([
       scanner.current.canRead ? scanner.current.read(source, sw, sh, quad).catch(() => "") : "",
+      scanner.current.canReadNames ? scanner.current.readName(source, sw, sh, quad).catch(() => "") : "",
       scanner.current.verify(source, sw, sh, quad, matches).catch(() => ({})),
-    ]).then(async ([t, p]) => {
-      if (!t) return [t, p, {}];
-      const missing = scanner.current.withNumber(numbersIn(t)).filter((key) => !matches.some((m) => m.key === key));
+    ]).then(async ([t, nameText, p]) => {
+      names = nameText ? scanner.current.namesIn(nameText) : [];
+      window.__dexScanName = { text: nameText, names }; // for checking by hand
+      if (!t && !names.length) return [t, p, {}];
+      const missing = scanner.current.toBring(numbersIn(t), names).filter((key) => !matches.some((m) => m.key === key));
       extra = scanner.current.scoreLast(missing);
       return [t, p, extra.length ? await scanner.current.verify(source, sw, sh, quad, extra).catch(() => ({})) : {}];
     });
     v.add([...matches, ...extra]);
     if (text) v.setNumbers(numbersIn(text));
+    v.setNames(names);
     v.setPoints({ ...points, ...extraPoints });
     const list = v.verdict({ minFrames: 1 }).list;
     window.__dexScanLast = { text, list: list.map((m) => [m.key, +m.score.toFixed(3), m.points]) }; // for checking by hand
@@ -305,15 +311,19 @@ export default function Scanner({ onResult }) {
       const quad = currentQuad(g);
       Promise.all([
         needNumbers
-          ? scanner.current
-              .read(video.current, g.vw, g.vh, quad)
-              .then((t) => {
+          ? Promise.all([
+              scanner.current.read(video.current, g.vw, g.vh, quad).catch(() => ""),
+              scanner.current.canReadNames ? scanner.current.readName(video.current, g.vw, g.vh, quad).catch(() => "") : "",
+            ])
+              .then(([t, nameText]) => {
                 const nums = numbersIn(t);
+                const names = nameText ? scanner.current.namesIn(nameText) : [];
                 voter.setNumbers(nums);
+                voter.setNames(names);
                 read = numberText(t);
-                // the cards with that number join the vote (gold cards look alike: the picture may have missed them),
-                // and their real pictures are checked too
-                include = scanner.current.withNumber(nums);
+                // the cards with that number or name join the vote (gold cards look alike: the picture may have
+                // missed them), and their real pictures are checked too
+                include = scanner.current.toBring(nums, names);
                 const extra = scanner.current.scoreLast(include.filter((key) => !seen.has(key) && !cands.some((c) => c.key === key)));
                 if (extra.length) voter.addTo(extra);
                 return extra.length ? scanner.current.verify(video.current, g.vw, g.vh, quad, extra).then((p) => voter.setPoints(p)) : null;

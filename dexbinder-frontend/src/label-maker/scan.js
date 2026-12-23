@@ -19,6 +19,7 @@ const STD = [0.229, 0.224, 0.225];
 const TESSERACT = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"; // reads the card number
 const OCR_FLAG = "dexbinder-ocr"; // set once the number reader has been downloaded
 const OCR_SIZE = 7_200_000; // about what it downloads, for the progress bar
+const NAME_SIZE = 2_100_000; // the name reader: the Japanese reading data (the English one is shared with the numbers)
 const OPENCV = "https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js"; // finds the card's outline
 const abs = (u) => new URL(u, document.baseURI).href;
 
@@ -91,6 +92,9 @@ async function prepare(onProgress) {
     loadOpenCV(track("opencv")),
     loadReader(track("ocr")), // optional: without it the scanner still works, just without the number check
   ]);
+  // the name reader (English and Japanese) starts after the number reader (so they don't fetch the English data
+  // twice), in the background: the scanner is ready without waiting for it. Optional: without it, names aren't read.
+  const naming = reader ? loadNameReader(() => {}) : Promise.resolve(null);
   const { AutoModel, Tensor } = lib;
   const model = await AutoModel.from_pretrained(MODEL, {
     dtype: "q8",
@@ -188,6 +192,37 @@ async function prepare(onProgress) {
       }
     }
     return parts.join(" ");
+  };
+
+  // The card's name, read from the top of a straightened copy (English or Japanese). Returns the text, or "".
+  const readName = async (source, sw, sh, quad) => {
+    const card = straighten(source, sw, sh, quad, 630, 880); // now: the picture may change while the reader starts
+    const namer = await naming;
+    if (!namer) return "";
+    const x = Math.round(card.width * 0.05), w = Math.round(card.width * 0.75);
+    const y = Math.round(card.height * 0.01), h = Math.round(card.height * 0.12);
+    const band = document.createElement("canvas");
+    band.width = Math.round((w * 110) / h);
+    band.height = 110;
+    const ctx = band.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(card, x, y, w, h, 0, 0, band.width, band.height);
+    const img = ctx.getImageData(0, 0, band.width, band.height);
+    const d = img.data;
+    let lo = 255, hi = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const g = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
+      d[i] = g;
+      if (g < lo) lo = g;
+      if (g > hi) hi = g;
+    }
+    const span = Math.max(1, hi - lo);
+    for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = ((d[i] - lo) * 255) / span;
+    ctx.putImageData(img, 0, 0);
+    try {
+      return (await namer.recognize(band)).data.text.replace(/\s+/g, " ").trim();
+    } catch {
+      return "";
+    }
   };
 
   // ---- Detail matching: does the photographed card share exact details with a candidate's real picture? ----
@@ -295,6 +330,11 @@ async function prepare(onProgress) {
 
   // ---- Matching against the list ----
   const keyIndex = new Map(meta.cards.map((c, k) => [`${c[0]}:${c[1]}`, k]));
+  const cores = new Map(); // name core -> the cards with that name (their places in the list)
+  meta.cards.forEach((c, k) => {
+    const core = nameCore(c[2]);
+    if (core.length >= 3) cores.set(core, [...(cores.get(core) || []), k]);
+  });
   let last = null; // the last picture's numbers, for scoring cards found by their number
   const scoreOf = (v, k) => {
     let s = 0;
@@ -313,7 +353,9 @@ async function prepare(onProgress) {
     verify,
     quality,
     read,
+    readName,
     canRead: Boolean(reader),
+    canReadNames: Boolean(reader),
     cards: meta.cards.length,
     // canvas: the card, 224 x 224. Returns the closest cards, best first. include: keys of cards to list too, with
     // their own scores, even when the picture alone doesn't put them near the top (cards whose number was read)
@@ -331,12 +373,83 @@ async function prepare(onProgress) {
     },
     // The cards printed with a number read from the card ("122/086": number 122 in an 86-card set), as keys
     withNumber: (nums) => cardsWithNumber(meta.cards, nums).map((k) => `${meta.cards[k][0]}:${meta.cards[k][1]}`),
+    // The names a text read at the top of a card holds: [{ core, sim }]
+    namesIn: (text) => namesIn(text, cores.keys()),
+    // The cards to bring into the vote for what was read: every card with the number (and set size), then the cards
+    // with a name read, those that also have the number first, then the closest to the last picture. At most 16 keys.
+    toBring(nums, names) {
+      const byNumber = cardsWithNumber(meta.cards, nums);
+      const numbered = new Set(byNumber);
+      const named = (names || []).flatMap((f) => cores.get(f.core) || []).filter((k) => !numbered.has(k));
+      const both = (names || []).length ? byNumber.filter((k) => (names || []).some((f) => f.core === nameCore(meta.cards[k][2]))) : [];
+      const rest = byNumber.filter((k) => !both.includes(k));
+      const near = last ? named.map((k) => [k, scoreOf(last, k)]).sort((a, b) => b[1] - a[1]).map(([k]) => k) : named;
+      return [...both, ...rest, ...near].slice(0, 16).map((k) => `${meta.cards[k][0]}:${meta.cards[k][1]}`);
+    },
     // Those cards as matches of the last picture looked at (identify), with their own scores
     scoreLast: (keys) => (last ? keys.map((key) => keyIndex.get(key)).filter((k) => k !== undefined).map((k) => ({ ...entry(k, scoreOf(last, k)), extra: true })) : []),
   };
 }
 
 // The matches are "clear" when the best one is well ahead of the second (measured on test photos)
+// ---- Card names read from the top of the card (English and Japanese) ----
+// A name's core: lower case, letters only (Latin, kana, kanji), without the ex / V / VMAX… mark, which is printed as
+// a logo and isn't read as text. "Mega Greninja ex" → "megagreninja", "メガゲッコウガex" → "メガゲッコウガ".
+const NAME_CHARS = /[^a-z\u3040-\u30ff\u3400-\u9fff]/g;
+// "Pokédex" → "pokedex": accents off (Japanese sound marks stay, both sides the same way)
+const plain = (t) => String(t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+export function nameCore(name) {
+  const bare = plain(name)
+    .replace(/\s+(ex|EX|GX|V|VMAX|VSTAR|V-UNION|LV\.X|BREAK|Prime|LEGEND)$/, "")
+    .replace(/([\u0080-\uffff])(ex|EX|GX|V|VMAX|VSTAR)$/, "$1");
+  return bare.toLowerCase().replace(NAME_CHARS, "");
+}
+// The read text, ready to search: without "Evolves from Frogadier" / "〜から進化" (the earlier Pokémon's name)
+// and without the card's stage ("STAGE2", "BASIC"), which is printed just before the name
+const readCore = (text) =>
+  plain(text)
+    .replace(/\b(evolves?\s+)?from\s+\S+/gi, "")
+    .replace(/\b(stage\s*[12]?|basic|trainer|supporter|item|stadium|tool)\b/gi, " ")
+    .replace(/\S*から進化/g, "")
+    .toLowerCase()
+    .replace(NAME_CHARS, "");
+// How close a name comes to some part of the read text: 1 is exact, 0.92 is one letter off in twelve
+function closeness(core, text) {
+  const L = core.length;
+  let prev = new Array(text.length + 1).fill(0); // a match may start anywhere in the text
+  for (let i = 1; i <= L; i++) {
+    const row = [i];
+    for (let j = 1; j <= text.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (core[i - 1] === text[j - 1] ? 0 : 1));
+    prev = row;
+  }
+  return 1 - Math.min(...prev) / L;
+}
+// The names a read text holds: [{ core, sim }], longest first. cores: every name core of the list. A short name inside
+// a longer one ("greninja" in "megagreninja") is left out; so is a name read too poorly to trust.
+export function namesIn(text, cores) {
+  const t = readCore(text);
+  if (t.length < 3) return [];
+  const pairs = new Set();
+  for (let i = 0; i < t.length - 1; i++) pairs.add(t.slice(i, i + 2));
+  const found = [];
+  for (const core of cores) {
+    if (core.length < 3) continue;
+    // a quick look first: enough of the name's letter pairs must be in the text
+    let shared = 0;
+    for (let i = 0; i < core.length - 1; i++) if (pairs.has(core.slice(i, i + 2))) shared++;
+    if (shared < (core.length - 1) * 0.5) continue;
+    const sim = closeness(core, t);
+    // short names must be read exactly; long ones may have two letters off ("meralgreninja" is Mega Greninja)
+    if (sim >= (core.length <= 5 ? 1 : core.length >= 10 ? 0.8 : 0.85)) found.push({ core, sim });
+  }
+  if (!found.length) return [];
+  const longest = Math.max(...found.map((f) => f.core.length));
+  return found
+    .filter((f) => f.core.length >= longest * 0.8)
+    .sort((a, b) => b.core.length - a.core.length || b.sim - a.sim)
+    .slice(0, 6);
+}
+
 // The first card number in a text, as printed: "122/086", or ""
 export const numberText = (text) => (String(text || "").match(/\d{1,3}\s*\/\s*\d{2,3}/)?.[0] || "").replace(/\s+/g, "");
 
@@ -378,6 +491,12 @@ function numberBoost(card, nums) {
   return best || (nums.weak.has(n) ? 0.01 : 0);
 }
 
+// The card's name read at its top: strong too (with the number, gold cards that look alike are told apart)
+const nameBoost = (card, names) => {
+  const sim = names.size ? names.get(nameCore(card.name)) : undefined;
+  return sim ? 0.2 * sim : 0;
+};
+
 // Matching points with the card's real picture count a lot: 10 or fewer is chance, 100 or more is very likely the card,
 // and the scale goes on to about 250 so a card with twice the points of a look-alike clearly wins
 const pointsBoost = (points) => (points === undefined ? 0 : 0.5 * Math.max(0, Math.min(1, (points - 10) / 240)));
@@ -390,11 +509,14 @@ export function makeVoter({ frames: window = 8, minFrames = 4, margin = 0.03 } =
   let last = 0;
   let nums = null;
   let points = {}; // key -> matching points with the real picture
+  let names = new Map(); // name core -> how closely it was read
   const api = {
     get count() { return frames.length; },
     get hasNumbers() { return Boolean(nums); },
-    reset() { frames = []; nums = null; points = {}; },
+    reset() { frames = []; nums = null; names = new Map(); points = {}; },
     setNumbers(n) { nums = n; },
+    // names read from the card: [{ core, sim }]
+    setNames(list) { names = new Map((list || []).map((f) => [f.core, f.sim])); },
     setPoints(p) { points = { ...points, ...p }; },
     get checked() { return Object.keys(points); },
     // cards that join the latest frame (found by their number, scored on that frame's picture)
@@ -423,7 +545,7 @@ export function makeVoter({ frames: window = 8, minFrames = 4, margin = 0.03 } =
           const hit = f.find((m) => m.key === b.m.key);
           sum += hit ? hit.score : floors[i];
         });
-        return { ...b.m, points: points[b.m.key], score: sum / frames.length + numberBoost(b.m, nums) + pointsBoost(points[b.m.key]) };
+        return { ...b.m, points: points[b.m.key], score: sum / frames.length + numberBoost(b.m, nums) + nameBoost(b.m, names) + pointsBoost(points[b.m.key]) };
       });
       return list.sort((a, b) => b.score - a.score);
     },
@@ -488,6 +610,30 @@ function loadOpenCV(onBytes) {
     });
   }
   return opencv;
+}
+
+// The name reader (Tesseract, English and Japanese). Optional, like the number reader.
+let namerLoading = null;
+function loadNameReader(onBytes) {
+  if (!namerLoading) {
+    namerLoading = (async () => {
+      try {
+        if (!window.Tesseract) throw new Error("no reader");
+        const worker = await window.Tesseract.createWorker(["eng", "jpn"], 1, {
+          logger: (m) => {
+            if (typeof m.progress === "number" && /language/i.test(m.status || "")) onBytes(Math.round(m.progress * NAME_SIZE), NAME_SIZE);
+          },
+        });
+        await worker.setParameters({ tessedit_pageseg_mode: "11" });
+        return worker;
+      } catch (e) {
+        console.warn("Name reader not available:", e?.message || e);
+        namerLoading = null; // try again next time (it needs internet once)
+        return null;
+      }
+    })();
+  }
+  return namerLoading;
 }
 
 // The number reader (Tesseract). Optional: if it cannot be loaded the scanner works without it.
