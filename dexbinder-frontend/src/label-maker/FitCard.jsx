@@ -118,8 +118,23 @@ export default function FitCard({ photo, start, found, unsure = false, onScan, o
     const d = drag.current;
     if (d && d.i !== "m") {
       const [px, py] = pts[d.i];
+      // in the part of the picture on screen (the page may be scrolled), away from the finger: the other side, and
+      // the bottom when the finger is in the top half of what shows
       const lx = px < W / 2 ? W - LENS - 10 : LENS + 10;
-      const ly = LENS + 10;
+      const r = c.getBoundingClientRect();
+      // what shows: the screen, cut down to any scrolling box the picture sits in (Find card's window scrolls inside)
+      let viewTop = 0, viewBottom = window.visualViewport?.height ?? window.innerHeight;
+      for (let el = c.parentElement; el; el = el.parentElement) {
+        const oy = getComputedStyle(el).overflowY;
+        if (oy === "auto" || oy === "scroll" || oy === "hidden") {
+          const pr = el.getBoundingClientRect();
+          viewTop = Math.max(viewTop, pr.top);
+          viewBottom = Math.min(viewBottom, pr.bottom);
+        }
+      }
+      const shown = [Math.max(0, viewTop - r.top), Math.min(H, viewBottom - r.top)];
+      const top = Math.min(H - LENS - 10, shown[0] + LENS + 10), bottom = Math.max(LENS + 10, shown[1] - LENS - 10);
+      const ly = shown[1] - shown[0] < LENS * 2 + 20 ? top : py < (shown[0] + shown[1]) / 2 ? bottom : top;
       ctx.save();
       ctx.beginPath();
       ctx.arc(lx, ly, LENS, 0, Math.PI * 2);
