@@ -16,6 +16,7 @@ import { order, overlapping } from "./outline";
 // read(quad) -> Promise<{ matches, clear, read }>: one box read (picture, number, name, details).
 // label: "photo 1 of 2" when there are several photos. onDone(results): View results, every box sure, in box order.
 // onCamera: back to the camera.
+// extraBox: start with one more box beside the others, not read yet (Add box on the one-card Fit the card screen).
 
 const HIT = 30; // how close (screen pixels) a finger must land on a dot
 const LENS = 56;
@@ -23,6 +24,39 @@ const ZOOM = 2.5;
 const COLOUR = { sure: "#639922", unsure: "#BA7517", new: "#378ADD", reading: "#ffffff", waiting: "#ffffff" };
 const RATIO = 63 / 88;
 let nextId = 1;
+
+// a new box the size of the others (else about a fifth of the photo), beside them where there is room: right of the
+// last box, left of the first, below or above it, else in the middle
+function newBox(photo, quads) {
+  const sizes = quads.map((q) => Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1])).sort((a, b) => a - b);
+  const bw = sizes.length ? sizes[sizes.length >> 1] : Math.min(photo.width * 0.22, photo.height * 0.3 * RATIO);
+  const bh = bw / RATIO;
+  const at = (cx, cy) => [[cx - bw / 2, cy - bh / 2], [cx + bw / 2, cy - bh / 2], [cx + bw / 2, cy + bh / 2], [cx - bw / 2, cy + bh / 2]];
+  const fits = (q) => q.every(([x, y]) => x >= 0 && y >= 0 && x <= photo.width && y <= photo.height) && !quads.some((o) => overlapping(o, q));
+  const tries = [];
+  const last = quads[quads.length - 1], first = quads[0];
+  const gap = bw * 0.12;
+  if (last) {
+    const [lx, ly] = middle(last);
+    tries.push(at(lx + bw + gap, ly), at(lx, ly + bh + gap));
+  }
+  if (first) {
+    const [fx, fy] = middle(first);
+    tries.push(at(fx - bw - gap, fy), at(fx, fy - bh - gap));
+  }
+  tries.push(at(photo.width / 2, photo.height / 2));
+  const free = tries.find(fits);
+  if (free) return free;
+  // no free spot (big boxes): inside the photo, as far from the other boxes' middles as it can be
+  const xs = [bw / 2, photo.width / 2, photo.width - bw / 2], ys = [bh / 2, photo.height / 2, photo.height - bh / 2];
+  const mids = quads.map(middle);
+  let best = null, bestD = -1;
+  for (const cx of xs) for (const cy of ys) {
+    const d = Math.min(...mids.map(([mx, my]) => Math.hypot(mx - cx, my - cy)), Infinity);
+    if (d > bestD) { bestD = d; best = at(cx, cy); }
+  }
+  return best;
+}
 
 const middle = (q) => [q.reduce((s, p) => s + p[0], 0) / 4, q.reduce((s, p) => s + p[1], 0) / 4];
 const inside = ([x, y], q) => {
@@ -35,16 +69,18 @@ const inside = ([x, y], q) => {
 };
 const nameOf = (m) => (m ? (m.lang === "ja" && m.en && m.en !== m.name ? `${m.name} (${m.en})` : m.name) : "");
 
-export default function MultiCheck({ photo, start, known = null, read, label = "", onDone, onCamera }) {
+export default function MultiCheck({ photo, start, known = null, read, label = "", extraBox = false, onDone, onCamera }) {
   const box = useRef(null);
   const canvas = useRef(null);
-  const [boxes, setBoxes] = useState(() =>
-    start.map((q, i) => {
+  const [boxes, setBoxes] = useState(() => {
+    const list = start.map((q, i) => {
       const k = known?.[i];
       return { id: nextId++, quad: q.map((p) => [...p]), st: k ? (k.clear ? "sure" : "unsure") : "waiting", result: k || null, why: "" };
-    }),
-  );
-  const [sel, setSel] = useState(null);
+    });
+    if (extraBox) list.push({ id: nextId++, quad: newBox(photo, start), st: "new", fresh: true, result: null, why: "" });
+    return list;
+  });
+  const [sel, setSel] = useState(() => (extraBox ? boxes?.[boxes.length - 1]?.id ?? null : null));
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [msg, setMsg] = useState("");
@@ -109,15 +145,17 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
 
   // first look: read every box not known yet
   useEffect(() => {
-    readAll(boxes.filter((b) => !b.result).map((b) => b.id));
+    readAll(boxes.filter((b) => !b.result && b.st !== "new").map((b) => b.id)); // an added box waits to be placed
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (busy) return;
-    const notSure = boxes.filter((b) => b.st !== "sure").length;
+    const notSure = boxes.filter((b) => b.st === "unsure").length;
+    const waiting = boxes.filter((b) => b.st === "new").length;
     if (!boxes.length) setMsg("No boxes. Tap Add box and drag it onto a card.");
     else if (notSure) setMsg(`${notSure} not sure. Fit the dots on its corners and tap Scan all, or View results to pick it from its closest matches.`);
+    else if (waiting) setMsg(`Drag ${waiting === 1 ? "the new box" : "the new boxes"} onto ${waiting === 1 ? "a card" : "the cards"} with the middle dot, fit the corners, then View results.`);
     else setMsg(`All ${boxes.length} sure.`);
   }, [busy, boxes]);
 
@@ -311,7 +349,7 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
           dy = Math.min(H - Math.max(...ys), Math.max(-Math.min(...ys), dy));
           quad = d.orig.map(([qx, qy]) => [qx + dx, qy + dy]);
         } else quad = b.quad.map((q, i) => (i === d.h ? clamp([px, py]) : q));
-        return { ...b, quad, st: "new", result: null, why: "" };
+        return { ...b, quad, st: "new", fresh: false, result: null, why: "" };
       }),
     );
   };
@@ -324,12 +362,7 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
   // ---- buttons
   const addBox = () => {
     if (busy) return;
-    // the size of the other boxes (else a fifth of the photo's width), in the middle
-    const sizes = boxes.map((b) => Math.hypot(b.quad[1][0] - b.quad[0][0], b.quad[1][1] - b.quad[0][1])).sort((a, b) => a - b);
-    const bw = sizes.length ? sizes[sizes.length >> 1] : Math.min(photo.width * 0.22, photo.height * 0.3 * RATIO);
-    const bh = bw / RATIO;
-    const cx = photo.width / 2, cy = photo.height / 2;
-    const b = { id: nextId++, quad: [[cx - bw / 2, cy - bh / 2], [cx + bw / 2, cy - bh / 2], [cx + bw / 2, cy + bh / 2], [cx - bw / 2, cy + bh / 2]], st: "new", result: null, why: "" };
+    const b = { id: nextId++, quad: newBox(photo, boxes.map((x) => x.quad)), st: "new", fresh: true, result: null, why: "" };
     setBoxes((bs) => [...bs, b]);
     setSel(b.id);
   };
@@ -395,9 +428,9 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
                   {i + 1}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate">{b.st === "sure" ? nameOf(m) : b.st === "unsure" && m ? `${nameOf(m)}?` : b.st === "new" ? "Box moved" : "Card " + (i + 1)}</span>
+                  <span className="block truncate">{b.st === "sure" ? nameOf(m) : b.st === "unsure" && m ? `${nameOf(m)}?` : b.st === "new" ? (b.fresh ? "New box" : "Box moved") : "Card " + (i + 1)}</span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {b.why || (m && (b.st === "sure" || b.st === "unsure") ? `${m.setName} #${m.localId}${b.st === "unsure" ? " · fit the dots, then Scan all" : ""}` : b.st === "new" ? "Read on Scan all" : "")}
+                    {b.why || (m && (b.st === "sure" || b.st === "unsure") ? `${m.setName} #${m.localId}${b.st === "unsure" ? " · fit the dots, then Scan all" : ""}` : b.st === "new" ? (b.fresh ? "Drag it onto a card (middle dot), fit the corners" : "Read on Scan all or View results") : "")}
                   </span>
                 </span>
                 <span className={cn("flex-none rounded-md px-2 py-0.5 text-xs font-bold", chip[1])}>{chip[0]}</span>

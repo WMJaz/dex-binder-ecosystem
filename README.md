@@ -66,7 +66,9 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   all sure opens the results, otherwise Capture Now opens Check the cards keeping what is known. Find card shows one
   tile per card (two copies are two tiles), each opened and added like a single scan, with an Added mark on its tile
   after; a card that is not sure is marked so and opens its closest matches first (back to all results with one
-  button); one card checked this way opens like a single scan. Fit the card has the same middle dot to move its box A number read with its slash misread as "7" or "1"
+  button); one card checked this way opens like a single scan. Fit the card has the same middle dot to move its box,
+  and Add box (where several cards can be scanned) turns it into Check the cards with its box and a new one. A new
+  box goes beside the others where there is room (else as far from them as the photo allows) and waits to be placed A number read with its slash misread as "7" or "1"
   ("09070868") is put right only when a real card has that number and set size
 - `docs/scan/` the card scanner's picture index, downloaded the first time Scan is used (`scan.js`: the photo's picture is
   matched against it, the printed number such as "122/086" and the name at the top are read (Tesseract: English, and

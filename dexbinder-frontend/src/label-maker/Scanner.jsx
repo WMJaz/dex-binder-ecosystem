@@ -830,6 +830,16 @@ export default function Scanner({ onResult, onCards }) {
     onResult(f.unsure.matches, false, f.unsure.read);
   };
 
+  // Add box on Fit the card: more than one card in the picture after all, so Check the cards with this box (what
+  // the camera already read of it kept) and a new box beside it
+  const fitToMany = (corners) => {
+    const f = fit;
+    if (!f) return;
+    queue.current = { files: [], results: [] };
+    setFit(null);
+    setMulti({ photo: f.bitmap, at: 0, start: [order(corners)], known: [f.unsure ? { matches: f.unsure.matches, clear: false, read: f.unsure.read } : null], label: "", extra: true });
+  };
+
   const backToCamera = () => {
     fit?.bitmap?.close?.();
     setFit(null);
@@ -911,6 +921,7 @@ export default function Scanner({ onResult, onCards }) {
           start={multi.start}
           known={multi.known}
           label={multi.label}
+          extraBox={Boolean(multi.extra)}
           read={(quad) => readBox(multi.photo, multi.photo.width, multi.photo.height, quad)}
           onDone={multiDone}
           onCamera={multiBack}
@@ -924,6 +935,7 @@ export default function Scanner({ onResult, onCards }) {
           onScan={scanFitted}
           onAnother={() => fileInput.current?.click()}
           onShow={showUnsure}
+          onAddBox={onCards ? fitToMany : undefined}
           onCamera={backToCamera}
         />
       ) : photo ? (

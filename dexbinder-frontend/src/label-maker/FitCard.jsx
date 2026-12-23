@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ImageUp, List, ScanLine } from "lucide-react";
+import { ImageUp, List, Plus, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 // "Fit the card": a chosen photo with four corners the user can drag onto the card's corners before it is scanned,
@@ -8,12 +8,14 @@ import { Button } from "@/components/ui/button";
 // bottom-left); found: whether the corners came from the automatic outline.
 // onScan(corners, moved) scans with the fitted corners; onAnother opens the photo chooser; onCamera goes back.
 // unsure: the picture is the camera's, after a scan that was not sure: onShow shows that scan's closest cards instead.
+// onAddBox(corners) (optional, where several cards can be scanned): another card in the picture, so on to Check the
+// cards with this box and a new one.
 
 const HIT = 36; // how close (in screen pixels) a finger must land to pick up a corner
 const LENS = 56; // magnifier radius
 const ZOOM = 2.5;
 
-export default function FitCard({ photo, start, found, unsure = false, onScan, onAnother, onShow, onCamera }) {
+export default function FitCard({ photo, start, found, unsure = false, onScan, onAnother, onShow, onAddBox, onCamera }) {
   const box = useRef(null);
   const canvas = useRef(null);
   const [corners, setCorners] = useState(() => start.map((p) => [...p]));
@@ -229,15 +231,22 @@ export default function FitCard({ photo, start, found, unsure = false, onScan, o
         <Button type="button" className="h-[60px] font-bold" onClick={() => onScan(corners.map((p) => [...p]), moved)}>
           <ScanLine /> Scan
         </Button>
-        {unsure ? (
-          <Button type="button" variant="ghost" className="h-10 font-bold text-primary hover:text-primary" onClick={onShow}>
-            <List /> Show results
-          </Button>
-        ) : (
-          <Button type="button" variant="ghost" className="h-10 font-bold text-primary hover:text-primary" onClick={onAnother}>
-            <ImageUp /> Choose another
-          </Button>
-        )}
+        <div className={onAddBox ? "grid grid-cols-2 gap-1" : "flex flex-col"}>
+          {unsure ? (
+            <Button type="button" variant="ghost" className="h-10 font-bold text-primary hover:text-primary" onClick={onShow}>
+              <List /> Show results
+            </Button>
+          ) : (
+            <Button type="button" variant="ghost" className="h-10 font-bold text-primary hover:text-primary" onClick={onAnother}>
+              <ImageUp /> Choose another
+            </Button>
+          )}
+          {onAddBox && (
+            <Button type="button" variant="ghost" className="h-10 font-bold text-primary hover:text-primary" onClick={() => onAddBox(corners.map((p) => [...p]))}>
+              <Plus /> Add box
+            </Button>
+          )}
+        </div>
       </div>
       <button type="button" className="mx-auto text-xs font-bold text-muted-foreground underline underline-offset-2" onClick={onCamera}>
         Back to the camera
