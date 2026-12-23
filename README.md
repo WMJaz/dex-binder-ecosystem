@@ -68,7 +68,10 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   after; a card that is not sure is marked so and opens its closest matches first (back to all results with one
   button); one card checked this way opens like a single scan. Fit the card has the same middle dot to move its box,
   and Add box (where several cards can be scanned) turns it into Check the cards with its box and a new one. A new
-  box goes beside the others where there is room (else as far from them as the photo allows) and waits to be placed A number read with its slash misread as "7" or "1"
+  box goes beside the others where there is room (else as far from them as the photo allows) and waits to be placed.
+  With scanner debug mode on, several cards make one report: the picture with every box numbered, a summary, then a
+  part per card with the same sections as a single scan (not-sure cards open), how its box came about (found, added
+  or moved by hand, live camera); it follows the latest reading (Scan all), and Share report saves it all A number read with its slash misread as "7" or "1"
   ("09070868") is put right only when a real card has that number and set size
 - `docs/scan/` the card scanner's picture index, downloaded the first time Scan is used (`scan.js`: the photo's picture is
   matched against it, the printed number such as "122/086" and the name at the top are read (Tesseract: English, and

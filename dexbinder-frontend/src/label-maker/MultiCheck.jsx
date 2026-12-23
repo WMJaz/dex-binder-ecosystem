@@ -17,6 +17,8 @@ import { order, overlapping } from "./outline";
 // label: "photo 1 of 2" when there are several photos. onDone(results): View results, every box sure, in box order.
 // onCamera: back to the camera.
 // extraBox: start with one more box beside the others, not read yet (Add box on the one-card Fit the card screen).
+// origins (optional): how each start box came about, for the debug report ("found by the card finder" by default).
+// onReport(boxes) (optional): after each reading, every box ({ quad, st, origin, moved, why, result }) for the report.
 
 const HIT = 30; // how close (screen pixels) a finger must land on a dot
 const LENS = 56;
@@ -69,15 +71,15 @@ const inside = ([x, y], q) => {
 };
 const nameOf = (m) => (m ? (m.lang === "ja" && m.en && m.en !== m.name ? `${m.name} (${m.en})` : m.name) : "");
 
-export default function MultiCheck({ photo, start, known = null, read, label = "", extraBox = false, onDone, onCamera }) {
+export default function MultiCheck({ photo, start, known = null, read, label = "", extraBox = false, origins = null, onReport, onDone, onCamera }) {
   const box = useRef(null);
   const canvas = useRef(null);
   const [boxes, setBoxes] = useState(() => {
     const list = start.map((q, i) => {
       const k = known?.[i];
-      return { id: nextId++, quad: q.map((p) => [...p]), st: k ? (k.clear ? "sure" : "unsure") : "waiting", result: k || null, why: "" };
+      return { id: nextId++, quad: q.map((p) => [...p]), st: k ? (k.clear ? "sure" : "unsure") : "waiting", result: k || null, why: "", origin: origins?.[i] || "found by the card finder" };
     });
-    if (extraBox) list.push({ id: nextId++, quad: newBox(photo, start), st: "new", fresh: true, result: null, why: "" });
+    if (extraBox) list.push({ id: nextId++, quad: newBox(photo, start), st: "new", fresh: true, result: null, why: "", origin: "added by hand" });
     return list;
   });
   const [sel, setSel] = useState(() => (extraBox ? boxes?.[boxes.length - 1]?.id ?? null : null));
@@ -124,7 +126,7 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
       const b = boxesRef.current.find((x) => x.id === id);
       let result = null;
       try {
-        result = b ? await read(order(b.quad.map((p) => [...p]))) : null;
+        result = b ? await read(order(b.quad.map((p) => [...p])), { origin: b.origin, moved: Boolean(b.moved) }) : null;
       } catch {
         result = null;
       }
@@ -132,14 +134,18 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
       got[id] = result;
       setBoxes((bs) => bs.map((x) => (x.id === id ? { ...x, st: result?.clear ? "sure" : "unsure", result, why: result ? "" : "This box couldn't be read." } : x)));
     }
-    setBoxes((bs) =>
-      bs.map((b, i) => {
+    // every box as it now stands (nothing can be moved while reading), two boxes on one card flagged
+    const final = boxesRef.current
+      .map((b) => (b.id in got ? { ...b, result: got[b.id], st: got[b.id]?.clear ? "sure" : "unsure", why: got[b.id] ? "" : "This box couldn't be read." } : b))
+      .map((b, i, bs) => {
         const on = bs.findIndex((o, j) => j < i && overlapping(o.quad, b.quad));
         return on >= 0 ? { ...b, st: "unsure", why: `Sits on the same card as box ${on + 1}.` } : b;
-      }),
-    );
+      });
+    boxesRef.current = final;
+    setBoxes(final);
     setProgress("");
     setBusy(false);
+    onReport?.(final);
     return got;
   };
 
@@ -349,7 +355,7 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
           dy = Math.min(H - Math.max(...ys), Math.max(-Math.min(...ys), dy));
           quad = d.orig.map(([qx, qy]) => [qx + dx, qy + dy]);
         } else quad = b.quad.map((q, i) => (i === d.h ? clamp([px, py]) : q));
-        return { ...b, quad, st: "new", fresh: false, result: null, why: "" };
+        return { ...b, quad, st: "new", fresh: false, moved: true, result: null, why: "" };
       }),
     );
   };
@@ -362,7 +368,7 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
   // ---- buttons
   const addBox = () => {
     if (busy) return;
-    const b = { id: nextId++, quad: newBox(photo, boxes.map((x) => x.quad)), st: "new", fresh: true, result: null, why: "" };
+    const b = { id: nextId++, quad: newBox(photo, boxes.map((x) => x.quad)), st: "new", fresh: true, result: null, why: "", origin: "added by hand" };
     setBoxes((bs) => [...bs, b]);
     setSel(b.id);
   };

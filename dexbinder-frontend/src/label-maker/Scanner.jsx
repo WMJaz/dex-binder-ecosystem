@@ -7,7 +7,7 @@ import { Binder, TabLoading } from "./LoadingScreen";
 import FitCard, { startCorners } from "./FitCard";
 import MultiCheck from "./MultiCheck";
 import { order } from "./outline";
-import { candidateRows, clearReport, decisionOf, newTrace, note, outlinePicture, publishReport, snapshot, step } from "./scandebug";
+import { candidateRows, clearReport, decisionOf, manyPicture, newTrace, note, outlinePicture, publishReport, snapshot, step } from "./scandebug";
 
 const CARD = 63 / 88; // a card is 63 mm wide and 88 mm tall
 const MESSAGE = {
@@ -257,7 +257,10 @@ export default function Scanner({ onResult, onCards }) {
       setCameraOn(false);
       liveCards.current = null;
       queue.current = { files: [], results: [] };
-      setMulti({ photo: still, at: 0, start: many.map((t) => t.quad), known: many.map((t) => (t.state === "done" ? t.result : null)), label: "" });
+      const kind = "several cards · live camera, Capture Now";
+      const origins = many.map(() => "found on the live camera");
+      setMulti({ photo: still, at: 0, start: many.map((t) => t.quad), known: many.map((t) => (t.state === "done" ? t.result : null)), label: "", kind, origins });
+      reportMany(kind, still, g.vw, g.vh, many.map((t, i) => ({ quad: t.quad, st: t.state !== "done" ? "new" : t.result?.clear ? "sure" : "unsure", origin: origins[i], result: t.state === "done" ? t.result : null })));
       return;
     }
     const canvas = cardCrop();
@@ -457,7 +460,7 @@ export default function Scanner({ onResult, onCards }) {
       busy.current = true;
       t.state = "reading";
       try {
-        const r = await readBox(video.current, g.vw, g.vh, t.quad.map((p) => [...p]));
+        const r = await readBox(video.current, g.vw, g.vh, t.quad.map((p) => [...p]), { origin: "found on the live camera" });
         if (stop) return;
         if (t.state === "reading") {
           t.state = "done";
@@ -481,6 +484,14 @@ export default function Scanner({ onResult, onCards }) {
       setFound(String(tracks.length));
       setStage("allSure");
       const results = tracks.map((t) => t.result);
+      const g = geometry();
+      if (g) {
+        const still = document.createElement("canvas");
+        still.width = g.vw;
+        still.height = g.vh;
+        still.getContext("2d").drawImage(video.current, 0, 0, g.vw, g.vh);
+        reportMany("several cards · live camera", still, g.vw, g.vh, tracks.map((t) => ({ quad: t.quad, st: "sure", origin: "found on the live camera", result: t.result })));
+      }
       timer = setTimeout(() => {
         if (!alive.current) return;
         stopCamera();
@@ -722,7 +733,7 @@ export default function Scanner({ onResult, onCards }) {
       if (onCards && (cards.length >= 2 || files.length > 1)) {
         step(tr, `${cards.length} card${cards.length === 1 ? "" : "s"} found: Check the cards`);
         publishReport(tr);
-        setMulti({ photo: bitmap, at, start: cards.length ? cards : [startCorners(bitmap.width, bitmap.height)], known: null, label: files.length > 1 ? `photo ${at + 1} of ${files.length}` : "" });
+        setMulti({ photo: bitmap, at, start: cards.length ? cards : [startCorners(bitmap.width, bitmap.height)], known: null, label: files.length > 1 ? `photo ${at + 1} of ${files.length}` : "", kind: files.length > 1 ? `several cards · photo ${at + 1} of ${files.length}` : "several cards · chosen photo", origins: cards.length ? null : ["placed in the middle (no card found)"] });
       } else {
         let quad = null;
         const info = {};
@@ -746,11 +757,46 @@ export default function Scanner({ onResult, onCards }) {
 
   // one box of several: its card cut out and straightened, matched by picture, then the number, name and details,
   // as for one card
-  const readBox = async (source, sw, sh, quad) => {
+  // info: { origin, moved } of the box, for the debug report. With debug mode on, the result carries the card's own
+  // report (trace): its box on the picture, its crops, what it read, its candidates and the decision.
+  const readBox = async (source, sw, sh, quad, info = {}) => {
+    const tr = newTrace("card");
     const crop = scanner.current.straighten(source, sw, sh, quad);
+    if (tr) {
+      tr.outline = { found: true, method: `${info.origin || "box"}${info.moved ? ", moved by hand" : ""}`, size: [Math.round(sw), Math.round(sh)] };
+      tr.images.seen = outlinePicture(source, sw, sh, quad, true);
+      tr.images.card = snapshot(crop, 224);
+      try { tr.quality = roundQuality(scanner.current.quality(crop)); } catch { /* no quality */ }
+      step(tr, "card cut out");
+    }
     const matches = await scanner.current.identify(crop);
-    const { list, read } = await refine(matches, source, sw, sh, quad, null);
-    return { matches: list, clear: isClear(list), read };
+    step(tr, "picture matched");
+    const { list, read } = await refine(matches, source, sw, sh, quad, tr);
+    const clear = isClear(list);
+    if (tr) tr.decision = decisionOf(list, clear);
+    return { matches: list, clear, read, trace: tr };
+  };
+
+  // the debug report of several cards: the picture with every box, then each card's own report
+  const reportMany = (kind, source, sw, sh, boxes) => {
+    const tr = newTrace(kind);
+    if (!tr) return;
+    tr.images.seen = manyPicture(source, sw, sh, boxes);
+    const added = boxes.filter((b) => b.origin === "added by hand").length;
+    const moved = boxes.filter((b) => b.moved).length;
+    tr.summary = `${boxes.length} box${boxes.length === 1 ? "" : "es"}: ${boxes.length - added} found, ${added} added by hand${moved ? `, ${moved} moved by hand` : ""} · ${boxes.filter((b) => b.st === "sure").length} sure`;
+    tr.boxes = boxes.map((b) => {
+      const m = b.result?.matches?.[0];
+      return {
+        ...(b.result?.trace || {}),
+        status: b.result ? b.st : "new",
+        origin: `${b.origin || "found"}${b.moved ? ", moved by hand" : ""}`,
+        why: b.why || "",
+        title: m ? `${m.en && m.en !== m.name ? `${m.name} (${m.en})` : m.name} · ${m.setName} #${m.localId}` : "",
+      };
+    });
+    step(tr, "report made");
+    publishReport(tr);
   };
 
   // View results on Check the cards: the next photo, or every card so far goes to the page
@@ -837,7 +883,7 @@ export default function Scanner({ onResult, onCards }) {
     if (!f) return;
     queue.current = { files: [], results: [] };
     setFit(null);
-    setMulti({ photo: f.bitmap, at: 0, start: [order(corners)], known: [f.unsure ? { matches: f.unsure.matches, clear: false, read: f.unsure.read } : null], label: "", extra: true });
+    setMulti({ photo: f.bitmap, at: 0, start: [order(corners)], known: [f.unsure ? { matches: f.unsure.matches, clear: false, read: f.unsure.read } : null], label: "", extra: true, kind: f.unsure ? "several cards · from a camera picture" : "several cards · from a one-card photo", origins: ["the one-card box"] });
   };
 
   const backToCamera = () => {
@@ -922,7 +968,9 @@ export default function Scanner({ onResult, onCards }) {
           known={multi.known}
           label={multi.label}
           extraBox={Boolean(multi.extra)}
-          read={(quad) => readBox(multi.photo, multi.photo.width, multi.photo.height, quad)}
+          read={(quad, info) => readBox(multi.photo, multi.photo.width, multi.photo.height, quad, info)}
+          origins={multi.origins}
+          onReport={(boxes) => reportMany(multi.kind || "several cards", multi.photo, multi.photo.width, multi.photo.height, boxes)}
           onDone={multiDone}
           onCamera={multiBack}
         />

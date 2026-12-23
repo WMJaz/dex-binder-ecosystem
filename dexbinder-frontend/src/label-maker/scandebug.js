@@ -95,6 +95,40 @@ export function outlinePicture(source, sw, sh, quad, found) {
   }
 }
 
+// Several cards: the picture with every box drawn and numbered (green sure, amber not sure, blue not read yet)
+export function manyPicture(source, sw, sh, boxes) {
+  try {
+    const k = Math.min(1, 480 / sw);
+    const c = document.createElement("canvas");
+    c.width = Math.round(sw * k);
+    c.height = Math.round(sh * k);
+    const ctx = c.getContext("2d");
+    ctx.drawImage(source, 0, 0, sw, sh, 0, 0, c.width, c.height);
+    boxes.forEach((b, n) => {
+      const col = b.st === "sure" ? "#639922" : b.st === "unsure" ? "#BA7517" : "#378ADD";
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      b.quad.forEach(([x, y], i) => (i ? ctx.lineTo(x * k, y * k) : ctx.moveTo(x * k, y * k)));
+      ctx.closePath();
+      ctx.stroke();
+      const [x, y] = [b.quad[0][0] * k + 11, b.quad[0][1] * k + 11];
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(x, y, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(n + 1), x, y + 1);
+    });
+    return c.toDataURL("image/jpeg", 0.8);
+  } catch {
+    return "";
+  }
+}
+
 // Candidates for the report: each with where it came from and how its score was made
 export function candidateRows(list, { picked = [], byNumber = [], byName = [] } = {}) {
   const r = (v) => (typeof v === "number" ? Math.round(v * 1000) / 1000 : v);
@@ -125,29 +159,46 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 
 // The report as one web page: easy to open on a phone, and every number in it can be read back exactly (the data is
 // also in it as JSON)
-export function reportPage(tr, version) {
-  const img = (src, alt, w = 220) => (src ? `<img src="${src}" alt="${esc(alt)}" style="max-width:${w}px;width:100%;border:1px solid #ddd;border-radius:6px">` : "<i>none</i>");
+const img = (src, alt, w = 220) => (src ? `<img src="${src}" alt="${esc(alt)}" style="max-width:${w}px;width:100%;border:1px solid #ddd;border-radius:6px">` : "<i>none</i>");
+
+// one card's sections: what it saw, the crops, what it read, the candidates and the picture's quality
+function cardSections(tr) {
   const o = tr.outline || {};
-  const rows = tr.candidates
+  const reads = tr.reads || {};
+  const rows = (tr.candidates || [])
     .map((c) => `<tr><td>${esc(c.name)}<br><small>${esc(c.set)} · #${esc(c.number)} · ${esc(c.from.join(", "))}</small></td><td>${c.pic}</td><td>${c.num ? `+${c.num}` : "—"}</td><td>${c.nameBoost ? `+${c.nameBoost}` : "—"}</td><td>${c.det ? `+${c.det}` : "—"}${c.points !== undefined ? `<br><small>${c.points} pts</small>` : ""}</td><td><b>${c.total}</b></td></tr>`)
     .join("");
-  const json = JSON.stringify({ ...tr, images: Object.keys(tr.images) }, null, 1);
+  const images = tr.images || {};
+  return `<h2>1 · What it saw</h2><div class="row">${img(images.seen, "the picture with the outline", 300)}${images.auto ? img(images.auto, "the corners before they were moved", 300) : ""}<div>Outline: <b>${o.found ? "found" : "not found"}</b>${o.method ? ` (${esc(o.method)})` : ""}<br>${o.fitted ? `Fit the card: ${esc(o.fitted)}<br>` : ""}Shape ${o.ratio ? o.ratio.toFixed(3) : "—"} (a card is 0.716)<br>${o.share ? `${Math.round(o.share * 100)}% of the picture` : ""}<br>Shapes that passed: ${o.shapes ?? "—"}<br>Picture ${o.size ? o.size.join(" × ") : "—"}</div></div>
+<h2>2 · Crops it used</h2><div class="row">${img(images.card, "the card", 160)}<div>${img(images.nameBand, "name band", 320)}<br>${(images.numberStrips || []).map((x) => img(x, "number strip", 320)).join("<br>")}</div></div>
+<h2>3 · What it read</h2><pre>name read: ${esc(JSON.stringify(reads.nameText ?? null))}
+→ ${esc((reads.names || []).map((n) => `${n.core} ${Math.round(n.sim * 100)}%`).join(", ") || "no name")}
+number read: ${esc(JSON.stringify(reads.numberText ?? null))}${reads.secondTry ? " (read twice: second try with local contrast)" : ""}
+→ ${esc(JSON.stringify(reads.numbers ?? null))}
+cards brought in by number or name: ${esc((tr.brought || []).join(", ") || "none")}</pre>
+<h2>4 · Candidates</h2><table><tr><th>Card</th><th>Picture</th><th>Number</th><th>Name</th><th>Details</th><th>Total</th></tr>${rows}</table>
+<p>Decision: <b>${esc(tr.decision?.text || "—")}</b>${tr.why ? ` · ${esc(tr.why)}` : ""}</p>
+<h2>5 · Picture quality</h2><pre>${esc(JSON.stringify(tr.quality))}</pre>`;
+}
+
+const STATUS = { sure: "Sure", unsure: "Not sure", new: "Not read yet" };
+
+// The report as one web page: easy to open on a phone, and every number in it can be read back exactly (the data is
+// also in it as JSON). Several cards: the picture with every box, then each card's sections, not-sure cards open.
+export function reportPage(tr, version) {
+  const strip = (t) => ({ ...t, images: Object.keys(t.images || {}) });
+  const json = JSON.stringify({ ...strip(tr), boxes: tr.boxes?.map(strip) }, null, 1);
+  const body = tr.boxes
+    ? `<h2>The picture with every box</h2>${img(tr.images.seen, "the picture with every box", 480)}<p>${esc(tr.summary || "")}</p>
+${tr.boxes.map((b, i) => `<details ${b.status === "sure" ? "" : "open"} style="border:1px solid #ddd;border-radius:8px;padding:6px 10px;margin:8px 0"><summary style="font-weight:600">Card ${i + 1} · ${esc(b.title || "")} · ${esc(STATUS[b.status] || b.status)}<br><small style="font-weight:400">Box: ${esc(b.origin || "")}</small></summary>${cardSections(b)}</details>`).join("")}`
+    : cardSections(tr);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scan report ${esc(tr.at)}</title>
 <style>body{font:14px/1.5 system-ui,sans-serif;margin:16px;color:#222}h2{font-size:15px;margin:18px 0 6px}table{border-collapse:collapse;width:100%;font-size:12px}td,th{border-bottom:1px solid #eee;padding:4px;text-align:left;vertical-align:top}code,pre{background:#f5f5f5;border-radius:4px;padding:2px 4px;white-space:pre-wrap;word-break:break-word}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}</style></head><body>
 <h1 style="font-size:18px">Dex-Binder scan report</h1>
 <p>${esc(tr.kind)} · ${esc(tr.at)} · V ${esc(version)} · ${tr.total ?? "?"} ms · ${esc(navigator.userAgent)}</p>
-<h2>1 · What it saw</h2><div class="row">${img(tr.images.seen, "the picture with the outline", 300)}${tr.images.auto ? img(tr.images.auto, "the corners before they were moved", 300) : ""}<div>Outline: <b>${o.found ? "found" : "not found"}</b>${o.method ? ` (${esc(o.method)})` : ""}<br>${o.fitted ? `Fit the card: ${esc(o.fitted)}<br>` : ""}Shape ${o.ratio ? o.ratio.toFixed(3) : "—"} (a card is 0.716)<br>${o.share ? `${Math.round(o.share * 100)}% of the picture` : ""}<br>Shapes that passed: ${o.shapes ?? "—"}<br>Picture ${o.size ? o.size.join(" × ") : "—"}</div></div>
-<h2>2 · Crops it used</h2><div class="row">${img(tr.images.card, "the card", 160)}<div>${img(tr.images.nameBand, "name band", 320)}<br>${(tr.images.numberStrips || []).map((s) => img(s, "number strip", 320)).join("<br>")}</div></div>
-<h2>3 · What it read</h2><pre>name read: ${esc(JSON.stringify(tr.reads.nameText ?? null))}
-→ ${esc((tr.reads.names || []).map((n) => `${n.core} ${Math.round(n.sim * 100)}%`).join(", ") || "no name")}
-number read: ${esc(JSON.stringify(tr.reads.numberText ?? null))}${tr.reads.secondTry ? " (read twice: second try with local contrast)" : ""}
-→ ${esc(JSON.stringify(tr.reads.numbers ?? null))}
-cards brought in by number or name: ${esc(tr.brought.join(", ") || "none")}</pre>
-<h2>4 · Candidates</h2><table><tr><th>Card</th><th>Picture</th><th>Number</th><th>Name</th><th>Details</th><th>Total</th></tr>${rows}</table>
-<p>Decision: <b>${esc(tr.decision?.text || "—")}</b></p>
-<h2>5 · Picture quality</h2><pre>${esc(JSON.stringify(tr.quality))}</pre>
+${body}
 ${tr.frames.length ? `<h2>Live frames (last ${tr.frames.length})</h2><table><tr><th>ms</th><th>Outline</th><th>Used</th><th>Top match</th></tr>${tr.frames.map((f) => `<tr><td>${f.t}</td><td>${f.outline ? "yes" : "no"}</td><td>${esc(f.used)}</td><td>${esc(f.top || "")}</td></tr>`).join("")}</table>` : ""}
-<h2>6 · Steps (ms from start)</h2><pre>${esc(tr.steps.map(([n, t]) => `${t} ms  ${n}`).join("\n"))}${tr.notes.length ? `\n\nNotes:\n${esc(tr.notes.join("\n"))}` : ""}</pre>
+<h2>Steps (ms from start)</h2><pre>${esc(tr.steps.map(([n, t]) => `${t} ms  ${n}`).join("\n"))}${tr.notes.length ? `\n\nNotes:\n${esc(tr.notes.join("\n"))}` : ""}</pre>
 <h2>Data</h2><pre>${esc(json)}</pre>
 <script type="application/json" id="scan-data">${json.replace(/</g, "\\u003c")}</script></body></html>`;
 }
