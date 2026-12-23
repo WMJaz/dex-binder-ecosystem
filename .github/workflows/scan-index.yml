@@ -35,7 +35,14 @@ jobs:
         with:
           node-version: 24
       - name: Install the picture model library
-        run: npm i --no-save --no-audit --no-fund --prefix tools @huggingface/transformers@4.3.2 sharp
+        env:
+          ONNXRUNTIME_NODE_INSTALL: skip # graphics-card add-ons from another server: not needed, the model runs on the CPU
+        run: |
+          for try in 1 2 3; do
+            npm i --no-save --no-audit --no-fund --prefix tools @huggingface/transformers@4.3.2 sharp && exit 0
+            echo "Install failed, trying again"; sleep 20
+          done
+          exit 1
       - name: Add the missing cards
         run: node tools/scan-index.mjs
       - name: Publish
