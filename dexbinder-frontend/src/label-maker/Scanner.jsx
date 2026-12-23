@@ -196,7 +196,7 @@ export default function Scanner({ onResult }) {
     return { list, read: numberText(text, scanner.current.numbers(text)) };
   };
 
-  // one picture (a tap on Scan, or a chosen photo): its closest cards, checked as above
+  // one picture (a tap on Capture Now, or a chosen photo): its closest cards, checked as above
   // unsure (optional): called instead of onResult when the result is not sure, to offer the Fit the card screen
   const look = async (canvas, reading, tr = null, unsure = null) => {
     busy.current = true;
@@ -236,7 +236,7 @@ export default function Scanner({ onResult }) {
     const g = geometry();
     if (!canvas || !g || busy.current) return;
     const quad = currentQuad(g);
-    const tr = newTrace("tap on Scan");
+    const tr = newTrace("tap on Capture Now");
     if (tr) {
       const found = Boolean(outline.current.video);
       tr.outline = { found, size: [g.vw, g.vh], ...(found ? {} : { method: "guide frame" }) };
@@ -255,7 +255,7 @@ export default function Scanner({ onResult }) {
     look(canvas, { source: still, sw: g.vw, sh: g.vh, quad }, tr, (matches, read) => {
       stopCamera();
       setCameraOn(false);
-      const again = newTrace("tap on Scan, fitted after a not-sure result");
+      const again = newTrace("tap on Capture Now, fitted after a not-sure result");
       step(again, "not sure: Fit the card shown");
       setFit({ bitmap: still, quad, found, info: {}, tr: again, unsure: { matches, read } });
     });
@@ -514,7 +514,7 @@ export default function Scanner({ onResult }) {
             if (crop) { useFrame = false; recognise(crop, false, g); }
           }
         }
-        if (Date.now() - started > 12000) setHint("Not catching it? Hold the card flat and steady, avoid glare, or tap Scan to see the closest cards.");
+        if (Date.now() - started > 12000) setHint("Not catching it? Hold the card flat and steady, avoid glare, or tap Capture Now to see the closest cards.");
       }
       if (!stop) timer = setTimeout(tick, 140);
     };
@@ -617,7 +617,7 @@ export default function Scanner({ onResult }) {
   const fileButton = (
     <>
       <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={chosenFile} />
-      <Button type="button" variant="secondary" className="h-12 font-bold" disabled={working} onClick={() => fileInput.current.click()}>
+      <Button type="button" variant="ghost" className="h-10 font-bold text-primary hover:text-primary" disabled={working} onClick={() => fileInput.current.click()}>
         <ImageUp /> Choose a photo
       </Button>
     </>
@@ -695,9 +695,10 @@ export default function Scanner({ onResult }) {
       {fit ? (
         <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={chosenFile} />
       ) : (
-        <div className="grid grid-cols-2 gap-2">
-          <Button type="button" className="h-12 font-bold" disabled={working || !cameraOn} onClick={snap}>
-            <Camera /> Scan
+        // stacked: Capture Now big (the text stays the usual size), Choose a photo as a light button under it
+        <div className="flex flex-col gap-1">
+          <Button type="button" className="h-[60px] font-bold" disabled={working || !cameraOn} onClick={snap}>
+            <Camera /> Capture Now
           </Button>
           {fileButton}
         </div>

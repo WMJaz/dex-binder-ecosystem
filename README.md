@@ -44,14 +44,14 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   version" bar): raised with every update: the last number for fixes, the middle one for new features, the first for a
   big overhaul
 - Scanner debug mode (`scandebug.js`, `ScanReport.jsx`): tap the version in the side menu five times. After each scan
-  (live camera, a tap on Scan, or a chosen photo) a report shows above the results: the outline found (or the
+  (live camera, a tap on Capture Now, or a chosen photo) a report shows above the results: the outline found (or the
   fallback), the crops used, the raw text read and what it matched, every candidate with its score parts, picture
   quality, live frames and step times. "Share report" saves it as one web page (pictures and JSON data inside)
 - Fit the card (`FitCard.jsx`): every chosen photo opens with four corners to check or drag onto the card's corners
   (a magnifier shows while dragging) before Scan. The corners start on the outline found (`outline.js`: edges, faint
   edges, smoothed edges for holo, gold and slabbed cards, brightness and colour; a box turned sideways and small in the
   picture is skipped, as it is a box inside a card), else on the whole photo when it is card-shaped, else on a card-
-  shaped box in the middle. With the camera, a tap on Scan that ends "not sure" opens the same screen with the picture
+  shaped box in the middle. With the camera, a tap on Capture Now that ends "not sure" opens the same screen with the picture
   just taken (corners on the card's outline, else the guide frame): Scan checks again, Show results lists that try's
   closest cards. A sure result goes straight to the card, and live scanning is unchanged. A number read with its slash misread as "7" or "1"
   ("09070868") is put right only when a real card has that number and set size

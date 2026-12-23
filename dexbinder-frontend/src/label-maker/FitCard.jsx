@@ -190,19 +190,20 @@ export default function FitCard({ photo, start, found, unsure = false, onScan, o
               : "Couldn't find the card's edges. Drag the 4 corners onto the card's corners, then tap Scan."}
         </p>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      {/* stacked like the camera screen: Scan big, the other choice as a light button under it */}
+      <div className="flex flex-col gap-1">
+        <Button type="button" className="h-[60px] font-bold" onClick={() => onScan(corners.map((p) => [...p]), moved)}>
+          <ScanLine /> Scan
+        </Button>
         {unsure ? (
-          <Button type="button" variant="secondary" className="h-12 font-bold" onClick={onShow}>
+          <Button type="button" variant="ghost" className="h-10 font-bold text-primary hover:text-primary" onClick={onShow}>
             <List /> Show results
           </Button>
         ) : (
-          <Button type="button" variant="secondary" className="h-12 font-bold" onClick={onAnother}>
+          <Button type="button" variant="ghost" className="h-10 font-bold text-primary hover:text-primary" onClick={onAnother}>
             <ImageUp /> Choose another
           </Button>
         )}
-        <Button type="button" className="h-12 font-bold" onClick={() => onScan(corners.map((p) => [...p]), moved)}>
-          <ScanLine /> Scan
-        </Button>
       </div>
       <button type="button" className="mx-auto text-xs font-bold text-muted-foreground underline underline-offset-2" onClick={onCamera}>
         Back to the camera

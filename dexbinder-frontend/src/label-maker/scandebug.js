@@ -1,4 +1,4 @@
-// Scanner debug mode: a report of what the scanner did with each scan (live camera, a tap on Scan, or a chosen
+// Scanner debug mode: a report of what the scanner did with each scan (live camera, a tap on Capture Now, or a chosen
 // photo): the outline it found, the crops it used, what it read, every candidate with how its score was made, the
 // picture's quality, the live frames and the time each step took. Turned on and off by tapping the version in the side
 // menu five times. "Share report" saves it all as one web page, pictures included.
