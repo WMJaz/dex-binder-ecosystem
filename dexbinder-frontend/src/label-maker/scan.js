@@ -51,9 +51,6 @@ const NAME_SIZE = 2_100_000; // the name reader: the Japanese reading data (the 
 const OPENCV = "https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js"; // finds the card's outline
 const abs = (u) => new URL(u, document.baseURI).href;
 
-// the card list files this phone should use now (for tests and the debug report)
-export const currentListFiles = async () => listFiles(await listVersion());
-
 // Is the scanner already downloaded? Looks only at what the browser has saved: no download.
 export async function scannerStatus() {
   if (!("caches" in window)) return { supported: false };

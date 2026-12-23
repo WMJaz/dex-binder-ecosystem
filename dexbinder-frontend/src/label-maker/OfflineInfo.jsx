@@ -14,7 +14,7 @@ const OFFLINE = [
   "Card details you opened before: card text, legality, number, year, rarity and prices (as they were then)",
   "Prices in your currency (side menu › Currency), with the last rates you got online",
   "Advance Finder search, filters and set codes (e.g. SCR 111), after you download the card database",
-  "Scan, after it has been downloaded once",
+  "Scan one card or several at once, after the scanner has been downloaded once",
   "For Sale binders: prices, Set prices and locking",
   "Sharing a binder as a link or QR code (sending it needs internet)",
   "Slab Label Maker: add, edit, copy and remove labels, with set code and version lines",
@@ -25,7 +25,7 @@ const OFFLINE = [
 ];
 const ONLINE = [
   "Find card (searching for new cards)",
-  "Scan the first time (it downloads the scanner)",
+  "Scan the first time (it downloads the scanner), and once after new cards are added to it",
   "Advance Finder without the card database, and downloading or updating it",
   "Card details, card text and legality of cards you haven't opened before",
   "New TCGplayer and Cardmarket prices, and the market price when you set a price",

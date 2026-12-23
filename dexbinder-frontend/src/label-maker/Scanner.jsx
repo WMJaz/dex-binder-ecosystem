@@ -731,6 +731,9 @@ export default function Scanner({ onResult, onCards }) {
         } catch (e) { note(tr, `Several-card search failed: ${e?.message || e}`); }
       }
       if (onCards && (cards.length >= 2 || files.length > 1)) {
+        // a photo chosen from Fit the card (Choose another): that one-card screen is done with
+        fit?.bitmap?.close?.();
+        setFit(null);
         step(tr, `${cards.length} card${cards.length === 1 ? "" : "s"} found: Check the cards`);
         publishReport(tr);
         setMulti({ photo: bitmap, at, start: cards.length ? cards : [startCorners(bitmap.width, bitmap.height)], known: null, label: files.length > 1 ? `photo ${at + 1} of ${files.length}` : "", kind: files.length > 1 ? `several cards · photo ${at + 1} of ${files.length}` : "several cards · chosen photo", origins: cards.length ? null : ["placed in the middle (no card found)"] });
