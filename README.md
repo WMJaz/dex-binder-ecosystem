@@ -59,12 +59,14 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   and of about the same size, in reading order. A chosen photo with two or more cards, or several photos chosen at
   once, opens Check the cards: a box on each card, each read on its own (picture, number, name, details). While any
   box is not sure every box shows its corner dots and a middle dot that moves the whole box; Scan all reads every box
-  again; Add box and Remove fix missed or extra boxes; two boxes on one card are flagged. View N results appears
-  only when every box is sure; several photos are checked one after another and shown together. On the live camera,
+  again; Add box and Remove fix missed or extra boxes; two boxes on one card are flagged. View N results is always the
+  big button (Scan all under it; boxes not read yet are read first); several photos are checked one after another
+  and shown together. On the live camera,
   two or more cards seen twice in a row get a box each (white while read, green with the name, amber when not sure);
   all sure opens the results, otherwise Capture Now opens Check the cards keeping what is known. Find card shows one
   tile per card (two copies are two tiles), each opened and added like a single scan, with an Added mark on its tile
-  after; one card checked this way opens like a single scan; one card at a time is unchanged A number read with its slash misread as "7" or "1"
+  after; a card that is not sure is marked so and opens its closest matches first (back to all results with one
+  button); one card checked this way opens like a single scan. Fit the card has the same middle dot to move its box A number read with its slash misread as "7" or "1"
   ("09070868") is put right only when a real card has that number and set size
 - `docs/scan/` the card scanner's picture index, downloaded the first time Scan is used (`scan.js`: the photo's picture is
   matched against it, the printed number such as "122/086" and the name at the top are read (Tesseract: English, and

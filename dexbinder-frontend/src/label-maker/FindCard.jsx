@@ -87,6 +87,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const [told, setTold] = useState([]); // new sets closed or shown in this window
   const [hits, setHits] = useState([]);
   const [addedSlots, setAddedSlots] = useState(() => new Set()); // several scanned cards: the tiles already added
+  const [many, setMany] = useState(null); // several scanned cards: { results, open: the not-sure card shown, or null }
   const chosenSlot = useRef(null); // the tile of several scanned cards that is open
   const [chosen, setChosen] = useState(null); // the tapped result
   const [pick, setPick] = useState(null); // its full details
@@ -240,6 +241,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   // The scanner's answer: one clear winner opens its PriceCharting page, otherwise the closest cards are listed
   const scanned = (matches, clear, read) => {
     const list = matches.map((m) => ({ id: m.id, lang: m.lang, name: m.name, en: m.en, localId: m.localId, image: m.image, setName: m.setName }));
+    setMany(null);
     setHits(list);
     if (clear) {
       setMessage("Found it. Check that the page is your card, or go back to see other matches.");
@@ -253,19 +255,39 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
 
   // Several cards scanned at once (Check the cards, View results): one tile per card (its best match; two copies are
   // two tiles), to open and add one by one like a single scan. A card added gets an Added mark on its tile.
+  const tileOf = (m, slot) => ({ id: m.id, lang: m.lang, name: m.name, en: m.en, localId: m.localId, image: m.image, setName: m.setName, slot });
   const scannedMany = (results) => {
-    const list = results
-      .map((r) => r?.matches?.[0])
-      .filter(Boolean)
-      .map((m, slot) => ({ id: m.id, lang: m.lang, name: m.name, en: m.en, localId: m.localId, image: m.image, setName: m.setName, slot }));
-    setHits(list);
+    const kept = results.filter((r) => r?.matches?.length);
+    setMany({ results: kept, open: null });
+    setHits(kept.map((r, slot) => tileOf(r.matches[0], slot)));
     setAddedSlots(new Set());
-    setMessage(`${list.length} cards scanned. Tap a card to check it and add it.`);
+    const unsure = kept.filter((r) => !r.clear).length;
+    setMessage(`${kept.length} cards scanned. Tap a card to check it and add it.${unsure ? ` ${unsure} not sure: tap it to pick from its closest matches.` : ""}`);
     return null;
+  };
+  // every scanned card again (from a not-sure card's matches, or after adding one)
+  const allResults = (m = many, note = "") => {
+    if (!m) return;
+    setMany({ ...m, open: null });
+    setHits(m.results.map((r, slot) => tileOf(r.matches[0], slot)));
+    if (note) setMessage(note);
+  };
+  // a tile: a sure card opens its page; a not-sure one shows its closest matches first, as after a single scan
+  const tapTile = (c) => {
+    const r = many && many.open === null && c.slot != null ? many.results[c.slot] : null;
+    if (r && !r.clear) {
+      setMany({ ...many, open: c.slot });
+      setHits(r.matches.map((m) => tileOf(m, c.slot)));
+      setMessage(`Not sure which one this is. ${r.read ? `Number read on the card: ${r.read}.` : "The card number couldn't be read."} Pick your card from the closest matches.`);
+      return;
+    }
+    choose(c, c.lang || lang);
   };
 
   const scanAgain = () => {
     pickNo.current++;
+    setMany(null);
+    setAddedSlots(new Set());
     setHits([]);
     setChosen(null);
     setPick(null);
@@ -298,12 +320,12 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     const entry = collect.add({ ...details, link: link.url || "" });
     setAdded({ name: entry.name, qty: entry.qty, version: versionName(entry.version) });
     // several scanned cards: back to their tiles, this one marked Added
-    if (scan && chosenSlot.current != null) {
+    if (scan && chosenSlot.current != null && many) {
       const done = new Set(addedSlots).add(chosenSlot.current);
       setAddedSlots(done);
       back();
-      const left = hits.filter((h) => !done.has(h.slot)).length;
-      setMessage(left ? `${left} card${left === 1 ? "" : "s"} left. Tap a card to check it and add it.` : "All the scanned cards are added. Scan another card, or tap Done.");
+      const left = many.results.filter((r, slot) => !done.has(slot)).length;
+      allResults(many, left ? `${left} card${left === 1 ? "" : "s"} left. Tap a card to check it and add it.` : "All the scanned cards are added. Scan another card, or tap Done.");
     } else if (scan) scanAgain();
     else back();
   };
@@ -481,9 +503,16 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             )}
           </div>
           {scan && hits.length > 0 && (
-            <Button type="button" variant="secondary" className={cn("h-10", viewing && "max-sm:hidden")} onClick={scanAgain}>
-              <Camera /> Scan another card
-            </Button>
+            <div className={cn("flex flex-wrap gap-2", viewing && "max-sm:hidden")}>
+              {many?.open != null && !viewing && (
+                <Button type="button" variant="outline" className="h-10" onClick={() => allResults(many, `${many.results.length} cards scanned. Tap a card to check it and add it.`)}>
+                  <ChevronLeft /> All {many.results.length} results
+                </Button>
+              )}
+              <Button type="button" variant="secondary" className="h-10" onClick={scanAgain}>
+                <Camera /> Scan another card
+              </Button>
+            </div>
           )}
           {viewing && (
             <Button type="button" variant="secondary" className="h-10 sm:hidden" onClick={back}>
@@ -513,7 +542,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             <button
               key={c.slot != null ? `${c.slot}-${c.id}` : c.id}
               type="button"
-              onClick={() => choose(c, c.lang || lang)}
+              onClick={() => tapTile(c)}
               className={cn(
                 "group flex flex-col items-center gap-1 rounded-lg border-2 border-transparent bg-muted p-1.5 text-center text-[11px] leading-tight outline-none transition duration-200",
                 "hover:-translate-y-1 hover:border-gold hover:shadow-lg hover:shadow-gold/30 focus-visible:border-gold active:scale-95 active:border-gold",
@@ -523,11 +552,13 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             >
               <span className="relative block w-full overflow-hidden rounded">
                 <CardPicture key={c.image} src={c.image} />
-                {c.slot != null && addedSlots.has(c.slot) && (
+                {c.slot != null && many?.open == null && (addedSlots.has(c.slot) ? (
                   <span className="absolute top-1 left-1 flex items-center gap-0.5 rounded-md bg-green-700 px-1.5 py-0.5 text-[10px] font-bold text-white">
                     <CircleCheck className="size-3" /> Added
                   </span>
-                )}
+                ) : many?.results[c.slot] && !many.results[c.slot].clear ? (
+                  <span className="absolute top-1 left-1 rounded-md bg-amber-600 px-1.5 py-0.5 text-[10px] font-bold text-white">Not sure</span>
+                ) : null)}
                 {/* phones have no hover: a small eye shows the card can be tapped */}
                 <span className="absolute right-1 bottom-1 hidden rounded-full bg-black/65 p-1 text-white [@media(hover:none)]:block">
                   <Eye className="size-3.5" />

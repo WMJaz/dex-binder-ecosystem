@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { ImageUp, List, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-// "Fit the card": a chosen photo with four corners the user can drag onto the card's corners before it is scanned.
+// "Fit the card": a chosen photo with four corners the user can drag onto the card's corners before it is scanned,
+// and a middle dot that moves the whole box (as on Check the cards).
 // photo: an ImageBitmap; start: four corners [[x, y] x 4] in the photo's pixels (top-left, top-right, bottom-right,
 // bottom-left); found: whether the corners came from the automatic outline.
 // onScan(corners, moved) scans with the fitted corners; onAnother opens the photo chooser; onCamera goes back.
@@ -17,7 +18,7 @@ export default function FitCard({ photo, start, found, unsure = false, onScan, o
   const canvas = useRef(null);
   const [corners, setCorners] = useState(() => start.map((p) => [...p]));
   const [moved, setMoved] = useState(false);
-  const drag = useRef(null); // { i, dx, dy, x, y } while a corner is held
+  const drag = useRef(null); // while a dot is held: { i: corner 0-3, dx, dy } or { i: "m", start, orig } for the middle
   const view = useRef(null); // where the photo sits in the box: { s, ox, oy, w, h }
   const [size, setSize] = useState(null);
 
@@ -91,10 +92,29 @@ export default function FitCard({ photo, start, found, unsure = false, onScan, o
       ctx.strokeStyle = "#ffffff";
       ctx.stroke();
     });
+    // the middle dot, with four-way arrows: drag it to move the whole box
+    const [mx, my] = [pts.reduce((a, p) => a + p[0], 0) / 4, pts.reduce((a, p) => a + p[1], 0) / 4];
+    ctx.beginPath();
+    ctx.arc(mx, my, drag.current?.i === "m" ? 16 : 14, 0, Math.PI * 2);
+    ctx.fillStyle = primary;
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+    ctx.beginPath();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      ctx.moveTo(mx, my);
+      ctx.lineTo(mx + dx * 8, my + dy * 8);
+      ctx.moveTo(mx + dx * 8 - dy * 3 - dx * 3, my + dy * 8 + dx * 3 - dy * 3);
+      ctx.lineTo(mx + dx * 8, my + dy * 8);
+      ctx.lineTo(mx + dx * 8 + dy * 3 - dx * 3, my + dy * 8 - dx * 3 - dy * 3);
+    }
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
 
     // the magnifier: the photo around the corner being dragged, away from the finger
     const d = drag.current;
-    if (d) {
+    if (d && d.i !== "m") {
       const [px, py] = pts[d.i];
       const lx = px < W / 2 ? W - LENS - 10 : LENS + 10;
       const ly = LENS + 10;
@@ -137,15 +157,20 @@ export default function FitCard({ photo, start, found, unsure = false, onScan, o
     const v = view.current;
     if (!v) return;
     const [x, y] = local(e);
+    // the middle dot first (it moves the whole box), then the nearest corner
+    const mid = [corners.reduce((a, p) => a + p[0], 0) / 4, corners.reduce((a, p) => a + p[1], 0) / 4];
     let best = -1, bestD = HIT;
+    if (Math.hypot(v.ox + mid[0] * v.s - x, v.oy + mid[1] * v.s - y) < HIT) { best = "m"; bestD = 0; }
     corners.forEach(([cx, cy], i) => {
       const dd = Math.hypot(v.ox + cx * v.s - x, v.oy + cy * v.s - y);
       if (dd < bestD) { bestD = dd; best = i; }
     });
-    if (best < 0) return;
+    if (best === -1) return;
     e.preventDefault();
     canvas.current.setPointerCapture?.(e.pointerId);
-    drag.current = { i: best, dx: v.ox + corners[best][0] * v.s - x, dy: v.oy + corners[best][1] * v.s - y };
+    drag.current = best === "m"
+      ? { i: "m", start: [(x - v.ox) / v.s, (y - v.oy) / v.s], orig: corners.map((p) => [...p]) }
+      : { i: best, dx: v.ox + corners[best][0] * v.s - x, dy: v.oy + corners[best][1] * v.s - y };
     draw();
   };
 
@@ -154,6 +179,15 @@ export default function FitCard({ photo, start, found, unsure = false, onScan, o
     if (!d || !v) return;
     e.preventDefault();
     const [x, y] = local(e);
+    if (d.i === "m") {
+      // the whole box, kept inside the photo
+      const xs = d.orig.map((p) => p[0]), ys = d.orig.map((p) => p[1]);
+      const ddx = Math.min(photo.width - Math.max(...xs), Math.max(-Math.min(...xs), (x - v.ox) / v.s - d.start[0]));
+      const ddy = Math.min(photo.height - Math.max(...ys), Math.max(-Math.min(...ys), (y - v.oy) / v.s - d.start[1]));
+      setCorners(d.orig.map(([px, py]) => [px + ddx, py + ddy]));
+      setMoved(true);
+      return;
+    }
     const px = Math.min(photo.width, Math.max(0, (x + d.dx - v.ox) / v.s));
     const py = Math.min(photo.height, Math.max(0, (y + d.dy - v.oy) / v.s));
     setCorners((c) => c.map((p, i) => (i === d.i ? [px, py] : p)));
@@ -184,10 +218,10 @@ export default function FitCard({ photo, start, found, unsure = false, onScan, o
         <p className="text-sm font-bold">{unsure ? "Not sure which card this is" : "Fit the card"}</p>
         <p className="text-xs text-muted-foreground">
           {unsure
-            ? "Drag the 4 corners onto the card's corners, then tap Scan to check again."
+            ? "Drag the 4 corners onto the card's corners (the middle dot moves the box), then tap Scan to check again."
             : found
-              ? "Card found. Check the 4 corners sit on the card's corners, then tap Scan."
-              : "Couldn't find the card's edges. Drag the 4 corners onto the card's corners, then tap Scan."}
+              ? "Card found. Check the 4 corners sit on the card's corners (the middle dot moves the box), then tap Scan."
+              : "Couldn't find the card's edges. Drag the middle dot onto the card, fit the 4 corners, then tap Scan."}
         </p>
       </div>
       {/* stacked like the camera screen: Scan big, the other choice as a light button under it */}

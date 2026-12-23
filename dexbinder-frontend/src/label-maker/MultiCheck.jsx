@@ -7,8 +7,9 @@ import { order, overlapping } from "./outline";
 // "Check the cards": several cards in one picture (a chosen photo, or the camera's picture after Capture Now), a box on
 // each. Every box is read on its own. While any box is not sure, every box shows its four corner dots (drag to fit
 // the card's corners) and a middle dot (drag to move the whole box); Scan all reads every box again. Add box puts a
-// new box in the middle for a card that was missed; Remove takes away the box picked. View results shows up only when
-// every box is sure: the cards go to the page, where each is checked and added on its own.
+// new box in the middle for a card that was missed; Remove takes away the box picked. View results (the big button,
+// always there) sends every box's cards to the page, sure or not: there each is checked and added on its own, and a
+// card that is not sure offers its closest matches. A box moved and not read yet is read first.
 //
 // photo: an ImageBitmap or canvas. start: the boxes, [[x, y] x 4] each, in the photo's pixels, in reading order.
 // known (optional): what is already known about each box ({ matches, clear, read }, or null to read it).
@@ -71,15 +72,17 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
     return () => ro?.disconnect();
   }, []);
 
-  // read the boxes given (all of them for Scan all), one after another, then flag two boxes on one card
+  // read the boxes given (all of them for Scan all), one after another, then flag two boxes on one card.
+  // Returns what was read, by box id.
   const readAll = async (ids) => {
-    if (!ids.length) return;
+    const got = {};
+    if (!ids.length) return got;
     setBusy(true);
     setSel(null);
     setMsg("");
     setBoxes((bs) => bs.map((b) => (ids.includes(b.id) ? { ...b, st: "waiting", result: null, why: "" } : b)));
     for (const [n, id] of ids.entries()) {
-      if (!alive.current) return;
+      if (!alive.current) return got;
       setProgress(ids.length > 1 ? `Reading card ${n + 1} of ${ids.length}…` : "Reading the card…");
       setBoxes((bs) => bs.map((b) => (b.id === id ? { ...b, st: "reading" } : b)));
       const b = boxesRef.current.find((x) => x.id === id);
@@ -89,7 +92,8 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
       } catch {
         result = null;
       }
-      if (!alive.current) return;
+      if (!alive.current) return got;
+      got[id] = result;
       setBoxes((bs) => bs.map((x) => (x.id === id ? { ...x, st: result?.clear ? "sure" : "unsure", result, why: result ? "" : "This box couldn't be read." } : x)));
     }
     setBoxes((bs) =>
@@ -100,6 +104,7 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
     );
     setProgress("");
     setBusy(false);
+    return got;
   };
 
   // first look: read every box not known yet
@@ -112,7 +117,7 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
     if (busy) return;
     const notSure = boxes.filter((b) => b.st !== "sure").length;
     if (!boxes.length) setMsg("No boxes. Tap Add box and drag it onto a card.");
-    else if (notSure) setMsg(`${notSure} not sure. Fit the dots on every card's corners, then tap Scan all.`);
+    else if (notSure) setMsg(`${notSure} not sure. Fit the dots on its corners and tap Scan all, or View results to pick it from its closest matches.`);
     else setMsg(`All ${boxes.length} sure.`);
   }, [busy, boxes]);
 
@@ -339,11 +344,15 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
     if (!boxes.length) return setMsg("Tap Add box and drag it onto a card first.");
     readAll(boxes.map((b) => b.id));
   };
-  const viewAll = () => {
+  const viewAll = async () => {
     if (busy) return;
     if (!boxes.length) return setMsg("There are no cards to show.");
-    if (boxes.some((b) => b.st !== "sure")) return setMsg("Set every box first: each one needs to be sure.");
-    onDone(boxes.map((b) => b.result));
+    // boxes moved or added and not read yet are read first
+    const got = await readAll(boxes.filter((b) => !b.result).map((b) => b.id));
+    if (!alive.current) return;
+    const results = boxesRef.current.map((b) => got[b.id] ?? b.result).filter((r) => r?.matches?.length);
+    if (!results.length) return setMsg("These boxes couldn't be read. Fit the dots on the cards and try again.");
+    onDone(results);
   };
 
   const allSure = boxes.length > 0 && boxes.every((b) => b.st === "sure");
@@ -399,15 +408,13 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
       </ul>
 
       <div className="flex flex-col gap-1">
-        {allSure ? (
-          <Button type="button" className="h-[60px] font-bold" onClick={viewAll} disabled={busy}>
-            <LayoutGrid /> {boxes.length === 1 ? "View result" : `View ${boxes.length} results`}
-          </Button>
-        ) : (
-          <Button type="button" className="h-[60px] font-bold" onClick={scanAll} disabled={busy}>
-            <ScanLine /> {busy ? progress : "Scan all"}
-          </Button>
-        )}
+        {/* View results is always the big button; Scan all (read every box again) under it */}
+        <Button type="button" className="h-[60px] font-bold" onClick={viewAll} disabled={busy || !boxes.length}>
+          <LayoutGrid /> {busy ? progress : boxes.length === 1 ? "View result" : `View ${boxes.length} results`}
+        </Button>
+        <Button type="button" variant="secondary" className="h-11 font-bold" onClick={scanAll} disabled={busy}>
+          <ScanLine /> Scan all
+        </Button>
         <div className="grid grid-cols-2 gap-1">
           <Button type="button" variant="ghost" className="h-10 font-bold text-primary hover:text-primary" onClick={addBox} disabled={busy}>
             <Plus /> Add box
