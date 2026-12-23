@@ -3,6 +3,7 @@ import { BookOpen, ChevronLeft, CircleCheck, Coins, DatabaseBackup, FolderOpen, 
 import { currencySign } from "./Currency";
 import { useCurrency } from "./rates";
 import { version } from "./version.json";
+import { setScanDebug, useScanDebug } from "./scandebug";
 import { cn } from "cn";
 import { TrainerFooter } from "./Trainer";
 import { useBackLayer } from "./back";
@@ -36,7 +37,7 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
         <div className="min-w-0">
           <p className="text-lg leading-tight font-extrabold">Dex-Binder App</p>
           <p className="text-xs text-muted-foreground">Slab labels, binders and your Dex</p>
-          <p className="text-[11px] font-semibold text-muted-foreground tabular-nums" aria-label={`Version ${version}`}>V {version}</p>
+          <VersionLine />
         </div>
       </div>
       <nav aria-label="Pages" className="space-y-0.5 px-2" data-tour="pages">
@@ -142,5 +143,25 @@ export function SideMenu({ open, onClose, children }) {
         </button>
       </div>
     </div>
+  );
+}
+
+// "V 1.0.0" under the app name. Tapping it five times (within a few seconds) turns the scanner debug report on or off.
+function VersionLine() {
+  const debug = useScanDebug();
+  const taps = useRef({ n: 0, at: 0 });
+  const tap = () => {
+    const now = Date.now();
+    taps.current = { n: now - taps.current.at < 1500 ? taps.current.n + 1 : 1, at: now };
+    if (taps.current.n >= 5) {
+      taps.current = { n: 0, at: 0 };
+      setScanDebug(!debug);
+    }
+  };
+  return (
+    <button type="button" onClick={tap} className="block text-left text-[11px] font-semibold text-muted-foreground tabular-nums" aria-label={`Version ${version}${debug ? ", scanner debug on" : ""}`}>
+      V {version}
+      {debug && <span className="ml-1 rounded bg-amber-200 px-1 text-amber-900 dark:bg-amber-800 dark:text-amber-50">Scanner debug on</span>}
+    </button>
   );
 }

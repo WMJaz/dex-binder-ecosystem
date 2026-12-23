@@ -12,6 +12,7 @@ import { CardTile, GrowingGrid } from "./Collection";
 import { Binder } from "./LoadingScreen";
 import { TYPES as TYPE_COLORS } from "./SortFilter";
 import Scanner from "./Scanner";
+import { ScanReport } from "./ScanReport";
 import { scannerStatus } from "./scan";
 import { englishName, loadSpecies } from "./japan";
 import {
@@ -503,6 +504,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
               </div>
             </div>
           )}
+          {scanned && <ScanReport />}
           {scanned && scanned.list.length > 0 && (
             <GrowingGrid items={scanned.list} resetKey={scanned.list.map((r) => r.key).join()}>
               {(r) => <CardTile key={r.key} card={{ ...r, set: codeFirst(r.setName, r.lang, r.setId), qty: 0 }} owned={owned.has(r.key)} onClick={() => open(r)} />}

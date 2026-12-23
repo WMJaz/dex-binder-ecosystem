@@ -43,6 +43,10 @@ A personal cert-lookup style app for ungraded Pokémon cards.
 - Version (`src/label-maker/version.json`, shown as "V 1.0.0" under the app name in the side menu and in the "new
   version" bar): raised with every update: the last number for fixes, the middle one for new features, the first for a
   big overhaul
+- Scanner debug mode (`scandebug.js`, `ScanReport.jsx`): tap the version in the side menu five times. After each scan
+  (live camera, a tap on Scan, or a chosen photo) a report shows above the results: the outline found (or the
+  fallback), the crops used, the raw text read and what it matched, every candidate with its score parts, picture
+  quality, live frames and step times. "Share report" saves it as one web page (pictures and JSON data inside)
 - `docs/scan/` the card scanner's picture index, downloaded the first time Scan is used (`scan.js`: the photo's picture is
   matched against it, the printed number such as "122/086" and the name at the top are read (Tesseract: English, and
   Japanese for names; the Japanese data, about 2 MB, comes in the background the first time Scan opens), and the

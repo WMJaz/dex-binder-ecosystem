@@ -124,13 +124,13 @@ async function prepare(onProgress) {
 
   // Looks for a card in a picture or video frame: its four corners in that source's own pixels, or null
   const small = document.createElement("canvas");
-  const find = (source, sw, sh) => {
+  const find = (source, sw, sh, info) => {
     const w = 320, h = Math.max(1, Math.round((320 * sh) / sw));
     small.width = w;
     small.height = h;
     const ctx = small.getContext("2d", { willReadFrequently: true });
     ctx.drawImage(source, 0, 0, sw, sh, 0, 0, w, h);
-    const q = findCard(cv, ctx.getImageData(0, 0, w, h).data, w, h);
+    const q = findCard(cv, ctx.getImageData(0, 0, w, h).data, w, h, info);
     return q && q.map(([x, y]) => [(x * sw) / w, (y * sh) / h]);
   };
 
@@ -160,7 +160,8 @@ async function prepare(onProgress) {
 
   // The collector numbers printed at the bottom of the card ("090/086"), read from a sharp, straightened copy.
   // Returns the text found, or "" when the number reader is not available.
-  const read = async (source, sw, sh, quad) => {
+  // info (optional, for the debug report): the strips it read, as pictures, and each strip's text
+  const read = async (source, sw, sh, quad, info) => {
     if (!reader) return "";
     const card = straighten(source, sw, sh, quad, 630, 880);
     const parts = [];
@@ -185,17 +186,19 @@ async function prepare(onProgress) {
       const span = Math.max(1, hi - lo);
       for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = ((d[i] - lo) * 255) / span;
       ctx.putImageData(img, 0, 0);
+      if (info) (info.strips ||= []).push(strip.toDataURL("image/jpeg", 0.8));
       try {
         parts.push((await reader.recognize(strip)).data.text.replace(/\s+/g, " ").trim());
       } catch {
         /* this strip could not be read */
       }
     }
+    if (info) info.parts = parts;
     return parts.join(" ");
   };
 
   // The card's name, read from the top of a straightened copy (English or Japanese). Returns the text, or "".
-  const readName = async (source, sw, sh, quad) => {
+  const readName = async (source, sw, sh, quad, info) => {
     const card = straighten(source, sw, sh, quad, 630, 880); // now: the picture may change while the reader starts
     const namer = await naming;
     if (!namer) return "";
@@ -218,6 +221,7 @@ async function prepare(onProgress) {
     const span = Math.max(1, hi - lo);
     for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = ((d[i] - lo) * 255) / span;
     ctx.putImageData(img, 0, 0);
+    if (info) info.band = band.toDataURL("image/jpeg", 0.8);
     try {
       return (await namer.recognize(band)).data.text.replace(/\s+/g, " ").trim();
     } catch {
@@ -545,7 +549,9 @@ export function makeVoter({ frames: window = 8, minFrames = 4, margin = 0.03 } =
           const hit = f.find((m) => m.key === b.m.key);
           sum += hit ? hit.score : floors[i];
         });
-        return { ...b.m, points: points[b.m.key], score: sum / frames.length + numberBoost(b.m, nums) + nameBoost(b.m, names) + pointsBoost(points[b.m.key]) };
+        // parts: how the score was made (the debug report shows them)
+        const parts = { pic: sum / frames.length, num: numberBoost(b.m, nums), name: nameBoost(b.m, names), det: pointsBoost(points[b.m.key]) };
+        return { ...b.m, points: points[b.m.key], parts, score: parts.pic + parts.num + parts.name + parts.det };
       });
       return list.sort((a, b) => b.score - a.score);
     },

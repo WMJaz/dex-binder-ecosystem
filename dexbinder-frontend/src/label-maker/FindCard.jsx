@@ -11,6 +11,7 @@ import { SetLine } from "./SetArt";
 import { withCode } from "./setcodes";
 import { japaneseURL } from "./japan";
 import Scanner from "./Scanner";
+import { ScanReport } from "./ScanReport";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices } from "./MarketPrices";
 import { CardText, LegalTags, useCardText } from "./CardText";
@@ -484,6 +485,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             viewing ? "flex shrink-0 overflow-x-auto max-sm:hidden" : "grid min-h-0 flex-1 grid-cols-3 content-start overflow-y-auto sm:grid-cols-5 md:grid-cols-6"
           )}
         >
+          {scan && !viewing && <ScanReport className="col-span-full" />}
           {hits.map((c) => (
             <button
               key={c.id}

@@ -27,7 +27,8 @@ const convex = (q) => {
   return s.every((v) => v === s[0] && v !== 0);
 };
 
-export function findCard(cv, rgba, width, height) {
+// info (optional, for the scanner debug report): which map found the card, its shape and size, how many shapes passed
+export function findCard(cv, rgba, width, height, info) {
   const garbage = [];
   const keep = (m) => (garbage.push(m), m);
   try {
@@ -78,8 +79,10 @@ export function findCard(cv, rgba, width, height) {
     maps.push(satMask);
 
     const frame = width * height;
+    const NAMES = ["edges", "faint edges", "brightness", "brightness, inverted", "colour"];
     let best = null;
-    for (const map of maps) {
+    let passed = 0;
+    for (const [mi, map] of maps.entries()) {
       const work = keep(map.clone());
       const contours = keep(new cv.MatVector());
       const hierarchy = keep(new cv.Mat());
@@ -113,9 +116,11 @@ export function findCard(cv, rgba, width, height) {
         // the shape should not touch the picture's edge (that is the table or the hand, not a whole card)
         if (q.some((p) => p[0] < 2 || p[1] < 2 || p[0] > width - 3 || p[1] > height - 3)) continue;
         const score = quadArea * (1 - Math.min(1, Math.abs(ratio - RATIO) * 9));
-        if (!best || score > best.score) best = { score, q };
+        passed++;
+        if (!best || score > best.score) best = { score, q, method: NAMES[mi] || `map ${mi}`, ratio, share: quadArea / frame };
       }
     }
+    if (info) Object.assign(info, best ? { method: best.method, ratio: best.ratio, share: best.share, shapes: passed } : { shapes: passed });
     return best ? best.q : null;
   } finally {
     garbage.forEach((m) => m.delete && m.delete());

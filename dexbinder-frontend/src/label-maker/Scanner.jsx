@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { cropToCanvas, getScanner, isClear, makeVoter, numbersIn, numberText, scannerStatus } from "./scan";
 import { Binder, TabLoading } from "./LoadingScreen";
+import { candidateRows, clearReport, decisionOf, newTrace, note, outlinePicture, publishReport, snapshot, step } from "./scandebug";
 
 const CARD = 63 / 88; // a card is 63 mm wide and 88 mm tall
 const MESSAGE = {
@@ -29,6 +30,9 @@ function friendly(e, during) {
 // Checks whether the scanner is downloaded (it downloads it if not), then shows the camera.
 // onResult(matches, clear, read) is called with the closest cards, best first, and the card number read from the
 // card ("122/086", or "" when none could be read).
+// Quality numbers for the debug report: sharpness (higher is sharper), glare (share of washed-out pixels)
+const roundQuality = (q) => ({ sharp: Math.round(q.sharp), glare: Math.round(q.glare * 1000) / 1000 });
+
 export default function Scanner({ onResult }) {
   const [phase, setPhase] = useState("checking"); // checking | downloading | starting | ready | looking | error
   const [progress, setProgress] = useState(null);
@@ -39,6 +43,8 @@ export default function Scanner({ onResult }) {
   const [photo, setPhoto] = useState(false); // a photo is being read: the camera is closed and a loading screen shows
   const [hint, setHint] = useState("");
   const busy = useRef(false);
+  const liveFrames = useRef([]); // the debug report's log of live frames
+  useEffect(() => clearReport(), []); // a new scan: the last report goes
   const [stage, setStageState] = useState("looking"); // looking | detected | scanning | matched
   const [found, setFound] = useState("");
   const stageRef = useRef("looking");
@@ -140,21 +146,35 @@ export default function Scanner({ onResult }) {
   // photo shares with each candidate's real picture (that needs internet). Either check is skipped if it cannot run.
   // The number and the name also bring in the cards printed with them that the picture alone missed (gold cards
   // look alike to it).
-  const refine = async (matches, source, sw, sh, quad) => {
+  // tr: the debug report's trace (scandebug.js), or null
+  const refine = async (matches, source, sw, sh, quad, tr) => {
     const v = makeVoter();
     let extra = [];
     let names = [];
+    const numberInfo = tr ? {} : undefined;
+    const nameInfo = tr ? {} : undefined;
+    if (!scanner.current.canRead) note(tr, "The number reader isn't available (not downloaded, or it failed to start).");
     const [text, points, extraPoints] = await Promise.all([
-      scanner.current.canRead ? scanner.current.read(source, sw, sh, quad).catch(() => "") : "",
-      scanner.current.canReadNames ? scanner.current.readName(source, sw, sh, quad).catch(() => "") : "",
+      scanner.current.canRead ? scanner.current.read(source, sw, sh, quad, numberInfo).catch(() => "") : "",
+      scanner.current.canReadNames ? scanner.current.readName(source, sw, sh, quad, nameInfo).catch(() => "") : "",
       scanner.current.verify(source, sw, sh, quad, matches).catch(() => ({})),
     ]).then(async ([t, nameText, p]) => {
+      step(tr, "number, name and details read");
       names = nameText ? scanner.current.namesIn(nameText) : [];
       window.__dexScanName = { text: nameText, names }; // for checking by hand
+      if (tr) {
+        tr.reads = { numberText: t, numberParts: numberInfo.parts, numbers: numbersIn(t), nameText, names };
+        tr.images.numberStrips = numberInfo.strips || [];
+        tr.images.nameBand = nameInfo.band || "";
+        if (scanner.current.canRead && !nameInfo.band) note(tr, "The name reader isn't ready yet (its Japanese data may still be downloading).");
+      }
       if (!t && !names.length) return [t, p, {}];
       const missing = scanner.current.toBring(numbersIn(t), names).filter((key) => !matches.some((m) => m.key === key));
+      if (tr) tr.brought = missing;
       extra = scanner.current.scoreLast(missing);
-      return [t, p, extra.length ? await scanner.current.verify(source, sw, sh, quad, extra).catch(() => ({})) : {}];
+      const more = extra.length ? await scanner.current.verify(source, sw, sh, quad, extra).catch(() => ({})) : {};
+      step(tr, "brought-in cards checked");
+      return [t, p, more];
     });
     v.add([...matches, ...extra]);
     if (text) v.setNumbers(numbersIn(text));
@@ -162,19 +182,26 @@ export default function Scanner({ onResult }) {
     v.setPoints({ ...points, ...extraPoints });
     const list = v.verdict({ minFrames: 1 }).list;
     window.__dexScanLast = { text, list: list.map((m) => [m.key, +m.score.toFixed(3), m.points]) }; // for checking by hand
+    if (tr) tr.candidates = candidateRows(v.ranking(), { byNumber: scanner.current.withNumber(numbersIn(text)), byName: tr.brought.filter((k) => !scanner.current.withNumber(numbersIn(text)).includes(k)) });
     return { list, read: numberText(text) };
   };
 
   // one picture (a tap on Scan, or a chosen photo): its closest cards, checked as above
-  const look = async (canvas, reading) => {
+  const look = async (canvas, reading, tr = null) => {
     busy.current = true;
     setWorking(true);
     setPhase("looking");
     setStage("scanning");
     try {
       let matches = await scanner.current.identify(canvas);
+      step(tr, "picture matched");
       let read = "";
-      if (reading) ({ list: matches, read } = await refine(matches, reading.source, reading.sw, reading.sh, reading.quad));
+      if (reading) ({ list: matches, read } = await refine(matches, reading.source, reading.sw, reading.sh, reading.quad, tr));
+      if (tr) {
+        if (!reading) tr.candidates = candidateRows(matches);
+        tr.decision = decisionOf(matches, isClear(matches));
+        publishReport(tr);
+      }
       if (alive.current) onResult(matches, isClear(matches), read);
     } catch (e) {
       if (!alive.current) return;
@@ -191,7 +218,19 @@ export default function Scanner({ onResult }) {
   const snap = () => {
     const canvas = cardCrop();
     const g = geometry();
-    if (canvas && g && !busy.current) look(canvas, { source: video.current, sw: g.vw, sh: g.vh, quad: currentQuad(g) });
+    if (!canvas || !g || busy.current) return;
+    const quad = currentQuad(g);
+    const tr = newTrace("tap on Scan");
+    if (tr) {
+      const found = Boolean(outline.current.video);
+      tr.outline = { found, size: [g.vw, g.vh], ...(found ? {} : { method: "guide frame" }) };
+      tr.images.seen = outlinePicture(video.current, g.vw, g.vh, quad, found);
+      tr.images.card = snapshot(canvas, 224);
+      try { tr.quality = roundQuality(scanner.current.quality(canvas)); } catch { /* no quality */ }
+      tr.frames = liveFrames.current.slice();
+      step(tr, "picture taken");
+    }
+    look(canvas, { source: video.current, sw: g.vw, sh: g.vh, quad }, tr);
   };
 
   // The picture on top of the camera: corner marks that sit on the card when it is found (and on the guide frame
@@ -279,6 +318,12 @@ export default function Scanner({ onResult }) {
     stageRef.current = "looking";
 
     const voter = makeVoter();
+    const tr = newTrace("live camera"); // the debug report (scandebug.js), or null
+    liveFrames.current = [];
+    let lastCrop = null;
+    let lastStraight = false;
+    let lastQuality = null;
+    let brought = { byNumber: [], byName: [] };
     let include = []; // cards printed with the number read from this card: listed in every frame from then on
     let read = ""; // that number, as printed
     let checking = "idle"; // the number and detail checks: idle | running | done
@@ -294,6 +339,19 @@ export default function Scanner({ onResult }) {
       stop = true;
       setStage("matched");
       setFound(v.list[0].en || v.list[0].name);
+      if (tr) {
+        const g = geometry();
+        const quad = g && currentQuad(g);
+        tr.outline = { ...(tr.outline || {}), found: lastStraight, size: g ? [g.vw, g.vh] : null };
+        if (g) tr.images.seen = outlinePicture(video.current, g.vw, g.vh, quad, lastStraight);
+        if (lastCrop) tr.images.card = snapshot(lastCrop, 224);
+        tr.quality = lastQuality;
+        tr.candidates = candidateRows(voter.ranking(), brought);
+        tr.decision = { ...decisionOf(v.list, true), frames: voter.count };
+        tr.frames = liveFrames.current.slice();
+        step(tr, "decided");
+        publishReport(tr);
+      }
       timer = setTimeout(() => alive.current && onResult(v.list, true, read), 900);
       return true;
     };
@@ -309,21 +367,32 @@ export default function Scanner({ onResult }) {
       checkStarted = Date.now();
       rounds++;
       const quad = currentQuad(g);
+      const numberInfo = tr ? {} : undefined;
+      const nameInfo = tr ? {} : undefined;
       Promise.all([
         needNumbers
           ? Promise.all([
-              scanner.current.read(video.current, g.vw, g.vh, quad).catch(() => ""),
-              scanner.current.canReadNames ? scanner.current.readName(video.current, g.vw, g.vh, quad).catch(() => "") : "",
+              scanner.current.read(video.current, g.vw, g.vh, quad, numberInfo).catch(() => ""),
+              scanner.current.canReadNames ? scanner.current.readName(video.current, g.vw, g.vh, quad, nameInfo).catch(() => "") : "",
             ])
               .then(([t, nameText]) => {
                 const nums = numbersIn(t);
                 const names = nameText ? scanner.current.namesIn(nameText) : [];
+                if (tr) {
+                  tr.reads = { numberText: t, numberParts: numberInfo.parts, numbers: nums, nameText, names };
+                  tr.images.numberStrips = numberInfo.strips || [];
+                  tr.images.nameBand = nameInfo.band || "";
+                  step(tr, "number and name read");
+                }
                 voter.setNumbers(nums);
                 voter.setNames(names);
                 read = numberText(t);
                 // the cards with that number or name join the vote (gold cards look alike: the picture may have
                 // missed them), and their real pictures are checked too
                 include = scanner.current.toBring(nums, names);
+                const byNumber = scanner.current.withNumber(nums);
+                brought = { byNumber, byName: include.filter((k) => !byNumber.includes(k)) };
+                if (tr) tr.brought = include.slice();
                 const extra = scanner.current.scoreLast(include.filter((key) => !seen.has(key) && !cands.some((c) => c.key === key)));
                 if (extra.length) voter.addTo(extra);
                 return extra.length ? scanner.current.verify(video.current, g.vw, g.vh, quad, extra).then((p) => voter.setPoints(p)) : null;
@@ -338,27 +407,39 @@ export default function Scanner({ onResult }) {
     };
 
     // is this frame good enough to judge? Blurred (moving) and glared frames are skipped
+    // (returns "" when usable, else why not)
     const usable = (crop) => {
       try {
         const q = scanner.current.quality(crop);
-        if (q.glare > 0.18) { setHint("Too much glare. Tilt the card a little."); return false; }
+        lastQuality = roundQuality(q);
+        if (q.glare > 0.18) { setHint("Too much glare. Tilt the card a little."); return "skipped: glare"; }
         const best = Math.max(0, ...sharpness);
         sharpness.push(q.sharp);
         if (sharpness.length > 10) sharpness.shift();
-        if (sharpness.length >= 3 && q.sharp < best * 0.5) { setHint("Hold the card steady so the picture is sharp."); return false; }
+        if (sharpness.length >= 3 && q.sharp < best * 0.5) { setHint("Hold the card steady so the picture is sharp."); return "skipped: blurred"; }
         setHint("");
       } catch { /* judge it anyway */ }
-      return true;
+      return "";
+    };
+    // the debug report keeps the last 20 frames
+    const logFrame = (f) => {
+      if (!tr) return;
+      liveFrames.current.push({ t: Math.round(performance.now() - tr.t0), ...f });
+      if (liveFrames.current.length > 20) liveFrames.current.shift();
     };
 
     const recognise = async (crop, straightened, g) => {
       busy.current = true;
       try {
-        if (!usable(crop)) return;
+        const why = usable(crop);
+        if (why) return logFrame({ outline: straightened, used: why });
+        lastCrop = crop;
+        lastStraight = straightened;
         const matches = await scanner.current.identify(crop, 12, include);
         if (stop) return;
+        logFrame({ outline: straightened, used: "used", top: matches[0] ? `${matches[0].name} ${matches[0].setName} #${matches[0].localId} (${matches[0].score.toFixed(3)})` : "" });
         voter.add(matches);
-        if (voter.count === 1) { checking = "idle"; rounds = 0; include = []; read = ""; } // a new card
+        if (voter.count === 1) { checking = "idle"; rounds = 0; include = []; read = ""; brought = { byNumber: [], byName: [] }; if (tr) { tr.reads = {}; tr.brought = []; } } // a new card
         if (voter.count >= 3) startChecking(g);
         const done = decide();
         useFrame = straightened && !done && !voter.verdict().clear;
@@ -374,7 +455,9 @@ export default function Scanner({ onResult }) {
       const g = geometry();
       if (g) {
         let quad = null;
-        try { quad = scanner.current.find(video.current, g.vw, g.vh); } catch { /* no outline this time */ }
+        const finfo = tr ? {} : undefined;
+        try { quad = scanner.current.find(video.current, g.vw, g.vh, finfo); } catch { /* no outline this time */ }
+        if (quad && tr) tr.outline = { ...finfo };
         if (quad) {
           missed = 0;
           const moved = previous ? quad.reduce((m, p, i) => m + Math.hypot(p[0] - previous[i][0], p[1] - previous[i][1]), 0) / 4 / g.vw : 1;
@@ -425,13 +508,17 @@ export default function Scanner({ onResult }) {
     stopCamera();
     setCameraOn(false);
     try {
+      const tr = newTrace("chosen photo");
       const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+      step(tr, "photo opened");
       let crop = null;
       let quad = null;
+      const info = {};
       try {
-        quad = scanner.current.find(bitmap, bitmap.width, bitmap.height);
+        quad = scanner.current.find(bitmap, bitmap.width, bitmap.height, info);
         if (quad) crop = scanner.current.straighten(bitmap, bitmap.width, bitmap.height, quad);
-      } catch { /* use the middle of the photo */ }
+      } catch (e) { note(tr, `Outline search failed: ${e?.message || e}`); /* use the middle of the photo */ }
+      const found = Boolean(crop);
       if (!crop) {
         let sh = bitmap.height, sw = sh * CARD; // the whole picture, so the number at the card's bottom edge is kept
         if (sw > bitmap.width) { sw = bitmap.width; sh = sw / CARD; }
@@ -439,7 +526,14 @@ export default function Scanner({ onResult }) {
         crop = cropToCanvas(bitmap, x, y, sw, sh);
         quad = [[x, y], [x + sw, y], [x + sw, y + sh], [x, y + sh]];
       }
-      look(crop, { source: bitmap, sw: bitmap.width, sh: bitmap.height, quad });
+      if (tr) {
+        tr.outline = { found, size: [bitmap.width, bitmap.height], ...info, ...(found ? {} : { method: "middle of the photo" }) };
+        tr.images.seen = outlinePicture(bitmap, bitmap.width, bitmap.height, quad, found);
+        tr.images.card = snapshot(crop, 224);
+        try { tr.quality = roundQuality(scanner.current.quality(crop)); } catch { /* no quality */ }
+        step(tr, found ? "card found and straightened" : "no card outline: the middle of the photo is used");
+      }
+      look(crop, { source: bitmap, sw: bitmap.width, sh: bitmap.height, quad }, tr);
     } catch {
       setHint(friendly(null, "photo").text);
       setPhoto(false);
