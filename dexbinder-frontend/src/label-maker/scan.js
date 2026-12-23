@@ -377,6 +377,9 @@ async function prepare(onProgress) {
     },
     // The cards printed with a number read from the card ("122/086": number 122 in an 86-card set), as keys
     withNumber: (nums) => cardsWithNumber(meta.cards, nums).map((k) => `${meta.cards[k][0]}:${meta.cards[k][1]}`),
+    // The numbers a text read at the bottom of a card holds, with a slash misread as 7 or 1 put right when a real card
+    // has the result
+    numbers: (text) => checkedNumbers(meta.cards, numbersIn(text)),
     // The names a text read at the top of a card holds: [{ core, sim }]
     namesIn: (text) => namesIn(text, cores.keys()),
     // The cards to bring into the vote for what was read: every card with the number (and set size), then the cards
@@ -454,15 +457,45 @@ export function namesIn(text, cores) {
     .slice(0, 6);
 }
 
-// The first card number in a text, as printed: "122/086", or ""
-export const numberText = (text) => (String(text || "").match(/\d{1,3}\s*\/\s*\d{2,3}/)?.[0] || "").replace(/\s+/g, "");
+// The first card number in a text, as printed: "122/086", or "". nums (optional): what scanner.numbers made of it,
+// for a number put right ("090/086")
+export const numberText = (text, nums) => {
+  const printed = (String(text || "").match(/\d{1,3}\s*\/\s*\d{2,3}/)?.[0] || "").replace(/\s+/g, "");
+  if (printed || !nums?.fromLoose) return printed;
+  const [a, b] = nums.pairs[0];
+  return `${String(a).padStart(3, "0")}/${String(b).padStart(3, "0")}`;
+};
 
 // Which card numbers does a text hold? "090/086" gives a number and a set size; lone numbers are weak hints.
+// loose: pairs that may hide in a run of digits whose slash was read as 7 or 1 ("0907086" is "090/086"); they only
+// count once a real card has that number and set size (scanner.numbers).
 export function numbersIn(text) {
-  const pairs = [], weak = new Set();
+  const pairs = [], weak = new Set(), loose = [];
+  text = String(text || "");
   for (const m of text.matchAll(/(\d{1,3})\s*\/\s*(\d{2,3})/g)) pairs.push([parseInt(m[1], 10), parseInt(m[2], 10)]);
   for (const m of text.matchAll(/\d{1,3}/g)) weak.add(parseInt(m[0], 10));
-  return { pairs, weak };
+  for (const m of text.matchAll(/\d{5,8}/g)) {
+    const run = m[0];
+    for (let i = 1; i < run.length - 2; i++) {
+      if (run[i] !== "7" && run[i] !== "1") continue;
+      // the number: up to 3 digits before; the set size: the next 2 or 3 digits (more may follow, read from the star)
+      for (const start of [Math.max(0, i - 3), Math.max(0, i - 2), Math.max(0, i - 1)]) {
+        const n = run.slice(start, i);
+        for (const len of [3, 2]) {
+          const b = run.slice(i + 1, i + 1 + len);
+          if (n && b.length === len) loose.push([parseInt(n, 10), parseInt(b, 10)]);
+        }
+      }
+    }
+  }
+  return { pairs, weak, loose };
+}
+
+// The loose pairs that real cards have, added to the pairs (rows: the scanner's card list)
+export function checkedNumbers(rows, nums) {
+  if (!nums?.loose?.length || nums.pairs.length) return nums;
+  const real = nums.loose.filter(([a, b]) => b > 0 && rows.some((c) => c[7] === b && parseInt(String(c[5]).match(/\d+/)?.[0] ?? "-1", 10) === a));
+  return real.length ? { ...nums, pairs: real, fromLoose: true } : nums;
 }
 
 // The cards (their places in the list) whose printed number and set size are both what was read: "122/086" is number

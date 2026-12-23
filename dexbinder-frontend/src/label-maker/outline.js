@@ -7,8 +7,9 @@ const RATIO = 63 / 88; // width / height of a card
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-// puts the corners in order, starting so that the first edge is a short side
-function order(pts) {
+// puts the corners in order, starting so that the first edge is a short side. q.rotated: the shape was wider than
+// tall and has been turned upright (a card held sideways, or a box inside a card)
+export function order(pts) {
   const cx = pts.reduce((s, p) => s + p[0], 0) / 4;
   const cy = pts.reduce((s, p) => s + p[1], 0) / 4;
   const sorted = [...pts].sort((a, b) => Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx)); // clockwise on screen
@@ -17,7 +18,12 @@ function order(pts) {
   for (let i = 1; i < 4; i++) if (sorted[i][0] + sorted[i][1] < sorted[start][0] + sorted[start][1]) start = i;
   let q = [0, 1, 2, 3].map((i) => sorted[(start + i) % 4]);
   // a card held sideways: turn it so the first edge is the short one
-  if (dist(q[0], q[1]) > dist(q[1], q[2])) q = [q[1], q[2], q[3], q[0]];
+  let rotated = false;
+  if (dist(q[0], q[1]) > dist(q[1], q[2])) {
+    q = [q[1], q[2], q[3], q[0]];
+    rotated = true;
+  }
+  q.rotated = rotated;
   return q;
 }
 
@@ -57,6 +63,25 @@ export function findCard(cv, rgba, width, height, info) {
     };
     edge(Math.max(20, Math.round(median * 0.5)), Math.max(60, Math.round(median * 1.3)), false);
     edge(15, 45, true); // faint edges, such as a silver border on a light table
+    // smoothed first: a median blur wipes out holo sparkle and the print inside the card, so the card's own edge
+    // stays (gold and full-art cards, cards in slabs); closed with a bigger brush to bridge the gaps
+    const plain = keep(new cv.Mat());
+    cv.cvtColor(src, plain, cv.COLOR_RGBA2GRAY);
+    cv.medianBlur(plain, plain, 7);
+    const smoothed = (from, lo, hi, size) => {
+      const e = keep(new cv.Mat());
+      cv.Canny(from, e, lo, hi);
+      cv.dilate(e, e, kernel3);
+      cv.morphologyEx(e, e, cv.MORPH_CLOSE, keep(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(size, size))));
+      maps.push(e);
+    };
+    smoothed(plain, 40, 120, 9);
+    smoothed(plain, 40, 120, 13);
+    // and lightly smoothed, with thresholds that follow the picture's brightness (a clean card on a busy background)
+    const light = keep(new cv.Mat());
+    cv.cvtColor(src, light, cv.COLOR_RGBA2GRAY);
+    cv.medianBlur(light, light, 5);
+    smoothed(light, Math.max(20, Math.round(median * 0.5)), Math.max(60, Math.round(median * 1.3)), 9);
     // the card against the table by brightness: dark card on light table, or the other way round
     const otsu = keep(new cv.Mat());
     cv.threshold(gray, otsu, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
@@ -79,7 +104,7 @@ export function findCard(cv, rgba, width, height, info) {
     maps.push(satMask);
 
     const frame = width * height;
-    const NAMES = ["edges", "faint edges", "brightness", "brightness, inverted", "colour"];
+    const NAMES = ["edges", "faint edges", "smoothed edges", "smoothed edges, wide", "lightly smoothed edges", "brightness", "brightness, inverted", "colour"];
     let best = null;
     let passed = 0;
     for (const [mi, map] of maps.entries()) {
@@ -115,13 +140,16 @@ export function findCard(cv, rgba, width, height, info) {
         if (area / quadArea < 0.82) continue; // a card is a clean rectangle, so the shape should fill its four corners
         // the shape should not touch the picture's edge (that is the table or the hand, not a whole card)
         if (q.some((p) => p[0] < 2 || p[1] < 2 || p[0] > width - 3 || p[1] > height - 3)) continue;
-        const score = quadArea * (1 - Math.min(1, Math.abs(ratio - RATIO) * 9));
+        // a shape that had to be turned upright and is small in the picture is a box inside a card (the attack or art
+        // box), not a card held sideways
+        if (q.rotated && quadArea < frame * 0.35) continue;
+        const score = quadArea * (1 - Math.min(1, Math.abs(ratio - RATIO) * 9)) * (q.rotated ? 0.6 : 1);
         passed++;
-        if (!best || score > best.score) best = { score, q, method: NAMES[mi] || `map ${mi}`, ratio, share: quadArea / frame };
+        if (!best || score > best.score) best = { score, q, method: NAMES[mi] || `map ${mi}`, ratio, share: quadArea / frame, rotated: q.rotated };
       }
     }
-    if (info) Object.assign(info, best ? { method: best.method, ratio: best.ratio, share: best.share, shapes: passed } : { shapes: passed });
-    return best ? best.q : null;
+    if (info) Object.assign(info, best ? { method: best.method, ratio: best.ratio, share: best.share, rotated: best.rotated, shapes: passed } : { shapes: passed });
+    return best ? best.q.map(([x, y]) => [x, y]) : null;
   } finally {
     garbage.forEach((m) => m.delete && m.delete());
   }

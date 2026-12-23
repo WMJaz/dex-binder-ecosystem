@@ -31,10 +31,19 @@ export function ScanReport({ className }) {
 
       <Part title="1 · What it saw">
         <div className="grid grid-cols-2 gap-2">
-          {tr.images.seen ? <img src={tr.images.seen} alt="The picture with the shape the scanner used" className="w-full rounded border" /> : <p>—</p>}
+          <div className="space-y-1">
+            {tr.images.seen ? <img src={tr.images.seen} alt="The picture with the shape the scanner used" className="w-full rounded border" /> : <p>—</p>}
+            {tr.images.auto && (
+              <>
+                <p className="text-muted-foreground">Before you moved the corners:</p>
+                <img src={tr.images.auto} alt="The picture with the corners as first placed" className="w-full rounded border" />
+              </>
+            )}
+          </div>
           <p className="leading-relaxed">
             Outline: <b className={o.found ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}>{o.found ? "found" : "not found"}</b>
             {o.method && ` (${o.method})`}
+            {o.fitted && <><br />Fit the card: {o.fitted}</>}
             <br />
             Shape {o.ratio ? o.ratio.toFixed(2) : "—"} (card 0.72)
             {o.share ? <><br />{Math.round(o.share * 100)}% of the picture</> : null}

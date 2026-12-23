@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, CheckCircle2, ImageUp, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
-import { cropToCanvas, getScanner, isClear, makeVoter, numbersIn, numberText, scannerStatus } from "./scan";
+import { cropToCanvas, getScanner, isClear, makeVoter, numberText, scannerStatus } from "./scan";
 import { Binder, TabLoading } from "./LoadingScreen";
+import FitCard, { startCorners } from "./FitCard";
+import { order } from "./outline";
 import { candidateRows, clearReport, decisionOf, newTrace, note, outlinePicture, publishReport, snapshot, step } from "./scandebug";
 
 const CARD = 63 / 88; // a card is 63 mm wide and 88 mm tall
@@ -41,6 +43,7 @@ export default function Scanner({ onResult }) {
   const [cameraOn, setCameraOn] = useState(false);
   const [working, setWorking] = useState(false); // Scan or Choose a photo was pressed: both buttons wait until it is done
   const [photo, setPhoto] = useState(false); // a photo is being read: the camera is closed and a loading screen shows
+  const [fit, setFit] = useState(null); // a chosen photo waiting on the Fit the card screen: { bitmap, quad, found, info, tr }
   const [hint, setHint] = useState("");
   const busy = useRef(false);
   const liveFrames = useRef([]); // the debug report's log of live frames
@@ -92,7 +95,7 @@ export default function Scanner({ onResult }) {
 
   // the camera starts once the scanner is ready
   useEffect(() => {
-    if (phase !== "ready" || photo || stream.current) return;
+    if (phase !== "ready" || photo || fit || stream.current) return;
     if (!navigator.mediaDevices?.getUserMedia) return setCameraNote("This browser cannot open the camera here. Choose a photo instead.");
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
@@ -108,7 +111,7 @@ export default function Scanner({ onResult }) {
         setCameraOn(true);
       })
       .catch(() => alive.current && setCameraNote("The camera is not available or was not allowed. Choose a photo instead."));
-  }, [phase, photo]);
+  }, [phase, photo, fit]);
 
   // Where the video sits in its box (it fills the box, so some of it is cut off), and the card-shaped guide frame
   const geometry = () => {
@@ -163,13 +166,13 @@ export default function Scanner({ onResult }) {
       names = nameText ? scanner.current.namesIn(nameText) : [];
       window.__dexScanName = { text: nameText, names }; // for checking by hand
       if (tr) {
-        tr.reads = { numberText: t, numberParts: numberInfo.parts, numbers: numbersIn(t), nameText, names };
+        tr.reads = { numberText: t, numberParts: numberInfo.parts, numbers: scanner.current.numbers(t), nameText, names };
         tr.images.numberStrips = numberInfo.strips || [];
         tr.images.nameBand = nameInfo.band || "";
         if (scanner.current.canRead && !nameInfo.band) note(tr, "The name reader isn't ready yet (its Japanese data may still be downloading).");
       }
       if (!t && !names.length) return [t, p, {}];
-      const missing = scanner.current.toBring(numbersIn(t), names).filter((key) => !matches.some((m) => m.key === key));
+      const missing = scanner.current.toBring(scanner.current.numbers(t), names).filter((key) => !matches.some((m) => m.key === key));
       if (tr) tr.brought = missing;
       extra = scanner.current.scoreLast(missing);
       const more = extra.length ? await scanner.current.verify(source, sw, sh, quad, extra).catch(() => ({})) : {};
@@ -177,13 +180,13 @@ export default function Scanner({ onResult }) {
       return [t, p, more];
     });
     v.add([...matches, ...extra]);
-    if (text) v.setNumbers(numbersIn(text));
+    if (text) v.setNumbers(scanner.current.numbers(text));
     v.setNames(names);
     v.setPoints({ ...points, ...extraPoints });
     const list = v.verdict({ minFrames: 1 }).list;
     window.__dexScanLast = { text, list: list.map((m) => [m.key, +m.score.toFixed(3), m.points]) }; // for checking by hand
-    if (tr) tr.candidates = candidateRows(v.ranking(), { byNumber: scanner.current.withNumber(numbersIn(text)), byName: tr.brought.filter((k) => !scanner.current.withNumber(numbersIn(text)).includes(k)) });
-    return { list, read: numberText(text) };
+    if (tr) tr.candidates = candidateRows(v.ranking(), { byNumber: scanner.current.withNumber(scanner.current.numbers(text)), byName: tr.brought.filter((k) => !scanner.current.withNumber(scanner.current.numbers(text)).includes(k)) });
+    return { list, read: numberText(text, scanner.current.numbers(text)) };
   };
 
   // one picture (a tap on Scan, or a chosen photo): its closest cards, checked as above
@@ -376,7 +379,7 @@ export default function Scanner({ onResult }) {
               scanner.current.canReadNames ? scanner.current.readName(video.current, g.vw, g.vh, quad, nameInfo).catch(() => "") : "",
             ])
               .then(([t, nameText]) => {
-                const nums = numbersIn(t);
+                const nums = scanner.current.numbers(t);
                 const names = nameText ? scanner.current.namesIn(nameText) : [];
                 if (tr) {
                   tr.reads = { numberText: t, numberParts: numberInfo.parts, numbers: nums, nameText, names };
@@ -386,7 +389,7 @@ export default function Scanner({ onResult }) {
                 }
                 voter.setNumbers(nums);
                 voter.setNames(names);
-                read = numberText(t);
+                read = numberText(t, nums);
                 // the cards with that number or name join the vote (gold cards look alike: the picture may have
                 // missed them), and their real pictures are checked too
                 include = scanner.current.toBring(nums, names);
@@ -497,13 +500,14 @@ export default function Scanner({ onResult }) {
     };
   }, [phase, cameraOn]);
 
-  // a photo from the phone's gallery or camera app: the card's outline is used if it can be found
+  // a photo from the phone's gallery or camera app: the card's outline is looked for, then the Fit the card screen
+  // shows it with four corners to check or move before it is scanned
   const chosenFile = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file || working) return;
     setWorking(true);
-    setPhoto(true); // close the camera and show the loading screen
+    setPhoto(true); // close the camera and show the loading screen while the outline is looked for
     setHint("");
     stopCamera();
     setCameraOn(false);
@@ -511,34 +515,57 @@ export default function Scanner({ onResult }) {
       const tr = newTrace("chosen photo");
       const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
       step(tr, "photo opened");
-      let crop = null;
       let quad = null;
       const info = {};
       try {
         quad = scanner.current.find(bitmap, bitmap.width, bitmap.height, info);
-        if (quad) crop = scanner.current.straighten(bitmap, bitmap.width, bitmap.height, quad);
-      } catch (e) { note(tr, `Outline search failed: ${e?.message || e}`); /* use the middle of the photo */ }
-      const found = Boolean(crop);
-      if (!crop) {
-        let sh = bitmap.height, sw = sh * CARD; // the whole picture, so the number at the card's bottom edge is kept
-        if (sw > bitmap.width) { sw = bitmap.width; sh = sw / CARD; }
-        const x = (bitmap.width - sw) / 2, y = (bitmap.height - sh) / 2;
-        crop = cropToCanvas(bitmap, x, y, sw, sh);
-        quad = [[x, y], [x + sw, y], [x + sw, y + sh], [x, y + sh]];
-      }
-      if (tr) {
-        tr.outline = { found, size: [bitmap.width, bitmap.height], ...info, ...(found ? {} : { method: "middle of the photo" }) };
-        tr.images.seen = outlinePicture(bitmap, bitmap.width, bitmap.height, quad, found);
-        tr.images.card = snapshot(crop, 224);
-        try { tr.quality = roundQuality(scanner.current.quality(crop)); } catch { /* no quality */ }
-        step(tr, found ? "card found and straightened" : "no card outline: the middle of the photo is used");
-      }
-      look(crop, { source: bitmap, sw: bitmap.width, sh: bitmap.height, quad }, tr);
+      } catch (e) { note(tr, `Outline search failed: ${e?.message || e}`); }
+      const found = Boolean(quad);
+      if (!found) quad = startCorners(bitmap.width, bitmap.height);
+      step(tr, found ? "card outline found" : "no card outline: corners placed for the user to fit");
+      fit?.bitmap?.close?.();
+      setFit({ bitmap, quad, found, info, tr });
+      setPhoto(false);
     } catch {
       setHint(friendly(null, "photo").text);
       setPhoto(false);
+    } finally {
       setWorking(false);
     }
+  };
+
+  // Scan on the Fit the card screen: the card is cut out along the fitted corners
+  const scanFitted = (corners, moved) => {
+    const f = fit;
+    if (!f || working) return;
+    const { bitmap, tr, found, info } = f;
+    const quad = order(corners);
+    let crop;
+    try {
+      crop = scanner.current.straighten(bitmap, bitmap.width, bitmap.height, quad);
+    } catch {
+      setHint(friendly(null, "photo").text);
+      return;
+    }
+    if (tr) {
+      const r = bitmap.width / bitmap.height;
+      const start = r >= 0.64 && r <= 0.8 ? "whole photo" : "box in the middle";
+      tr.outline = { found, size: [bitmap.width, bitmap.height], ...info, ...(found ? {} : { method: `corners started on the ${start}` }), fitted: moved ? "corners moved by hand" : "corners kept as placed" };
+      if (moved) tr.images.auto = outlinePicture(bitmap, bitmap.width, bitmap.height, f.quad, found);
+      tr.images.seen = outlinePicture(bitmap, bitmap.width, bitmap.height, quad, true);
+      tr.images.card = snapshot(crop, 224);
+      try { tr.quality = roundQuality(scanner.current.quality(crop)); } catch { /* no quality */ }
+      step(tr, moved ? "corners fitted by hand, card straightened" : "corners kept, card straightened");
+    }
+    setFit(null);
+    setPhoto(true);
+    look(crop, { source: bitmap, sw: bitmap.width, sh: bitmap.height, quad }, tr);
+  };
+
+  const backToCamera = () => {
+    fit?.bitmap?.close?.();
+    setFit(null);
+    setHint("");
   };
 
   const retry = () => {
@@ -598,7 +625,16 @@ export default function Scanner({ onResult }) {
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <CheckCircle2 className="size-4 text-green-600" /> Scanner ready ({scanner.current?.cards.toLocaleString()} cards). Works with English and Japanese cards.
       </p>
-      {photo ? (
+      {fit ? (
+        <FitCard
+          photo={fit.bitmap}
+          start={fit.quad}
+          found={fit.found}
+          onScan={scanFitted}
+          onAnother={() => fileInput.current?.click()}
+          onCamera={backToCamera}
+        />
+      ) : photo ? (
         <div className="relative h-[min(50dvh,30rem)] w-full overflow-hidden rounded-xl border">
           <TabLoading kind="card" label="Reading your photo" note="Finding the card and looking it up. This takes a few seconds." />
         </div>
@@ -615,12 +651,16 @@ export default function Scanner({ onResult }) {
           </div>
         </>
       )}
-      <div className="grid grid-cols-2 gap-2">
-        <Button type="button" className="h-12 font-bold" disabled={working || !cameraOn} onClick={snap}>
-          <Camera /> Scan
-        </Button>
-        {fileButton}
-      </div>
+      {fit ? (
+        <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={chosenFile} />
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          <Button type="button" className="h-12 font-bold" disabled={working || !cameraOn} onClick={snap}>
+            <Camera /> Scan
+          </Button>
+          {fileButton}
+        </div>
+      )}
     </div>
   );
 }

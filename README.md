@@ -47,6 +47,12 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   (live camera, a tap on Scan, or a chosen photo) a report shows above the results: the outline found (or the
   fallback), the crops used, the raw text read and what it matched, every candidate with its score parts, picture
   quality, live frames and step times. "Share report" saves it as one web page (pictures and JSON data inside)
+- Fit the card (`FitCard.jsx`): every chosen photo opens with four corners to check or drag onto the card's corners
+  (a magnifier shows while dragging) before Scan. The corners start on the outline found (`outline.js`: edges, faint
+  edges, smoothed edges for holo, gold and slabbed cards, brightness and colour; a box turned sideways and small in the
+  picture is skipped, as it is a box inside a card), else on the whole photo when it is card-shaped, else on a card-
+  shaped box in the middle. The live camera is unchanged. A number read with its slash misread as "7" or "1"
+  ("09070868") is put right only when a real card has that number and set size
 - `docs/scan/` the card scanner's picture index, downloaded the first time Scan is used (`scan.js`: the photo's picture is
   matched against it, the printed number such as "122/086" and the name at the top are read (Tesseract: English, and
   Japanese for names; the Japanese data, about 2 MB, comes in the background the first time Scan opens), and the

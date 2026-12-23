@@ -1,0 +1,215 @@
+import { useEffect, useRef, useState } from "react";
+import { ImageUp, ScanLine } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+// "Fit the card": a chosen photo with four corners the user can drag onto the card's corners before it is scanned.
+// photo: an ImageBitmap; start: four corners [[x, y] x 4] in the photo's pixels (top-left, top-right, bottom-right,
+// bottom-left); found: whether the corners came from the automatic outline.
+// onScan(corners, moved) scans with the fitted corners; onAnother opens the photo chooser; onCamera goes back.
+
+const HIT = 36; // how close (in screen pixels) a finger must land to pick up a corner
+const LENS = 56; // magnifier radius
+const ZOOM = 2.5;
+
+export default function FitCard({ photo, start, found, onScan, onAnother, onCamera }) {
+  const box = useRef(null);
+  const canvas = useRef(null);
+  const [corners, setCorners] = useState(() => start.map((p) => [...p]));
+  const [moved, setMoved] = useState(false);
+  const drag = useRef(null); // { i, dx, dy, x, y } while a corner is held
+  const view = useRef(null); // where the photo sits in the box: { s, ox, oy, w, h }
+  const [size, setSize] = useState(null);
+
+  // start again when another photo comes in
+  useEffect(() => {
+    setCorners(start.map((p) => [...p]));
+    setMoved(false);
+  }, [photo, start]);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, []);
+
+  const draw = () => {
+    const c = canvas.current;
+    if (!c || !size || !photo) return;
+    const dpr = window.devicePixelRatio || 1;
+    const W = size.w, H = size.h;
+    if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
+      c.width = Math.round(W * dpr);
+      c.height = Math.round(H * dpr);
+    }
+    const ctx = c.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const pad = 18; // room for the corner handles at the photo's edges
+    const s = Math.min((W - pad * 2) / photo.width, (H - pad * 2) / photo.height);
+    const w = photo.width * s, h = photo.height * s;
+    const ox = (W - w) / 2, oy = (H - h) / 2;
+    view.current = { s, ox, oy, w, h };
+    ctx.drawImage(photo, ox, oy, w, h);
+    const pts = corners.map(([x, y]) => [ox + x * s, oy + y * s]);
+
+    // darken everything outside the card
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.moveTo(...pts[0]);
+    pts.slice(1).forEach((p) => ctx.lineTo(...p));
+    ctx.closePath();
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    ctx.fill("evenodd");
+    ctx.restore();
+
+    const primary = getComputedStyle(c).getPropertyValue("--primary").trim() || "#dc2626";
+    const outline = (g, width) => {
+      g.beginPath();
+      g.moveTo(...pts[0]);
+      pts.slice(1).forEach((p) => g.lineTo(...p));
+      g.closePath();
+      g.lineWidth = width + 2;
+      g.strokeStyle = "rgba(0,0,0,0.55)";
+      g.stroke();
+      g.lineWidth = width;
+      g.strokeStyle = "#ffffff";
+      g.stroke();
+    };
+    outline(ctx, 2);
+    pts.forEach(([x, y], i) => {
+      ctx.beginPath();
+      ctx.arc(x, y, drag.current?.i === i ? 13 : 11, 0, Math.PI * 2);
+      ctx.fillStyle = primary;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+    });
+
+    // the magnifier: the photo around the corner being dragged, away from the finger
+    const d = drag.current;
+    if (d) {
+      const [px, py] = pts[d.i];
+      const lx = px < W / 2 ? W - LENS - 10 : LENS + 10;
+      const ly = LENS + 10;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(lx, ly, LENS, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = "#000";
+      ctx.fillRect(lx - LENS, ly - LENS, LENS * 2, LENS * 2);
+      ctx.translate(lx - px * ZOOM, ly - py * ZOOM);
+      ctx.scale(ZOOM, ZOOM);
+      ctx.drawImage(photo, ox, oy, w, h);
+      outline(ctx, 1);
+      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(lx, ly, LENS, 0, Math.PI * 2);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+      // cross hair on the corner
+      ctx.beginPath();
+      ctx.moveTo(lx - 10, ly);
+      ctx.lineTo(lx + 10, ly);
+      ctx.moveTo(lx, ly - 10);
+      ctx.lineTo(lx, ly + 10);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = primary;
+      ctx.stroke();
+    }
+  };
+
+  useEffect(draw); // every render: corners, size or the drag changed
+
+  const local = (e) => {
+    const r = canvas.current.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+
+  const down = (e) => {
+    const v = view.current;
+    if (!v) return;
+    const [x, y] = local(e);
+    let best = -1, bestD = HIT;
+    corners.forEach(([cx, cy], i) => {
+      const dd = Math.hypot(v.ox + cx * v.s - x, v.oy + cy * v.s - y);
+      if (dd < bestD) { bestD = dd; best = i; }
+    });
+    if (best < 0) return;
+    e.preventDefault();
+    canvas.current.setPointerCapture?.(e.pointerId);
+    drag.current = { i: best, dx: v.ox + corners[best][0] * v.s - x, dy: v.oy + corners[best][1] * v.s - y };
+    draw();
+  };
+
+  const move = (e) => {
+    const d = drag.current, v = view.current;
+    if (!d || !v) return;
+    e.preventDefault();
+    const [x, y] = local(e);
+    const px = Math.min(photo.width, Math.max(0, (x + d.dx - v.ox) / v.s));
+    const py = Math.min(photo.height, Math.max(0, (y + d.dy - v.oy) / v.s));
+    setCorners((c) => c.map((p, i) => (i === d.i ? [px, py] : p)));
+    setMoved(true);
+  };
+
+  const up = () => {
+    if (!drag.current) return;
+    drag.current = null;
+    draw();
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div ref={box} className="relative h-[min(56dvh,32rem)] w-full overflow-hidden rounded-xl bg-black">
+        <canvas
+          ref={canvas}
+          className="absolute inset-0 h-full w-full touch-none select-none"
+          role="img"
+          aria-label="Your photo with the card's outline. Drag the four corners onto the card's corners."
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={up}
+        />
+      </div>
+      <div className="min-h-11 text-center" role="status">
+        <p className="text-sm font-bold">Fit the card</p>
+        <p className="text-xs text-muted-foreground">
+          {found ? "Card found. Check the 4 corners sit on the card's corners, then tap Scan." : "Couldn't find the card's edges. Drag the 4 corners onto the card's corners, then tap Scan."}
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Button type="button" variant="secondary" className="h-12 font-bold" onClick={onAnother}>
+          <ImageUp /> Choose another
+        </Button>
+        <Button type="button" className="h-12 font-bold" onClick={() => onScan(corners.map((p) => [...p]), moved)}>
+          <ScanLine /> Scan
+        </Button>
+      </div>
+      <button type="button" className="mx-auto text-xs font-bold text-muted-foreground underline underline-offset-2" onClick={onCamera}>
+        Back to the camera
+      </button>
+    </div>
+  );
+}
+
+// where the corners start when no outline was found: the whole photo when it is card-shaped (a close-up of the
+// card), else a card-shaped box in the middle
+export function startCorners(w, h) {
+  const r = w / h;
+  if (r >= 0.64 && r <= 0.8) {
+    const ix = w * 0.02, iy = h * 0.02;
+    return [[ix, iy], [w - ix, iy], [w - ix, h - iy], [ix, h - iy]];
+  }
+  let ch = h * 0.8, cw = ch * (63 / 88);
+  if (cw > w * 0.8) { cw = w * 0.8; ch = cw / (63 / 88); }
+  const x = (w - cw) / 2, y = (h - ch) / 2;
+  return [[x, y], [x + cw, y], [x + cw, y + ch], [x, y + ch]];
+}
