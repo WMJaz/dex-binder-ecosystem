@@ -29,7 +29,7 @@ const ONLINE = [
   "Advance Finder without the card database, and downloading or updating it",
   "Card details, card text and legality of cards you haven't opened before",
   "New TCGplayer and Cardmarket prices, and the market price when you set a price",
-  "New currency rates (asked once or twice a day, only when you picked a currency)",
+  "New currency rates (asked at most twice a day, when you picked a currency or open Currency)",
   "The PriceCharting page of a card",
   "A set's All and Missing, the first time you open that set",
   "Share as pictures",

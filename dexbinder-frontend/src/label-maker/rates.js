@@ -3,15 +3,15 @@
 // Never converted: prices a person types (For Sale binders): they are in the currency they chose.
 //
 // Rates: Frankfurter (api.frankfurter.dev: free, no key, central bank reference rates), asked at most twice a day and
-// only when a currency is picked; kept on this device so converting works offline with the last rates. If Frankfurter
+// only when a currency is picked or the picker is open; kept on this device so converting works offline with the last rates. If Frankfurter
 // can't be reached, the free currency-api files on jsDelivr. These are reference (mid-market) rates: a guide, not what
 // a bank, wallet or card charges.
 import { useSyncExternalStore } from "react";
 
-// The currencies where the Pokémon TCG is played most
+// The currencies where the Pokémon TCG is played most; the US dollar first (the rates are for one US dollar)
 export const CURRENCIES = [
-  { code: "PHP", name: "Philippine peso" },
   { code: "USD", name: "US dollar" },
+  { code: "PHP", name: "Philippine peso" },
   { code: "JPY", name: "Japanese yen" },
   { code: "EUR", name: "Euro" },
   { code: "GBP", name: "British pound" },
@@ -89,9 +89,10 @@ export function pickCurrency(code) {
   if (c) refreshRates();
 }
 
-// New rates when a currency is picked and the kept ones are old (or missing); quietly keeps the old ones on failure
-export async function refreshRates(force = false) {
-  if (!state.code || state.asking || !navigator.onLine) return;
+// New rates when a currency is picked (or the picker is open: always) and the kept ones are old (or missing);
+// quietly keeps the old ones on failure
+export async function refreshRates(force = false, always = false) {
+  if ((!state.code && !always) || state.asking || !navigator.onLine) return;
   if (!force && state.kept && Date.now() - state.kept.at < FRESH) return;
   set({ asking: true });
   for (const s of SOURCES) {
@@ -136,6 +137,12 @@ export function useCurrency() {
       return `${one} = ${new Intl.NumberFormat(undefined, { style: "currency", currency: s.code, maximumFractionDigits: f < 0.1 ? 4 : 2 }).format(f)}`;
     },
   };
+}
+
+// What one US dollar is worth in a currency, from the kept rates: "₱64.23", "¥161.74", "€0.93"; "" when unknown
+export function dollarIn(kept, code) {
+  const r = kept?.rates?.[code];
+  return good(r) ? new Intl.NumberFormat(undefined, { style: "currency", currency: code, maximumFractionDigits: 2 }).format(r) : "";
 }
 
 // The rates' day, for notes: "Dec 23"

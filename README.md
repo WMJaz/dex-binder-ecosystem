@@ -29,7 +29,8 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     currency (PHP, USD, JPY, EUR, GBP, CAD, AUD, SGD, KRW, MXN), with the shop's own price small under it; the
     PriceCharting tab gets a strip with the US dollar rate. "Default" converts nothing. Prices typed in For Sale binders
     are never converted. Rates come from Frankfurter (api.frankfurter.dev, free, no key; currency-api on jsDelivr if it
-    can't be reached), asked at most twice a day and only when a currency is picked, and kept in the browser
+    can't be reached), asked at most twice a day, only when a currency is picked or the Currency picker is open (each row
+    shows what $1 is worth), and kept in the browser
     (`dexRates`, the choice in `dexCurrency`) so converting works offline
   - Card details (`cardstore.js`): each card opened (its card text, legality, versions and prices) and each set's
     card list and small file are kept in the browser (IndexedDB, `dexCardInfo`), so they show at once and offline.
