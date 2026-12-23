@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Plus, ScanLine, Trash2 } from "lucide-react";
+import { LayoutGrid, Plus, ScanLine, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { order, overlapping } from "./outline";
@@ -7,13 +7,13 @@ import { order, overlapping } from "./outline";
 // "Check the cards": several cards in one picture (a chosen photo, or the camera's picture after Capture Now), a box on
 // each. Every box is read on its own. While any box is not sure, every box shows its four corner dots (drag to fit
 // the card's corners) and a middle dot (drag to move the whole box); Scan all reads every box again. Add box puts a
-// new box in the middle for a card that was missed; Remove takes away the box picked. The cards are added only when
-// every box is sure.
+// new box in the middle for a card that was missed; Remove takes away the box picked. View results shows up only when
+// every box is sure: the cards go to the page, where each is checked and added on its own.
 //
 // photo: an ImageBitmap or canvas. start: the boxes, [[x, y] x 4] each, in the photo's pixels, in reading order.
 // known (optional): what is already known about each box ({ matches, clear, read }, or null to read it).
 // read(quad) -> Promise<{ matches, clear, read }>: one box read (picture, number, name, details).
-// label: "Photo 1 of 2" when there are several photos. onAdd(results): every box sure, in box order.
+// label: "photo 1 of 2" when there are several photos. onDone(results): View results, every box sure, in box order.
 // onCamera: back to the camera.
 
 const HIT = 30; // how close (screen pixels) a finger must land on a dot
@@ -34,7 +34,7 @@ const inside = ([x, y], q) => {
 };
 const nameOf = (m) => (m ? (m.lang === "ja" && m.en && m.en !== m.name ? `${m.name} (${m.en})` : m.name) : "");
 
-export default function MultiCheck({ photo, start, known = null, read, label = "", onAdd, onCamera }) {
+export default function MultiCheck({ photo, start, known = null, read, label = "", onDone, onCamera }) {
   const box = useRef(null);
   const canvas = useRef(null);
   const [boxes, setBoxes] = useState(() =>
@@ -339,11 +339,11 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
     if (!boxes.length) return setMsg("Tap Add box and drag it onto a card first.");
     readAll(boxes.map((b) => b.id));
   };
-  const addAll = () => {
+  const viewAll = () => {
     if (busy) return;
-    if (!boxes.length) return setMsg("There are no cards to add.");
-    if (boxes.some((b) => b.st !== "sure")) return setMsg("Set every box first: each one needs to be sure before adding.");
-    onAdd(boxes.map((b) => b.result));
+    if (!boxes.length) return setMsg("There are no cards to show.");
+    if (boxes.some((b) => b.st !== "sure")) return setMsg("Set every box first: each one needs to be sure.");
+    onDone(boxes.map((b) => b.result));
   };
 
   const allSure = boxes.length > 0 && boxes.every((b) => b.st === "sure");
@@ -400,8 +400,8 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
 
       <div className="flex flex-col gap-1">
         {allSure ? (
-          <Button type="button" className="h-[60px] font-bold" onClick={addAll} disabled={busy}>
-            <Check /> Add {boxes.length} card{boxes.length === 1 ? "" : "s"}
+          <Button type="button" className="h-[60px] font-bold" onClick={viewAll} disabled={busy}>
+            <LayoutGrid /> {boxes.length === 1 ? "View result" : `View ${boxes.length} results`}
           </Button>
         ) : (
           <Button type="button" className="h-[60px] font-bold" onClick={scanAll} disabled={busy}>

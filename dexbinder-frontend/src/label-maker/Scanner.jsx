@@ -17,7 +17,7 @@ const MESSAGE = {
   matched: { title: (name) => `Found it: ${name}`, text: "Opening the price page." },
   // several cards in view (a box on each)
   several: { title: (n) => `${n} cards in view`, text: "Hold steady. Each card is read on its own." },
-  allSure: { title: (n) => `All ${n} cards sure`, text: "Adding them…" },
+  allSure: { title: (n) => `All ${n} cards sure`, text: "Opening the results." },
 };
 const mb = (bytes) => (bytes / 1e6).toFixed(1);
 
@@ -40,8 +40,9 @@ function friendly(e, during) {
 const roundQuality = (q) => ({ sharp: Math.round(q.sharp), glare: Math.round(q.glare * 1000) / 1000 });
 
 // onCards (optional): several cards at once (a photo or the camera with two or more cards, or several photos):
-//   onCards(results) with one { matches, clear, read } per card; returns (or resolves to) { text } to show after.
-//   Without it, the scanner looks for one card at a time.
+//   View results gives onCards(results), one { matches, clear, read } per card, in order (the page lists them and
+//   the user adds each); a single card checked this way goes to onResult as usual. It may return { text } to show
+//   in the scanner if the page keeps it open. Without onCards, the scanner looks for one card at a time.
 export default function Scanner({ onResult, onCards }) {
   const [phase, setPhase] = useState("checking"); // checking | downloading | starting | ready | looking | error
   const [progress, setProgress] = useState(null);
@@ -419,7 +420,7 @@ export default function Scanner({ onResult, onCards }) {
 
     // Several cards in view (only where the page takes several, onCards): about once a second every card in the
     // picture is looked for. Two or more, twice in a row, switch to a box per card; each box is followed from look to
-    // look and read on its own (picture, number, name, details). When every box is sure, they are all added. Fewer
+    // look and read on its own (picture, number, name, details). When every box is sure, the results open. Fewer
     // than two for three looks in a row: back to one card at a time.
     let several = false;
     let seenMany = 0;
@@ -474,7 +475,7 @@ export default function Scanner({ onResult, onCards }) {
       const notSure = tracks.filter((t) => t.state === "done" && !t.result?.clear).length;
       if (tracks.some((t) => t.state !== "done")) return setHint("");
       if (notSure) return setHint(`${notSure} not sure. Tap Capture Now to check ${notSure === 1 ? "it" : "them"}.`);
-      // every card sure: add them all, in reading order
+      // every card sure: the results open, in reading order
       stop = true;
       setHint("");
       setFound(String(tracks.length));
@@ -752,8 +753,8 @@ export default function Scanner({ onResult, onCards }) {
     return { matches: list, clear: isClear(list), read };
   };
 
-  // Add on Check the cards: the next photo, or every card so far goes to the page
-  const multiAdded = (results) => {
+  // View results on Check the cards: the next photo, or every card so far goes to the page
+  const multiDone = (results) => {
     const m = multi;
     m?.photo?.close?.();
     queue.current.results.push(...results);
@@ -764,20 +765,23 @@ export default function Scanner({ onResult, onCards }) {
     } else finishCards();
   };
 
-  // every card checked goes to the page (Find card adds them), then a short note with Scan more
+  // every card checked goes to the page, which lists them (one card: opened as after a single scan)
   const finishCards = async () => {
     const results = queue.current.results;
     queue.current = { files: [], results: [] };
     setMulti(null);
     if (!results.length) return;
-    setDone({ text: "Adding the cards…" });
+    if (results.length === 1) return onResult(results[0].matches, results[0].clear, results[0].read);
+    // the note shows at once, so the camera does not start up behind it while the page takes the cards
+    setDone({ text: `${results.length} cards found.` });
     let out = null;
     try {
       out = await onCards(results);
     } catch {
-      out = { text: "Some cards couldn't be added. Check your internet and try again." };
+      out = null;
     }
-    if (alive.current) setDone({ text: out?.text || `${results.length} card${results.length === 1 ? "" : "s"} found.` });
+    // the page usually closes the scanner to show them; if it stays, say so with Scan more
+    if (alive.current && out?.text) setDone({ text: out.text });
   };
 
   // Back to the camera on Check the cards: cards already checked on earlier photos are still added
@@ -908,7 +912,7 @@ export default function Scanner({ onResult, onCards }) {
           known={multi.known}
           label={multi.label}
           read={(quad) => readBox(multi.photo, multi.photo.width, multi.photo.height, quad)}
-          onAdd={multiAdded}
+          onDone={multiDone}
           onCamera={multiBack}
         />
       ) : fit ? (

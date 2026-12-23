@@ -86,6 +86,8 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const [checkNote, setCheckNote] = useState(""); // its answer when nothing new turned up
   const [told, setTold] = useState([]); // new sets closed or shown in this window
   const [hits, setHits] = useState([]);
+  const [addedSlots, setAddedSlots] = useState(() => new Set()); // several scanned cards: the tiles already added
+  const chosenSlot = useRef(null); // the tile of several scanned cards that is open
   const [chosen, setChosen] = useState(null); // the tapped result
   const [pick, setPick] = useState(null); // its full details
   // the version to add or label (versions.js): the most common one until another is picked
@@ -107,6 +109,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
 
   const choose = async (card, language = lang) => {
     const no = ++pickNo.current;
+    chosenSlot.current = card.slot ?? null;
     setChosen(card.id);
     setChosenLang(language);
     setView("details");
@@ -248,31 +251,17 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     }
   };
 
-  // Several cards scanned at once (Check the cards): each card's best match is added, in its most common version,
-  // as Add to My Collection would. Returns the note the scanner shows.
-  const scannedMany = async (results) => {
-    const names = [];
-    const failed = [];
-    for (const r of results) {
-      const m = r?.matches?.[0];
-      if (!m) continue;
-      try {
-        const card = await loadCard(m.id, m.lang);
-        const version = commonVersion(versionsOf(card.card));
-        const link = card.needsName ? "" : chartingFix(card.card.id, version) || versionLink(card.url, version);
-        const entry = collect.add({ ...cardDetails(card, ""), version, link: link || "" });
-        names.push(entry.name);
-      } catch {
-        failed.push(m.en || m.name);
-      }
-    }
-    if (names.length) setAdded({ many: names });
-    const where = collect.binder ? ` to ${collect.binder}` : "";
-    const text = names.length
-      ? `Added ${names.length} card${names.length === 1 ? "" : "s"}${where}${failed.length ? `. Couldn't add ${failed.join(", ")} (check your internet)` : ""}.`
-      : `Couldn't add the cards (check your internet).`;
-    setMessage(text);
-    return { text };
+  // Several cards scanned at once (Check the cards, View results): one tile per card (its best match; two copies are
+  // two tiles), to open and add one by one like a single scan. A card added gets an Added mark on its tile.
+  const scannedMany = (results) => {
+    const list = results
+      .map((r) => r?.matches?.[0])
+      .filter(Boolean)
+      .map((m, slot) => ({ id: m.id, lang: m.lang, name: m.name, en: m.en, localId: m.localId, image: m.image, setName: m.setName, slot }));
+    setHits(list);
+    setAddedSlots(new Set());
+    setMessage(`${list.length} cards scanned. Tap a card to check it and add it.`);
+    return null;
   };
 
   const scanAgain = () => {
@@ -308,7 +297,14 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     // My Collection: add it, say so, and get ready for the next card
     const entry = collect.add({ ...details, link: link.url || "" });
     setAdded({ name: entry.name, qty: entry.qty, version: versionName(entry.version) });
-    if (scan) scanAgain();
+    // several scanned cards: back to their tiles, this one marked Added
+    if (scan && chosenSlot.current != null) {
+      const done = new Set(addedSlots).add(chosenSlot.current);
+      setAddedSlots(done);
+      back();
+      const left = hits.filter((h) => !done.has(h.slot)).length;
+      setMessage(left ? `${left} card${left === 1 ? "" : "s"} left. Tap a card to check it and add it.` : "All the scanned cards are added. Scan another card, or tap Done.");
+    } else if (scan) scanAgain();
     else back();
   };
   const action = collect ? "Add to My Collection" : "Use this Card";
@@ -420,15 +416,9 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             <p className="flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-sm font-semibold text-primary" role="status">
               <CircleCheck className="size-4 shrink-0" />
               <span className="min-w-0 truncate">
-                {added.many ? (
-                  `Added ${added.many.length} card${added.many.length === 1 ? "" : "s"}${collect?.binder ? ` to ${collect.binder}` : ""}: ${added.many.join(", ")}`
-                ) : (
-                  <>
-                    Added {added.name}
-                    {added.version ? ` (${added.version})` : ""}
-                    {collect?.binder ? ` to ${collect.binder}` : ""} · you have {added.qty}
-                  </>
-                )}
+                Added {added.name}
+                {added.version ? ` (${added.version})` : ""}
+                {collect?.binder ? ` to ${collect.binder}` : ""} · you have {added.qty}
               </span>
             </p>
           )}
@@ -521,7 +511,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
           {scan && !viewing && <ScanReport className="col-span-full" />}
           {hits.map((c) => (
             <button
-              key={c.id}
+              key={c.slot != null ? `${c.slot}-${c.id}` : c.id}
               type="button"
               onClick={() => choose(c, c.lang || lang)}
               className={cn(
@@ -533,6 +523,11 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             >
               <span className="relative block w-full overflow-hidden rounded">
                 <CardPicture key={c.image} src={c.image} />
+                {c.slot != null && addedSlots.has(c.slot) && (
+                  <span className="absolute top-1 left-1 flex items-center gap-0.5 rounded-md bg-green-700 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                    <CircleCheck className="size-3" /> Added
+                  </span>
+                )}
                 {/* phones have no hover: a small eye shows the card can be tapped */}
                 <span className="absolute right-1 bottom-1 hidden rounded-full bg-black/65 p-1 text-white [@media(hover:none)]:block">
                   <Eye className="size-3.5" />
