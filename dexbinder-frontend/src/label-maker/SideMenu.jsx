@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, ChevronLeft, CircleCheck, Coins, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Scale, ScrollText, Sun, Tag, WifiOff } from "lucide-react";
+import { BookOpen, ChevronLeft, CircleCheck, Coins, DatabaseBackup, MonitorSmartphone, Moon, Scale, ScrollText, Sun, Tag, WifiOff } from "lucide-react";
 import { currencySign } from "./Currency";
 import { useCurrency } from "./rates";
 import { version } from "./version.json";
@@ -7,6 +7,7 @@ import { setScanDebug, useScanDebug } from "./scandebug";
 import { cn } from "cn";
 import { TrainerFooter } from "./Trainer";
 import { useBackLayer } from "./back";
+import { BinderIcon } from "./icons";
 
 // Advance Finder's icon: a little radar with a sweep and a ping (the app's own design)
 export function FinderIcon({ className }) {
@@ -25,7 +26,7 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
   const { code } = useCurrency();
   const item = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold transition-colors hover:bg-muted";
   const pages = [
-    ["binder", "My Binder", FolderOpen, counts.binder],
+    ["binder", "My Binder", BinderIcon, counts.binder],
     ["dex", "My Dex", BookOpen, counts.dex],
     ["finder", "Advance Finder", FinderIcon, ""],
     ["compare", "Price Compare", Scale, counts.compare],

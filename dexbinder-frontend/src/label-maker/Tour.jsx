@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { BookOpen, Coins, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Scale, ScrollText, Tag, WifiOff } from "lucide-react";
+import { BookOpen, Coins, DatabaseBackup, MonitorSmartphone, Moon, Scale, ScrollText, Tag, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FinderIcon } from "./SideMenu";
+import { BinderIcon } from "./icons";
 import { useBackLayer } from "./back";
 
 // The guided tour: the screen dims, one part of the app lights up with a short tip beside it.
@@ -33,7 +34,7 @@ export function saveTourSeen(seen) {
 
 const NAMES = { binder: "My Binder", dex: "My Dex", finder: "Advance Finder", compare: "Price Compare", labels: "Slab Label Maker" };
 const PAGES = [
-  [FolderOpen, "My Binder", "your cards in binders"],
+  [BinderIcon, "My Binder", "your cards in binders"],
   [BookOpen, "My Dex", "every set, and what's missing"],
   [FinderIcon, "Advance Finder", "search any card"],
   [Scale, "Price Compare", "prices of up to 5 cards"],

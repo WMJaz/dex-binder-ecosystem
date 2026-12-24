@@ -2,6 +2,12 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.9.2",
+    date: "2026-12-24",
+    title: "Binder icons",
+    notes: ["My Binder has a ring binder icon in the menu, and an empty binder shows an open binder on its cover"],
+  },
+  {
     version: "1.9.1",
     date: "2026-12-24",
     title: "Markers in Advance Finder",

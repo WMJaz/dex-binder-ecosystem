@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronLeft, FolderPlus, Library, Lock, LockOpen, Pencil, Plus, Search, Share2, Tag, Trash2 } from "lucide-react";
+import { ChevronLeft, FolderPlus, Lock, LockOpen, Pencil, Plus, Search, Share2, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -8,6 +8,7 @@ import { cn } from "cn";
 import { ALL, ALL_NAME, FAV, FAV_NAME, FIXED_NAMES, WISH, WISH_NAME, formatPrice, matchCard } from "./collection";
 import { SetPrices, isSale, saleTotals } from "./ForSale";
 import { ShareSheet } from "./Share";
+import { OpenBinderIcon } from "./icons";
 import { CardImage, CardTile, ConfirmDialog, GrowingGrid, Marker, NameDialog, SearchCount, SearchResults } from "./Collection";
 import { binderFilters, filterCards, sortCards } from "./SortFilter";
 
@@ -21,7 +22,7 @@ function Cover({ cards }) {
   if (!shown.length) {
     return (
       <span className="flex aspect-[4/3] items-center justify-center rounded-md border border-dashed text-muted-foreground">
-        <Library className="size-8" />
+        <OpenBinderIcon className="size-11" />
       </span>
     );
   }
