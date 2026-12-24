@@ -7,6 +7,7 @@ import { allowLeave } from "./back";
 
 const OFFLINE = [
   "My Binder and My Dex: your cards, copies, versions and binders",
+  "Favorites and your Wishlist: marking cards and the two binders",
   "Changing a card's version",
   "Sort and filter, including Version",
   "My Dex sets and the master set count",

@@ -51,7 +51,7 @@ export function ShareSheet({ binder, cards, onLock, onClose }) {
     }
   };
   // made again only when something in it changes
-  const sig = JSON.stringify([binder.name, binder.type, binder.currency, binder.prices, cards.map((c) => [c.id, c.cardId, c.lang, c.qty, c.name, c.set, c.number]), opts]);
+  const sig = JSON.stringify([binder.name, binder.type, binder.currency, binder.prices, cards.map((c) => [c.id, c.cardId, c.lang, c.qty, c.name, c.set, c.number, c.version, c.fav]), opts]);
   useEffect(() => {
     let live = true;
     shareLink(binder, cards, { ...opts, trainer: loadTrainer() }).then((l) => live && setLink(l));
@@ -70,7 +70,7 @@ export function ShareSheet({ binder, cards, onLock, onClose }) {
   };
   const share = async () => {
     try {
-      await navigator.share({ title: binder.name, text: `${binder.name}${sale ? " (for sale)" : ""}: view my binder`, url: link });
+      await navigator.share({ title: binder.name, text: binder.wish ? "Cards I'm looking for: view my Wishlist" : `${binder.name}${sale ? " (for sale)" : ""}: view my binder`, url: link });
     } catch (e) {
       if (e?.name !== "AbortError") copy();
     }
@@ -83,7 +83,7 @@ export function ShareSheet({ binder, cards, onLock, onClose }) {
           <DialogDescription className="text-xs">A view-only link. Nobody can change anything with it.</DialogDescription>
         </div>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
-          {!binder.locked && (
+          {!binder.locked && onLock && (
             <div className="flex items-center gap-3 rounded-lg border border-gold bg-gold/20 py-1.5 pr-1.5 pl-3 text-sm">
               <Lock className="size-4 shrink-0" />
               <span className="flex-1">Lock it while it's shared?</span>
@@ -106,7 +106,7 @@ export function ShareSheet({ binder, cards, onLock, onClose }) {
               <Share2 /> Share…
             </Button>
           </div>
-          <div className="divide-y rounded-lg border">
+          {!binder.wish && <div className="divide-y rounded-lg border">
             {sale && (
               <label className="flex min-h-12 items-center justify-between gap-3 px-3 text-sm font-semibold">
                 Show prices <Switch checked={opts.prices} onCheckedChange={(prices) => set({ prices })} />
@@ -115,7 +115,7 @@ export function ShareSheet({ binder, cards, onLock, onClose }) {
             <label className="flex min-h-12 items-center justify-between gap-3 px-3 text-sm font-semibold">
               Show copies (×2) <Switch checked={opts.copies} onCheckedChange={(copies) => set({ copies })} />
             </label>
-          </div>
+          </div>}
           <div className="space-y-1">
             <label htmlFor="share-contact" className="text-sm font-semibold">Contact line <span className="font-normal text-muted-foreground">(optional)</span></label>
             <Input id="share-contact" className="h-11 text-base md:text-sm" maxLength={120} value={opts.contact} onChange={(e) => set({ contact: e.target.value })} placeholder="e.g. FB: Jas M. · Meet-ups in Makati" />
@@ -285,7 +285,7 @@ export function SharedView() {
   const cards = shared.cards.map((c) => {
     const f = found[c.key];
     const base = f && !f.failed ? f : { cardId: c.cardId, lang: c.lang, name: c.name || (f?.failed ? c.cardId : "Loading…"), set: c.set, number: c.number || "", img: "", link: "", s2: "" };
-    return { ...base, id: c.key, name: c.lang === "ja" && c.name ? c.name : base.name, qty: shared.copies ? c.qty : 1, price: c.price, added: 0, version: c.version };
+    return { ...base, id: c.key, name: c.lang === "ja" && c.name ? c.name : base.name, qty: shared.copies ? c.qty : 1, price: c.price, added: 0, version: c.version, fav: c.fav };
   });
   const priced = cards.filter((c) => c.price !== null);
   const total = priced.reduce((n, c) => n + c.price, 0);
@@ -304,9 +304,10 @@ export function SharedView() {
         <h1 className="text-xl leading-tight font-extrabold">{shared.name}</h1>
         <p className="text-sm text-muted-foreground">
           {shared.trainer && `by ${shared.trainer} · `}
-          {shared.copies ? plural(copies, "card") : plural(cards.length, "card")}
+          {shared.wish ? `${plural(cards.length, "card")} wanted` : shared.copies ? plural(copies, "card") : plural(cards.length, "card")}
           {shared.sale && priced.length > 0 && <span className="font-bold text-foreground"> · total {formatPrice(Math.round(total * 100) / 100, shared.currency)}</span>}
         </p>
+        {shared.wish && <p className="text-sm">Cards {shared.trainer || "this trainer"} is looking for.</p>}
         {shared.contact && (
           <p className="flex items-start gap-2 text-sm font-semibold">
             <MessageCircle className="mt-0.5 size-4 shrink-0 text-primary" /> {shared.contact}

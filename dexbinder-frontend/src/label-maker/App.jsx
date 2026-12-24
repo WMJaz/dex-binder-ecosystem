@@ -16,7 +16,7 @@ import Finder from "./Finder";
 import ComparePage from "./Compare";
 import { MAX as COMPARE_MAX, fromDetails, inList, loadCompare, saveCompare } from "./compare";
 import { FilterChips, SortFilterButton, SortFilterSheet, binderFilters, dexFilters, filterCards, filterSets, rarityOf, useSortFilter } from "./SortFilter";
-import { ALL, addCard, cardFromLabel, copiesOf, dexSets, loadCollection, matchCard, mergeCollection, newId as entryId, readSaved, saveCollection, setVersion } from "./collection";
+import { ALL, FAV, WISH, addCard, cardFromLabel, copiesOf, dexSets, loadCollection, matchCard, mergeCollection, newId as entryId, readSaved, saveCollection, sameCardAnyVersion, setVersion, setWish, wishFor } from "./collection";
 import { versionName } from "./versions";
 import BackupDialog from "./BackupDialog";
 import { OfflineInfo, StatusBar, useOnline, useUpdate } from "./OfflineInfo";
@@ -427,7 +427,8 @@ export default function App() {
     // the cards the choices apply to: the open binder's, or all of them (the shelf shows the matches)
     const own = binderOpen && binderOpen !== ALL && collection.binders.find((b) => b.id === binderOpen);
     const ids = own && new Set(own.cards);
-    const list = (ids ? collection.cards.filter((c) => ids.has(c.id)) : collection.cards).filter((c) => matchCard(c, search));
+    const from = binderOpen === WISH ? collection.wish || [] : binderOpen === FAV ? collection.cards.filter((c) => c.fav) : ids ? collection.cards.filter((c) => ids.has(c.id)) : collection.cards;
+    const list = from.filter((c) => matchCard(c, search));
     const rarities = [...new Set(list.map(rarityOf).filter(Boolean))].sort();
     if (sorting.binder.rarity && !rarities.includes(sorting.binder.rarity)) rarities.push(sorting.binder.rarity);
     return { page: "binder", f: sorting.binder, on: binderFilters(sorting.binder), shown: filterCards(list, sorting.binder).length, rarities };
@@ -445,7 +446,7 @@ export default function App() {
     const card = collection.cards[at];
     if (!card || collection.binders.some((b) => b.locked && b.cards.includes(id))) return;
     const places = collection.binders.filter((b) => b.cards.includes(id)).map((b) => [b.id, b.cards.indexOf(id)]);
-    setCollection((c) => ({ cards: c.cards.filter((x) => x.id !== id), binders: c.binders.map((b) => ({ ...b, cards: b.cards.filter((x) => x !== id) })) }));
+    setCollection((c) => ({ ...c, cards: c.cards.filter((x) => x.id !== id), binders: c.binders.map((b) => ({ ...b, cards: b.cards.filter((x) => x !== id) })) }));
     setCardOpen(null);
     showToast({
       text: `Removed “${card.name}” from your collection`,
@@ -453,6 +454,7 @@ export default function App() {
       run: () =>
         setCollection((c) =>
           c.cards.some((x) => x.id === id) ? c : {
+            ...c,
             cards: [...c.cards.slice(0, at), card, ...c.cards.slice(at)],
             binders: c.binders.map((b) => {
               const place = places.find(([bid]) => bid === b.id);
@@ -525,14 +527,14 @@ export default function App() {
     const d = missingOpen?.details;
     if (!d) return;
     const link = chartingFix(missingOpen.base.cardId, version) || versionLink(d.link, version); // the version's page
-    const { collection: next, entry } = addCard(colRef.current, cardFromLabel({ ...d, version, link }));
+    const { collection: next, entry, wished } = addCard(colRef.current, cardFromLabel({ ...d, version, link }));
     colRef.current = next;
     setCollection(next);
     keepData();
     const have = new Set(next.cards.filter((c) => c.setId === entry.setId && c.lang === entry.lang).map((c) => c.cardId)).size;
     const total = missingOpen.base.setCount || entry.setCount;
     setMissingOpen(null);
-    setCardOpen({ id: entry.id, note: `Added to your collection${total ? ` · ${have}/${total}` : ""}` }); // now the owned view
+    setCardOpen({ id: entry.id, note: `Added to your collection${total ? ` · ${have}/${total}` : ""}${wished ? " · taken off your Wishlist" : ""}` }); // now the owned view
   };
   const missingCard = (() => {
     if (!missingOpen) return null;
@@ -550,19 +552,63 @@ export default function App() {
         ready: Boolean(d),
         error: missingOpen.error,
         onAdd: addMissing,
+        wish: base.cardId && {
+          version: wishFor(collection, base)?.version ?? null, // null: not on the Wishlist; "": any version
+          onWish: (version) => wishCard({ ...base, ...(d && cardFromLabel(d)), cardId: base.cardId, lang: base.lang, setId: base.setId || d?.setId || "", number: base.number, setCount: base.setCount || 0 }, version),
+          onUnwish: () => unwishCard(base),
+        },
       },
     };
   })();
 
+  // The Wishlist: a card you don't have, added (with the version picked) or taken off
+  const wishCard = (card, version = "") => {
+    const next = setWish(colRef.current, card, true, version);
+    colRef.current = next;
+    setCollection(next);
+    keepData();
+    showToast({ text: `Added “${card.name}”${version ? ` (${versionName(version)})` : ""} to your Wishlist`, label: "View", run: () => { setMissingOpen(null); setCardOpen(null); setBinderOpen(WISH); setTab("binder"); } });
+  };
+  const unwishCard = (card) => {
+    const before = colRef.current;
+    const was = wishFor(before, card);
+    const next = setWish(before, card, false);
+    colRef.current = next;
+    setCollection(next);
+    showToast({ text: `Took “${card.name}” off your Wishlist`, label: "Undo", run: () => was && setCollection((c) => (wishFor(c, was) ? c : { ...c, wish: [...(c.wish || []), was] })) });
+  };
   const addFound = (details) => {
-    const { collection: next, entry } = addCard(colRef.current, cardFromLabel(details));
+    const { collection: next, entry, wished } = addCard(colRef.current, cardFromLabel(details));
     const result = intoBinder
       ? { ...next, binders: next.binders.map((b) => (b.id === intoBinder.id && !b.cards.includes(entry.id) ? { ...b, cards: [...b.cards, entry.id] } : b)) }
       : next;
     colRef.current = result;
     setCollection(result);
     keepData();
-    return entry;
+    return wished ? { ...entry, note: `taken off your Wishlist · you have ${entry.qty}` } : entry;
+  };
+  // Find card's Wishlist button: "own" (you have that version: no button), "on" (wished: the version) or "off"
+  const findWish = {
+    state: (details, version) => {
+      const card = cardFromLabel({ ...details, version });
+      if (colRef.current.cards.some((c) => sameCardAnyVersion(c, card) && (c.version || "") === (version || ""))) return { state: "own" };
+      const w = wishFor(colRef.current, card);
+      return w ? { state: "on", version: w.version } : { state: "off" };
+    },
+    toggle: (details, version) => {
+      const card = cardFromLabel({ ...details, version });
+      if (wishFor(colRef.current, card)) {
+        const next = setWish(colRef.current, card, false);
+        colRef.current = next;
+        setCollection(next);
+        return `Took ${card.name} off your Wishlist.`;
+      }
+      const next = setWish(colRef.current, card, true, version);
+      colRef.current = next;
+      setCollection(next);
+      keepData();
+      return `Added ${card.name}${version ? ` (${versionName(version)})` : ""} to your Wishlist.`;
+    },
   };
 
   // Find card's Details: how many of a card you have, and in which of your binders
@@ -893,6 +939,7 @@ export default function App() {
                 open={binderOpen}
                 setOpen={setBinderOpen}
                 onOpenCard={(id, binder) => setCardOpen({ id, binder })}
+                onOpenWish={(w) => setMissingOpen({ base: { cardId: w.cardId, lang: w.lang, setId: w.setId, name: w.name, set: w.set, number: w.number, setCount: w.setCount, img: w.img } })}
                 onCreate={createBinder}
                 onEdit={editBinder}
                 onPrices={setPrices}
@@ -1039,6 +1086,7 @@ export default function App() {
             if (r.joined) setCardOpen({ ...cardOpen, id: r.id, note: `Joined with your other ${versionName(version) || "copies"}: you have ${r.collection.cards.find((c) => c.id === r.id)?.qty}` });
           }}
           onRemove={() => removeCard(openCard.id)}
+          onFav={(on) => updateCard(openCard.id, { fav: on })}
           onLeaveBinder={() => {
             putInBinder(cardOpen.binder, [openCard.id], false);
             setCardOpen(null);
@@ -1079,7 +1127,7 @@ export default function App() {
           startScan={finding2 === "scan"}
           onClose={() => setFinding2(false)}
           owned={ownedOf}
-          collect={{ add: addFound, binder: intoBinder?.name, locked: openBinder?.locked ? openBinder.name : "" }}
+          collect={{ add: addFound, wish: findWish, binder: intoBinder?.name, locked: openBinder?.locked ? openBinder.name : "" }}
         />
       )}
 

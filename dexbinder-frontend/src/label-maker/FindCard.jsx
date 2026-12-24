@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookmarkPlus, Camera, ChevronLeft, CircleCheck, Eye, Loader2, RefreshCw, Search, Sparkles, X, ZoomIn } from "lucide-react";
+import { BookmarkPlus, Camera, ChevronLeft, CircleCheck, Eye, Heart, Loader2, RefreshCw, Search, Sparkles, X, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -83,6 +83,8 @@ function CardPicture({ src }) {
 // collect (from My Collection): the final button is "Add to My Collection" instead of "Use this Card".
 //   { add(details) -> the card entry (with qty), binder: the binder's name if you are inside one of yours }
 //   The window stays open after adding, so the next card can be searched or scanned straight away.
+//   wish (optional): the Wishlist button beside it. { state(details, version) -> { state: "own" | "on" | "off",
+//   version }, toggle(details, version) -> what to say }
 // startScan: open on the Scan tab (the camera button next to Find card in My Binder and My Dex)
 export default function FindCard({ onUse, onClose, collect, owned, startScan = false }) {
   const [added, setAdded] = useState(null); // the last card added to the collection: { name, qty }
@@ -370,6 +372,9 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const details = pick ? cardDetails(pick, typedName) : null;
   const priceCard = { cardId: chosen, lang: chosenLang, name: details?.name || hit?.en || hit?.name || "", number: pick ? String(pick.card.localId) : hit?.localId, version };
   const have = details && owned ? owned(details) : null;
+  // the Wishlist button's state for the card and version picked (asked on every render: a tap changes the
+  // collection, which draws this window again)
+  const wishNow = collect?.wish && details ? collect.wish.state(details, version) : { state: "own" };
   const qr = useMemo(() => (preview && !collect ? qrSVG(preview) : ""), [preview, collect]); // drawing a QR code is slow: only when the link changes
   const tabClass = (on) => cn("h-9 rounded-full px-1 text-[13px] font-semibold tracking-tight transition-colors", on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted");
   const MARKETS = [["price", "PriceCharting"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
@@ -697,6 +702,19 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
                 {collect.binder && <span className="text-xs font-normal opacity-90">+ {collect.binder}</span>}
                 {collect.locked && <span className="text-xs font-normal opacity-90">“{collect.locked}” is locked: not added there</span>}
               </Button>
+              {collect.wish && pick && wishNow.state !== "own" && (
+                <Button
+                  variant="outline"
+                  className={cn("h-11 shrink-0 font-bold", wishNow.state === "on" && "border-[#ed93b1] bg-[#fbeaf0] text-[#72243e] hover:bg-[#f4c0d1] hover:text-[#72243e] dark:bg-[#72243e]/40 dark:text-[#f4c0d1]")}
+                  aria-pressed={wishNow.state === "on"}
+                  data-wish={wishNow.state}
+                  onClick={() => {
+                    setMessage(collect.wish.toggle(details, version));
+                  }}
+                >
+                  <Heart className={cn(wishNow.state === "on" && "fill-current text-[#993556]")} /> {wishNow.state === "on" ? "On your Wishlist" : "Add to Wishlist"}
+                </Button>
+              )}
               {added && <Button variant="secondary" className="h-11 shrink-0 font-bold" onClick={onClose}>Done</Button>}
             </>
           ) : (

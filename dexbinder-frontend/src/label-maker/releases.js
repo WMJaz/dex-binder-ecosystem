@@ -2,6 +2,19 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.9.0",
+    date: "2026-12-24",
+    title: "Favorites and Wishlist",
+    notes: [
+      "Two new fixed binders in My Binder: Favorites and Wishlist",
+      "Tap Favorite in a card’s window: it gets a ★ and comes first in every binder it’s in",
+      "Add to Wishlist on cards you don’t have, in Find card, Advance Finder and My Dex, with the version you want",
+      "Wishlist cards show greyed with a ♡ in All collection and My Dex, and don’t count in your totals",
+      "Add a wished card to your collection and it leaves the Wishlist by itself",
+      "Share your Wishlist as a link, and shared binders show your ★ favorites",
+    ],
+  },
+  {
     version: "1.8.9",
     date: "2026-12-24",
     title: "Clearer Fit the card text",

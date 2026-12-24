@@ -5,10 +5,10 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
-import { ALL, ALL_NAME, formatPrice, matchCard } from "./collection";
+import { ALL, ALL_NAME, FAV, FAV_NAME, FIXED_NAMES, WISH, WISH_NAME, formatPrice, matchCard } from "./collection";
 import { SetPrices, isSale, saleTotals } from "./ForSale";
 import { ShareSheet } from "./Share";
-import { CardImage, CardTile, ConfirmDialog, GrowingGrid, NameDialog, SearchCount, SearchResults } from "./Collection";
+import { CardImage, CardTile, ConfirmDialog, GrowingGrid, Marker, NameDialog, SearchCount, SearchResults } from "./Collection";
 import { binderFilters, filterCards, sortCards } from "./SortFilter";
 
 const norm = (s) => String(s || "").toLowerCase().trim();
@@ -81,15 +81,22 @@ function AddCards({ binder, cards, onAdd, onClose }) {
 
 // filters: the Sort and filter choices (SortFilter.jsx). onEdit(id, { name, type }); onPrices(id, { card id: price | null })
 // onLock(id, locked): a locked binder hides every action but the lock, until it is unlocked
-export default function MyBinder({ collection, query = "", filters, open, setOpen, onOpenCard, onCreate, onEdit, onDelete, onAddCards, onPrices, onCurrency, onLock }) {
+// onOpenWish(wish): a Wishlist card tapped (it opens as a card you don't have)
+// Fixed binders, after All collection: Favorites (your cards marked ★) and Wishlist (cards you want, greyed). A
+// Favorite comes first in every binder that holds it, whatever the sort; All collection ends with your wishes, which
+// don't count in its totals.
+export default function MyBinder({ collection, query = "", filters, open, setOpen, onOpenCard, onOpenWish, onCreate, onEdit, onDelete, onAddCards, onPrices, onCurrency, onLock }) {
   const [dialog, setDialog] = useState(null); // "new" | "edit" | "delete" | "add" | "prices"
   const { cards, binders } = collection;
   const byId = new Map(cards.map((c) => [c.id, c]));
   const newest = [...cards].sort((a, b) => b.added - a.added);
+  const wishes = [...(collection.wish || [])].sort((a, b) => b.added - a.added).map((w) => ({ ...w, qty: 1 }));
   const all = { id: ALL, name: ALL_NAME, cards: newest.map((c) => c.id) };
-  const shelf = [all, ...binders];
+  const favs = { id: FAV, name: FAV_NAME, fixed: true, cards: newest.filter((c) => c.fav).map((c) => c.id) };
+  const wishBinder = { id: WISH, name: WISH_NAME, fixed: true, wish: true, type: "collection", prices: {}, cards: [] };
+  const shelf = [all, favs, wishBinder, ...binders];
   const binder = shelf.find((b) => b.id === open);
-  const taken = (name, except) => norm(name) === norm(ALL_NAME) || binders.some((b) => b.id !== except && norm(b.name) === norm(name));
+  const taken = (name, except) => FIXED_NAMES.some((n) => norm(n) === norm(name)) || binders.some((b) => b.id !== except && norm(b.name) === norm(name));
 
   const newBinder = dialog === "new" && (
     <NameDialog
@@ -124,12 +131,13 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {shelf.map((b) => {
-            const list = b.cards.map((id) => byId.get(id)).filter(Boolean);
+            const list = b.wish ? wishes : b.cards.map((id) => byId.get(id)).filter(Boolean);
             return (
-              <Card key={b.id} className="gap-0 overflow-hidden py-0">
-                <button type="button" className="flex flex-col gap-2 p-2.5 text-left" onClick={() => setOpen(b.id)}>
+              <Card key={b.id} className="gap-0 overflow-hidden py-0" data-tour={b.id === FAV ? "fixed-binders" : undefined}>
+                <button type="button" className="flex flex-col gap-2 p-2.5 text-left" onClick={() => setOpen(b.id)} data-binder={b.id}>
                   <span className="relative block">
                     <Cover cards={list} />
+                    {b.fixed && <Marker kind={b.wish ? "wish" : "fav"} className="absolute top-1.5 right-1.5" />}
                     {isSale(b) && <span className="absolute top-1.5 right-1.5 rounded bg-gold px-1.5 py-px text-[10px] font-extrabold tracking-wide text-[#3a2a00] shadow-sm">FOR SALE</span>}
                     {b.locked && (
                       <span className="absolute top-1.5 left-1.5 flex size-6 items-center justify-center rounded-full bg-gold text-[#3a2a00] shadow-sm" title="Locked">
@@ -140,9 +148,10 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
                   <span className="min-w-0">
                     <span className="block truncate font-bold">{b.name}</span>
                     <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      {plural(copiesOf(list), "card")}
+                      {b.wish ? `${plural(list.length, "card")} wanted` : plural(copiesOf(list), "card")}
                       {isSale(b) && saleTotals(b, list.map((c) => c.id)).priced > 0 && ` · ${saleTotals(b, list.map((c) => c.id)).total}`}
                       {b.id === ALL && <span className="rounded bg-accent px-1 text-[10px] font-bold text-accent-foreground">DEFAULT</span>}
+                      {b.fixed && <span className="rounded bg-muted px-1 text-[10px] font-bold">FIXED</span>}
                     </span>
                   </span>
                 </button>
@@ -164,12 +173,20 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
   }
 
   // One binder open
-  const list = binder.cards.map((id) => byId.get(id)).filter(Boolean);
-  const own = binder.id !== ALL;
+  const list = binder.wish ? wishes : binder.cards.map((id) => byId.get(id)).filter(Boolean);
+  const own = binder.id !== ALL && !binder.fixed;
   // "Recently added": to the collection in All collection, to this binder in one of yours
   const place = new Map(binder.cards.map((id, i) => [id, i]));
-  const matching = list.filter((c) => matchCard(c, query));
-  const shown = filters ? sortCards(filterCards(matching, filters), filters.sort, own ? (c) => place.get(c.id) : undefined) : matching;
+  const pick = (from) => {
+    const matching = from.filter((c) => matchCard(c, query));
+    return filters ? sortCards(filterCards(matching, filters), filters.sort, own ? (c) => place.get(c.id) : undefined) : matching;
+  };
+  const sorted = pick(list);
+  // Favorites first, whatever the sort (the Wishlist has none: those cards aren't yours yet)
+  const shown = binder.wish ? sorted : [...sorted.filter((c) => c.fav), ...sorted.filter((c) => !c.fav)];
+  // All collection ends with your wishes, greyed (not counted in its totals)
+  const wishedHere = binder.id === ALL ? pick(wishes) : [];
+  const tiles = [...shown.map((c) => ({ c })), ...wishedHere.map((c) => ({ c, wish: true }))];
   const sale = isSale(binder);
   const locked = own && binder.locked;
   const editable = own && !locked;
@@ -184,14 +201,15 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
           <h2 className="truncate text-lg leading-tight font-extrabold">{binder.name}</h2>
           <p className="text-xs text-muted-foreground">
             {sale && <span className="mr-1.5 rounded bg-gold px-1 text-[10px] font-extrabold text-[#3a2a00]">FOR SALE</span>}
-            {plural(copiesOf(list), "card")}
-            {list.length !== copiesOf(list) ? ` · ${list.length} different` : ""}
+            {binder.wish ? `${plural(list.length, "card")} wanted` : plural(copiesOf(list), "card")}
+            {!binder.wish && list.length !== copiesOf(list) ? ` · ${list.length} different` : ""}
+            {binder.id === ALL && wishes.length > 0 && ` · ${wishes.length} on your Wishlist (not counted)`}
             {sale && sums.priced > 0 && <span className="font-bold text-foreground"> · {sums.total}</span>}
             {sale && sums.unpriced > 0 && list.length > 0 && ` · ${sums.unpriced} not priced`}
           </p>
         </div>
-        {own && list.length > 0 && (
-          <Button variant="ghost" size="icon" className="size-11" data-tour="binder-share" onClick={() => setDialog("share")} aria-label="Share binder (view only)" title="Share (view only)">
+        {(own || binder.fixed) && list.length > 0 && (
+          <Button variant="ghost" size="icon" className="size-11" data-tour="binder-share" onClick={() => setDialog("share")} aria-label={binder.wish ? "Share your Wishlist (view only)" : "Share binder (view only)"} title="Share (view only)">
             <Share2 />
           </Button>
         )}
@@ -242,18 +260,26 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
 
       {!list.length && (
         <Card className="items-center gap-1 px-4 text-center text-sm text-muted-foreground">
-          {locked ? <p>This binder is empty and locked. Unlock it to add cards.</p> : own ? <p>This binder is empty. Press “Add cards” to fill it from your collection, or “Find card” below to add a new one.</p> : <p>No cards yet. Tap “Find card” below to add your first one.</p>}
+          {binder.wish ? (
+            <p>Your Wishlist is empty. Open a card you don't have (in Find card, Advance Finder, or a missing card in My Dex) and tap “Add to Wishlist”.</p>
+          ) : binder.id === FAV ? (
+            <p>No favorites yet. Open a card you have and tap “Favorite”: it shows here, and first in every binder it's in.</p>
+          ) : locked ? <p>This binder is empty and locked. Unlock it to add cards.</p> : own ? <p>This binder is empty. Press “Add cards” to fill it from your collection, or “Find card” below to add a new one.</p> : <p>No cards yet. Tap “Find card” below to add your first one.</p>}
         </Card>
       )}
-      <GrowingGrid items={shown} resetKey={`${binder.id}|${query}|${JSON.stringify(filters || "")}`}>
-        {(c) => (
-          <CardTile
-            key={c.id}
-            card={c}
-            price={sale ? (typeof binder.prices[c.id] === "number" ? formatPrice(binder.prices[c.id], binder.currency) : locked ? null : "") : undefined}
-            onClick={() => onOpenCard(c.id, binder.id)}
-          />
-        )}
+      <GrowingGrid items={tiles} resetKey={`${binder.id}|${query}|${JSON.stringify(filters || "")}`}>
+        {({ c, wish }) =>
+          wish || binder.wish ? (
+            <CardTile key={`w-${c.id}`} card={c} missing wish onClick={() => onOpenWish(c)} />
+          ) : (
+            <CardTile
+              key={c.id}
+              card={c}
+              price={sale ? (typeof binder.prices[c.id] === "number" ? formatPrice(binder.prices[c.id], binder.currency) : locked ? null : "") : undefined}
+              onClick={() => onOpenCard(c.id, binder.id)}
+            />
+          )
+        }
       </GrowingGrid>
 
       {dialog === "edit" && (
@@ -279,7 +305,7 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
           }}
         />
       )}
-      {dialog === "share" && <ShareSheet binder={binder} cards={list} onLock={() => onLock(binder.id, true)} onClose={() => setDialog(null)} />}
+      {dialog === "share" && <ShareSheet binder={binder} cards={binder.wish ? list : [...list.filter((c) => c.fav), ...list.filter((c) => !c.fav)]} onLock={own ? () => onLock(binder.id, true) : undefined} onClose={() => setDialog(null)} />}
       {dialog === "prices" && (
         <SetPrices binder={binder} cards={list} onSave={(prices) => onPrices(binder.id, prices)} onCurrency={(c) => onCurrency(binder.id, c)} onClose={() => setDialog(null)} />
       )}

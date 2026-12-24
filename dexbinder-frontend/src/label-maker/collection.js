@@ -2,15 +2,19 @@
 //
 // { cards:   [{ id, cardId, setId, lang, name, set, number, setCount, s2, img, link, rarity, style, qty, added,
 //              rarityName, year, illustrator, category ("Pokemon" | "Trainer" | "Energy"), types (["Fire"]),
-//              version (versions.js: "" not set, "reverse", "holo+set-logo"…) }],
+//              version (versions.js: "" not set, "reverse", "holo+set-logo"…), fav (true: a Favorite) }],
 //   Each version of a card is its own entry, with its own copies: one Holo and two Reverse holo are two entries.
 //   binders: [{ id, name, cards: [card entry ids], created,
 //              type: "collection" | "sale" (For Sale), currency: "$", prices: { card entry id: price },
-//              locked (true: its cards, prices and name can't be changed until it is unlocked) }] }
+//              locked (true: its cards, prices and name can't be changed until it is unlocked) }],
+//   wish:    [{ id, cardId, setId, lang, name, set, number, setCount, img, link, rarity…, version ("" any version),
+//              added }] } the Wishlist: cards you want and don't have. A wish leaves by itself once you add that card
+//              (that version, or any version when the wish is for any).
 // A For Sale binder's prices are its own: the same card in another binder has no price there. Prices stay when a
 // binder is switched back to Collection (hidden), so switching back brings them back.
 //
 // "All collection" is not stored: it is simply every card. My Dex is worked out from the cards, grouped by set.
+// Favorites and Wishlist are fixed binders worked out the same way: the cards marked fav, and the wish list.
 import { upToDateLink, versionLink } from "./pricecharting";
 import { meantAsCode, setCode, setsOfCode } from "./setcodes";
 import { cleanVersion } from "./versions";
@@ -18,6 +22,12 @@ import { cleanVersion } from "./versions";
 const KEY = "dexCollection";
 export const ALL = "all";
 export const ALL_NAME = "All collection";
+export const FAV = "fav";
+export const FAV_NAME = "Favorites";
+export const WISH = "wish";
+export const WISH_NAME = "Wishlist";
+// names your own binders can't take
+export const FIXED_NAMES = [ALL_NAME, FAV_NAME, WISH_NAME];
 
 export const newId = () => Math.random().toString(36).slice(2, 10);
 const text = (v) => (v == null ? "" : String(v));
@@ -39,7 +49,26 @@ function cleanCard(c) {
     version: cleanVersion(c.version),
     qty: Math.max(1, Math.min(999, Math.floor(+c.qty) || 1)),
     added: +c.added || Date.now(),
+    ...(c.fav === true && { fav: true }),
   };
+}
+// A wished card: the same details as a card you have, without copies or Favorite
+function cleanWish(w) {
+  const { qty, fav, ...rest } = cleanCard(w);
+  return rest;
+}
+// Whether a card you have answers a wish: the same card, and the wished version (or any, when the wish is for any)
+const answers = (card, wish) => sameCardAnyVersion(card, wish) && (!wish.version || (card.version || "") === wish.version);
+// The wishes no card you have answers yet
+export const openWishes = (wish, cards) => (wish || []).filter((w) => !cards.some((c) => answers(c, w)));
+// The wish for this card (any version, or the version given), or undefined
+export const wishFor = (collection, card, version) =>
+  (collection.wish || []).find((w) => sameCardAnyVersion(w, card) && (version === undefined || (w.version || "") === (version || "")));
+// Adds a card to the Wishlist (one wish per card: a new version replaces the old wish), or takes it off
+export function setWish(collection, card, on, version = "") {
+  const rest = (collection.wish || []).filter((w) => !sameCardAnyVersion(w, card));
+  if (!on) return { ...collection, wish: rest };
+  return { ...collection, wish: [...rest, cleanWish({ ...card, id: newId(), version, added: Date.now() })] };
 }
 
 // Damaged or missing data starts an empty collection instead of breaking the page
@@ -82,7 +111,8 @@ export function cleanCollection(saved) {
     prices: cleanPrices(b.prices),
     locked: b.locked === true,
   })).map((b) => ({ ...b, prices: Object.fromEntries(Object.entries(b.prices).filter(([id]) => b.cards.includes(id))) }));
-  return { cards, binders };
+  const wish = (Array.isArray(obj.wish) ? obj.wish : []).filter(isObj).map(cleanWish).filter((w) => w.cardId || w.name);
+  return { cards, binders, wish: openWishes(wish.filter((w, i) => wish.findIndex((x) => sameCardAnyVersion(x, w)) === i), cards) };
 }
 
 // ---- For Sale binders
@@ -153,9 +183,10 @@ export function setVersion(collection, id, version) {
   const changed = { ...entry, version: key, link: versionLink(entry.link, key) }; // reverse holo has its own page
   const twin = collection.cards.find((c) => c.id !== id && sameCard(c, changed));
   if (!twin) return { collection: { ...collection, cards: collection.cards.map((c) => (c.id === id ? changed : c)) }, id };
-  const joined = { ...twin, qty: Math.min(999, twin.qty + entry.qty), added: Math.min(twin.added, entry.added), img: twin.img || entry.img, link: twin.link || entry.link };
+  const joined = { ...twin, qty: Math.min(999, twin.qty + entry.qty), added: Math.min(twin.added, entry.added), img: twin.img || entry.img, link: twin.link || entry.link, ...((twin.fav || entry.fav) && { fav: true }) };
   return {
     collection: {
+      ...collection,
       cards: collection.cards.filter((c) => c.id !== id).map((c) => (c.id === twin.id ? joined : c)),
       binders: collection.binders.map((b) => {
         if (!b.cards.includes(id)) return b;
@@ -179,10 +210,15 @@ export function addCard(collection, card) {
       rarityName: found.rarityName || card.rarityName || "", year: found.year || card.year || "", illustrator: found.illustrator || card.illustrator || "",
       category: found.category || card.category || "", types: found.types?.length ? found.types : listOf(card.types),
     };
-    return { collection: { ...collection, cards: collection.cards.map((c) => (c.id === found.id ? entry : c)) }, entry, again: true };
+    const cards = collection.cards.map((c) => (c.id === found.id ? entry : c));
+    return { collection: { ...collection, cards, wish: openWishes(collection.wish, cards) }, entry, again: true };
   }
-  const entry = cleanCard({ ...card, id: newId(), qty: 1, added: Date.now() });
-  return { collection: { ...collection, cards: [...collection.cards, entry] }, entry, again: false };
+  const { fav, ...fresh } = card; // a new card isn't a Favorite yet
+  const entry = cleanCard({ ...fresh, id: newId(), qty: 1, added: Date.now() });
+  const cards = [...collection.cards, entry];
+  // the wish it answers leaves the Wishlist
+  const left = openWishes(collection.wish, cards);
+  return { collection: { ...collection, cards, wish: left }, entry, again: false, wished: left.length < (collection.wish || []).length };
 }
 
 // Search: every word typed must be in the card's name, set or number. Capitals and accents don't matter, and
@@ -240,7 +276,7 @@ export function mergeCollection(mine, theirs) {
     const at = cards.findIndex((c) => sameCard(c, card));
     if (at >= 0) {
       const c = cards[at];
-      cards[at] = { ...c, qty: Math.max(c.qty, card.qty), img: c.img || card.img, link: c.link || card.link, cardId: c.cardId || card.cardId, setId: c.setId || card.setId, setCount: c.setCount || card.setCount };
+      cards[at] = { ...c, qty: Math.max(c.qty, card.qty), img: c.img || card.img, link: c.link || card.link, cardId: c.cardId || card.cardId, setId: c.setId || card.setId, setCount: c.setCount || card.setCount, ...((c.fav || card.fav) && { fav: true }) };
       ids.set(card.id, c.id);
     } else {
       const id = cards.some((c) => c.id === card.id) ? newId() : card.id;
@@ -259,5 +295,8 @@ export function mergeCollection(mine, theirs) {
       same.prices = { ...prices, ...(same.prices || {}) };
     } else binders.push({ ...b, id: binders.some((x) => x.id === b.id) ? newId() : b.id, cards: list, prices });
   }
-  return { cards, binders };
+  // wishes from both (this device's wins for the same card), less those the cards now answer
+  const wish = [...(mine.wish || [])];
+  for (const w of theirs.wish || []) if (!wish.some((x) => sameCardAnyVersion(x, w))) wish.push(w);
+  return { cards, binders, wish: openWishes(wish, cards) };
 }

@@ -52,7 +52,8 @@ const OTHERS = [
 export const PAGE_TIPS = {
   binder: [
     { at: "add", title: "Add your cards", body: "Tap Find card to search for a card, or the camera to scan one. Every card goes into All collection." },
-    { at: "new-binder", title: "Make binders", body: "Keep binders for trades, sales or favorites. Choose For Sale to put a price on each card." },
+    { at: "fixed-binders", title: "Favorites and Wishlist", body: "Tap Favorite in a card's window: it shows here, and first in every binder. Cards you want go on your Wishlist, from Find card or a missing card in My Dex." },
+    { at: "new-binder", title: "Make binders", body: "Keep binders for trades or sales. Choose For Sale to put a price on each card." },
   ],
   // My Binder with a binder open
   binderOpen: [

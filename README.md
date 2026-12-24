@@ -10,6 +10,14 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   via TCGdex), backups and a Trainer name. Everything is saved only in the browser (localStorage), no server.
   - My Binder: binders of type Collection or For Sale (a price per card, only in that binder), a lock that
     freezes a binder, sort and filter (card type, Pokémon type, language, rarity, 2+ copies), and sharing
+  - Favorites and Wishlist (`collection.js`: `fav` on a card, the `wish` list): two fixed binders after All
+    collection, which can't be renamed or deleted. Favorite (★, the card window's button) puts a card you have first
+    in every binder that holds it, whatever the sort. The Wishlist (♡) holds cards you don't have, with the version
+    wanted ("" any): Add to Wishlist in Find card, Advance Finder, and on missing cards in My Dex. A wish leaves by
+    itself once you add that card (that version, or any when the wish is for any). Wishes show greyed at the end of
+    All collection and on My Dex's missing cards, and count in no totals. Both markers are a small icon in the card
+    picture's bottom-right corner (price top-left, copies top-right, version bottom-left). Kept in backups; shared
+    links carry your Favorite markers (`f`), and the Wishlist can be shared too (`w`)
   - Sharing a binder: a view-only link (the binder travels inside the link after `#view=`, a snapshot; no server),
     a QR code for it, and pictures to post (`pictures.js`, drawn in the browser)
   - My Dex: sets newest first under era headings, with sort and filter, and All / Have / Missing inside a set,

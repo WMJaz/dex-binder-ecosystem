@@ -3,6 +3,7 @@
 // Only each card's id, copies and price go in; the viewer looks the cards up on TCGdex. Cards typed by hand carry
 // their name, set and number. Japanese cards carry the name you gave them (Trainer cards have no English one).
 // A card's version (versions.js) rides on its id: "sv07-111|reverse"; links made before versions have none.
+// f: the places of your Favorites in the list (they show the ★ marker); w: 1 for your Wishlist (cards you want).
 import { CURRENCIES } from "./collection";
 import { cleanVersion } from "./versions";
 
@@ -35,7 +36,8 @@ export async function shareLink(binder, cards, { prices, copies, contact, traine
     const id = `${c.cardId}${v}`;
     return price !== null ? [id, qty, price] : qty > 1 ? [id, qty] : [id];
   });
-  const data = { v: 1, n: binder.name, t: trainer || "", s: sale ? 1 : 0, c: binder.currency || "$", d: Date.now(), m: contact || "", q: copies ? 1 : 0, x };
+  const favs = cards.slice(0, MAX_CARDS).flatMap((c, i) => (c.fav ? [i] : []));
+  const data = { v: 1, n: binder.name, t: trainer || "", s: sale ? 1 : 0, c: binder.currency || "$", d: Date.now(), m: contact || "", q: copies ? 1 : 0, x, ...(favs.length && { f: favs }), ...(binder.wish && { w: 1 }) };
   const bytes = new TextEncoder().encode(JSON.stringify(data));
   const base = `${location.origin}${location.pathname}${VIEW}`;
   if (typeof CompressionStream === "function") return `${base}z${toB64(await squeeze(bytes, new CompressionStream("deflate-raw")))}`;
@@ -52,6 +54,7 @@ export async function readShare(hash = location.hash) {
   } else if (raw[0] !== "j") throw new Error("not a share link");
   const d = JSON.parse(new TextDecoder().decode(bytes));
   if (!d || d.v !== 1 || !Array.isArray(d.x)) throw new Error("not a share link");
+  const favs = new Set(Array.isArray(d.f) ? d.f.filter(Number.isInteger) : []);
   const cards = d.x.slice(0, MAX_CARDS).filter(Array.isArray).map((e, i) => {
     const [full, qty, price, name, set, number] = e;
     const [id, version = ""] = typeof full === "string" ? [full.slice(0, (full + "|").indexOf("|")), full.slice((full + "|").indexOf("|") + 1)] : [""];
@@ -67,6 +70,7 @@ export async function readShare(hash = location.hash) {
       name: text(name, 80),
       set: text(set, 80),
       number: text(number, 12),
+      ...(favs.has(i) && { fav: true }),
     };
   }).filter((c) => c.cardId || c.name);
   return {
@@ -77,6 +81,7 @@ export async function readShare(hash = location.hash) {
     at: Number.isFinite(d.d) && d.d > 0 ? d.d : 0,
     contact: text(d.m, 120),
     copies: d.q === 1,
+    wish: d.w === 1,
     cards,
   };
 }

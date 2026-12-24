@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookmarkPlus, CircleCheck, ExternalLink, Loader2, Lock, Minus, Pencil, Plus, Search, Tag, Trash2, Wifi, WifiOff, X, ZoomIn } from "lucide-react";
+import { BookmarkPlus, CircleCheck, ExternalLink, Heart, Loader2, Lock, Minus, Pencil, Plus, Search, Star, Tag, Trash2, Wifi, WifiOff, X, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "cn";
@@ -62,8 +62,27 @@ export function CardImage({ src, name, number, plain, faded }) {
 // One card in a grid. Missing cards (My Dex) are greyed out.
 // price: in a For Sale binder, the card's price there ("$450"), "" for none yet (a "+ Price" tag), or null for
 // none in a locked binder (no tag). owned: Advance Finder's mark for a card in your collection.
-export function CardTile({ card, onClick, missing, selected, price, owned }) {
+// The Favorite (★) and Wishlist (♡) markers: a small round icon in the card picture's bottom-right corner, the one
+// corner nothing else uses (price top-left, copies top-right, version bottom-left)
+export function Marker({ kind, className }) {
+  const fav = kind === "fav";
+  return (
+    <span
+      className={cn("flex size-6 items-center justify-center rounded-full shadow-sm", fav ? "bg-gold text-[#5c3d00]" : "bg-[#f4c0d1] text-[#72243e]", className)}
+      title={fav ? "Favorite" : "On your Wishlist"}
+      data-marker={kind}
+    >
+      {fav ? <Star className="size-3.5 fill-current" aria-hidden="true" /> : <Heart className="size-3.5 fill-current" aria-hidden="true" />}
+      <span className="sr-only">{fav ? "Favorite" : "On your Wishlist"}</span>
+    </span>
+  );
+}
+
+// wish: a card you don't have that is on your Wishlist (greyed, with the ♡ marker). A card you have marked as a
+// Favorite (card.fav) gets the ★ marker.
+export function CardTile({ card, onClick, missing, selected, price, owned, wish }) {
   const sale = price !== undefined;
+  const marker = !missing && card.fav ? "fav" : wish ? "wish" : null;
   return (
     <button type="button" onClick={onClick} disabled={!onClick} aria-pressed={selected} className="flex min-w-0 flex-col gap-1 text-left disabled:cursor-default">
       <span
@@ -93,13 +112,14 @@ export function CardTile({ card, onClick, missing, selected, price, owned }) {
         {/* the version of a card you have (versions.js): every version has the same picture. In someone's shared
             binder (no "added"), only a version they set */}
         {!missing && typeof card.version === "string" && (card.version || card.added > 0) && (
-          <span className="absolute start-1 bottom-1 flex max-w-[calc(100%-0.5rem)] shadow-sm">
+          <span className={cn("absolute start-1 bottom-1 flex shadow-sm", marker ? "max-w-[calc(100%-2.25rem)]" : "max-w-[calc(100%-0.5rem)]")}>
             <VersionBadge version={card.version} />
           </span>
         )}
+        {marker && <Marker kind={marker} className="absolute right-1 bottom-1" />}
       </span>
       <span className={cn("truncate text-xs font-semibold", missing && "text-muted-foreground")}>{card.name}</span>
-      <span className="-mt-1 truncate text-[11px] text-muted-foreground">{missing ? `#${card.number} · Missing` : [card.number && `#${card.number}`, card.set].filter(Boolean).join(" · ")}</span>
+      <span className="-mt-1 truncate text-[11px] text-muted-foreground">{missing ? `#${card.number} · ${wish ? "Wishlist" : "Missing"}` : [card.number && `#${card.number}`, card.set].filter(Boolean).join(" · ")}</span>
     </button>
   );
 }
@@ -330,7 +350,7 @@ function FixLink({ card, onCancel, onSave }) {
   );
 }
 
-export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, online = true, missing, note, sale, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo, onLink, onVersion }) {
+export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, online = true, missing, note, sale, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo, onLink, onVersion, onFav }) {
   const [confirm, setConfirm] = useState(false);
   // "Wrong card? Fix it": the right PriceCharting page, pasted by hand (kept for this card in this browser)
   const [fixing, setFixing] = useState(false);
@@ -430,6 +450,16 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
         {missing.ready || !online ? <BookmarkPlus /> : <Loader2 className="animate-spin" />} Add to My Collection
       </Button>
       {!online && !missing.ready && <p className="-mt-1 text-center text-xs text-muted-foreground">Adding needs internet.</p>}
+      {missing.wish &&
+        (missing.wish.version !== null ? (
+          <Button variant="outline" className="h-11 w-full border-[#ed93b1] bg-[#fbeaf0] text-[#72243e] hover:bg-[#f4c0d1] hover:text-[#72243e] dark:bg-[#72243e]/40 dark:text-[#f4c0d1] font-bold" onClick={() => missing.wish.onUnwish()} aria-pressed="true" data-wish="on">
+            <Heart className="fill-current text-[#993556]" /> On your Wishlist{missing.wish.version ? ` (${versionName(missing.wish.version)})` : ""} · Remove
+          </Button>
+        ) : (
+          <Button variant="outline" className="h-11 w-full font-bold" onClick={() => missing.wish.onWish(addVersion)} aria-pressed="false" data-wish="off">
+            <Heart /> Add to Wishlist{addVersion ? ` (${versionName(addVersion)})` : ""}
+          </Button>
+        ))}
       <Button variant="secondary" className="h-11 w-full font-bold" disabled={!missing.ready} onClick={() => onLabel(addVersion)}>
         <Tag /> Make a label for this card
       </Button>
@@ -442,9 +472,24 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
         onOpenAutoFocus={(e) => e.preventDefault()}
         className="inset-0 m-auto flex h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:h-[92vh] sm:max-w-5xl sm:rounded-xl"
       >
-        <div className="shrink-0 px-4 pt-3 pb-2 pr-12">
-          <DialogTitle className="truncate text-lg leading-tight font-extrabold">{card.name}</DialogTitle>
-          <DialogDescription className="truncate text-sm">{[card.set || "No set", card.s2].filter(Boolean).join(" · ")}</DialogDescription>
+        <div className="flex shrink-0 items-center gap-2 px-4 pt-3 pb-2 pr-12">
+          <div className="min-w-0 flex-1">
+            <DialogTitle className="truncate text-lg leading-tight font-extrabold">{card.name}</DialogTitle>
+            <DialogDescription className="truncate text-sm">{[card.set || "No set", card.s2].filter(Boolean).join(" · ")}</DialogDescription>
+          </div>
+          {/* a card you have: Favorite on or off (Favorites binder, first in every binder) */}
+          {!missing && !viewOnly && onFav && (
+            <Button
+              type="button"
+              variant="outline"
+              className={cn("h-9 shrink-0 gap-1.5 rounded-full px-3 font-bold", card.fav && "border-gold bg-gold text-[#3a2a00] hover:bg-gold/85 hover:text-[#3a2a00]")}
+              aria-pressed={Boolean(card.fav)}
+              onClick={() => onFav(!card.fav)}
+              data-tour="card-fav"
+            >
+              <Star className={cn("size-4", card.fav && "fill-current")} /> Favorite
+            </Button>
+          )}
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col sm:grid sm:grid-cols-[300px_minmax(0,1fr)] sm:border-t">

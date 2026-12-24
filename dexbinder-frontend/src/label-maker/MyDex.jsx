@@ -146,7 +146,8 @@ function ListDate({ state, date }) {
   );
 }
 
-function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
+// wished: the cards on your Wishlist ("en:sv08-217"), marked ♡ among the missing ones
+function SetPage({ group, art, query, wished, onBack, onOpenCard, onOpenMissing }) {
   const [show, setShow] = useState("have"); // have: your cards; all: the whole set; missing: only the ones you lack
   const missing = show !== "have";
   const [full, setFull] = useState({ state: "idle", list: [] });
@@ -274,6 +275,7 @@ function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
             key={card.id}
             card={{ ...card, set: "" }}
             missing={gone}
+            wish={gone && wished.has(`${group.lang}:${card.cardId}`)}
             onClick={() => (gone ? onOpenMissing({ ...card, set: group.name, setId: group.setId, lang: group.lang, setCount: total }) : onOpenCard(card.id))}
           />
         )}
@@ -319,7 +321,7 @@ export default function MyDex({ collection, query = "", filters, open, setOpen, 
     else if (listY.current) window.scrollTo(0, listY.current);
   }, [opened]);
 
-  if (group) return <SetPage key={group.key} group={group} art={artOf(logos, group)} query={query} onBack={() => setOpen(null)} onOpenCard={onOpenCard} onOpenMissing={onOpenMissing} />;
+  if (group) return <SetPage key={group.key} group={group} art={artOf(logos, group)} query={query} wished={new Set((collection.wish || []).map((w) => `${w.lang}:${w.cardId}`))} onBack={() => setOpen(null)} onOpenCard={onOpenCard} onOpenMissing={onOpenMissing} />;
   if (query.trim()) return <SearchResults cards={collection.cards} query={query} onOpenCard={onOpenCard} />;
 
   return (
