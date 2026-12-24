@@ -33,13 +33,14 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   - Price Compare (`Compare.jsx`, `compare.js`, side menu › Price Compare): a list of up to 5 cards, saved in this
     browser (not in backups), filled like the Slab Label Maker: Find card or Scan (Add to Compare) or ticked from My
     collection. Each entry is one version, so the same card can be in twice. Compare ranks them by price on a phone
-    (TCGplayer market / Cardmarket trend / Lowest switch, bars, total; a card opens every shop's price, Back and Next
+    (TCGplayer market / Cardmarket trend switch, bars, total; a PriceCharting tab with a chip per card that loads its page at once; a card opens every shop's price, Back and Next
     or a swipe go to the next one) and shows them as columns on a computer (every price as a row, the lowest of a row
     green and the highest red, totals). Prices come from TCGdex (`shopPrices` in `MarketPrices.jsx`) in the picked
     currency, or US dollars on Default with Cardmarket's euros converted. The card window (not a Dialog: it stays on
     the page, hidden, once opened) has View details (the card's own window: yours, or Not in your collection) and
     Preview, which loads the card's PriceCharting page below its prices. Each page asked for keeps its own box (and
-    currency strip) for as long as the compare screen lives: closing, Back / Next, another shop and Edit list don't
+    currency strip, its own React root) that moves between the window and the PriceCharting tab with moveBefore (no
+    reload; browsers without it load the page again after a move), for as long as the compare screen lives: closing, Back / Next, another shop and Edit list don't
     reload it; a changed list starts the compare screen afresh. Card pictures open the Lightbox
   - Currency (`rates.js`, `Currency.jsx`, side menu › Currency): TCGplayer and Cardmarket prices shown in the picked
     currency (PHP, USD, JPY, EUR, GBP, CAD, AUD, SGD, KRW, MXN), with the shop's own price small under it; the

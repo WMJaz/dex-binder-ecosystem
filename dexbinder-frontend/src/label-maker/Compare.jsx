@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
 import { BookmarkCheck, Camera, ChevronLeft, ChevronRight, Eye, Info, Loader2, Plus, RefreshCw, Scale, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -6,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import { CardImage, CardTile, ConfirmDialog, GrowingGrid } from "./Collection";
 import { VersionBadge } from "./VersionPicker";
+import { versionName } from "./versions";
 import { shopPrices } from "./MarketPrices";
 import { getCard } from "./cardstore";
 import { formatMoney, rateDay, refreshRates, useCurrency } from "./rates";
@@ -256,11 +258,71 @@ function PickCards({ cards, list, onAdd, onClose }) {
   );
 }
 
+// ---- PriceCharting pages, each loaded once and shown wherever it is needed: in a card's window or in the
+// PriceCharting tab. A page lives in its own box (its own small React root, so its currency strip keeps what was
+// typed) that is moved between those places with moveBefore, which keeps a loaded page as it is (Chrome 133 on);
+// browsers without it load the page again after a move. Unused boxes wait in a hidden holder. The store belongs to
+// one compare screen: a changed list starts a new one.
+const moveTo = (parent, node) => {
+  if (node.parentNode === parent) return;
+  if (parent.moveBefore && node.isConnected && parent.isConnected) parent.moveBefore(node, null);
+  else parent.appendChild(node);
+};
+function usePageStore() {
+  const store = useRef(null);
+  if (!store.current) {
+    const s = { pages: new Map(), holder: null };
+    // the holder's ref: kept even while React swaps refs, so a page leaving its place always has somewhere to wait
+    s.keep = (el) => {
+      if (el) s.holder = el;
+    };
+    store.current = s;
+  }
+  useEffect(() => {
+    const pages = store.current.pages;
+    return () => {
+      // after this render: a root can't be unmounted while React is rendering
+      const roots = [...pages.values()].map((p) => p.root);
+      pages.clear();
+      setTimeout(() => roots.forEach((r) => r.unmount()));
+    };
+  }, []);
+  return store.current;
+}
+function pageBox(store, id, url) {
+  let p = store.pages.get(id);
+  if (!p) {
+    const el = document.createElement("div");
+    el.className = "h-full w-full";
+    el.dataset.page = id;
+    const root = createRoot(el);
+    root.render(<PricePage url={url} />);
+    p = { el, root };
+    store.pages.set(id, p);
+    if (store.holder) moveTo(store.holder, el);
+  }
+  return p;
+}
+// Where a card's page shows. active: this place has it now (only one place at a time)
+function PageSlot({ store, id, url, active, className }) {
+  const slot = useRef(null);
+  useLayoutEffect(() => {
+    if (!active || !slot.current) return;
+    const p = pageBox(store, id, url);
+    moveTo(slot.current, p.el);
+    const here = slot.current;
+    return () => {
+      if (store.holder && p.el.parentNode === here && store.pages.get(id) === p) moveTo(store.holder, p.el);
+    };
+  }, [active, id, url, store]);
+  return <div ref={slot} data-page className={className} />;
+}
+
 // ---- Compare
 const SHOPS = [
   ["tcg", "TCGplayer"],
   ["cm", "Cardmarket"],
-  ["low", "Lowest"],
+  ["pc", "PriceCharting"],
 ];
 
 function Money({ p, big, center }) {
@@ -283,6 +345,8 @@ function CompareView({ list, online, wide, onBack, onDetails, onShot }) {
   const [current, setCurrent] = useState(null);
   const [open, setOpen] = useState(false);
   const [previewed, setPreviewed] = useState(() => new Set()); // cards whose PriceCharting page was asked for
+  const store = usePageStore();
+  const [pcCard, setPcCard] = useState(list[0]?.id); // the card shown in the PriceCharting tab
   const show = (id, preview = false) => {
     setCurrent(id);
     setOpen(true);
@@ -302,7 +366,13 @@ function CompareView({ list, online, wide, onBack, onDetails, onShot }) {
     const low = both.length ? both.reduce((a, b) => (b.amount < a.amount ? b : a)) : null;
     return { e, status: e.cardId ? g?.status || "loading" : "none", s, tcg, cm, low };
   });
-  const priceOf = (r) => (shop === "tcg" ? r.tcg : shop === "cm" ? r.cm : r.low);
+  const priceOf = (r) => (shop === "tcg" ? r.tcg : shop === "cm" ? r.cm : null);
+  // PriceCharting tab: the chosen card (in the list's order), its page loaded at once (no Preview here)
+  const pcRow = rows.find((r) => r.e.id === pcCard) || rows[0];
+  const pcLoad = shop === "pc" && !wide && pcRow?.e.link && online && !previewed.has(pcRow.e.id) ? pcRow.e.id : null;
+  useEffect(() => {
+    if (pcLoad) setPreviewed((ids) => new Set(ids).add(pcLoad));
+  }, [pcLoad]);
   const ranked = [...rows].sort((a, b) => (priceOf(b)?.amount ?? -1) - (priceOf(a)?.amount ?? -1));
   const priced = ranked.filter((r) => priceOf(r));
   const max = priced[0] ? priceOf(priced[0]).amount : 0;
@@ -310,7 +380,6 @@ function CompareView({ list, online, wide, onBack, onDetails, onShot }) {
   const total = units.size === 1 ? priced.reduce((n, r) => n + priceOf(r).amount, 0) : null;
   const loading = rows.some((r) => r.status === "loading");
   const failed = rows.some((r) => r.status === "error");
-  const leftOut = shop === "low" && rows.some((r) => r.cm?.raw);
   const order = wide ? rows : ranked;
   const at = order.findIndex((r) => r.e.id === current);
 
@@ -319,12 +388,12 @@ function CompareView({ list, online, wide, onBack, onDetails, onShot }) {
       Prices in {money.code ? `${money.to}` : "US dollars"}
       {money.kept && rateDay(money.kept) ? ` · rates of ${rateDay(money.kept)}` : ""}.{" "}
       {money.code ? "TCGplayer's dollars and Cardmarket's euros are converted." : "Cardmarket's euros are converted. Pick your currency in the side menu."} TCGplayer market price and Cardmarket trend, from TCGdex.
-      {leftOut && " Cardmarket is left out of Lowest until the rates load."}
     </p>
   );
 
   return (
     <div className={cn("mx-auto space-y-3", wide ? "max-w-5xl" : "max-w-xl")}>
+      <div hidden ref={store.keep} />
       <div className="flex items-center gap-2">
         <Button variant="ghost" className="-ml-2 h-10 px-2 font-bold" onClick={onBack}>
           <ChevronLeft /> Edit list
@@ -349,6 +418,10 @@ function CompareView({ list, online, wide, onBack, onDetails, onShot }) {
               </Button>
             ))}
           </div>
+          {shop === "pc" ? (
+            <PriceChartingTab rows={rows} row={pcRow} store={store} previewed={previewed} online={online} active={!(open && current === pcRow?.e.id)} onPick={setPcCard} />
+          ) : (
+          <>
           <ul className="divide-y rounded-xl border bg-card">
             {ranked.map((r) => {
               const p = priceOf(r);
@@ -366,7 +439,7 @@ function CompareView({ list, online, wide, onBack, onDetails, onShot }) {
                         {previewed.has(r.e.id) && <LoadedTag />}
                       </span>
                       <span className="block truncate text-xs text-muted-foreground">
-                        {[sub(r.e), shop === "low" && p ? p.site : ""].filter(Boolean).join(" · ")}
+                        {sub(r.e)}
                       </span>
                       {r.e.version && <VersionBadge version={r.e.version} className="mt-0.5" />}
                       {p && <span className="mt-1 block h-1.5 rounded-full bg-primary" style={{ width: `${Math.max(3, (p.amount / max) * 100)}%` }} />}
@@ -387,9 +460,11 @@ function CompareView({ list, online, wide, onBack, onDetails, onShot }) {
             </div>
           )}
           <p className="text-xs text-muted-foreground">Tap a card to see every shop's price.</p>
+          </>
+          )}
         </>
       )}
-      {note}
+      {(wide || shop !== "pc") && note}
 
       {at >= 0 && (
         <CardWindow
@@ -399,12 +474,62 @@ function CompareView({ list, online, wide, onBack, onDetails, onShot }) {
           money={money}
           online={online}
           previewed={previewed}
+          store={store}
           onPreview={(id) => setPreviewed((ids) => new Set(ids).add(id))}
           onMove={(i) => setCurrent(order[i].e.id)}
           onClose={() => setOpen(false)}
           onDetails={onDetails}
           onShot={onShot}
         />
+      )}
+    </div>
+  );
+}
+
+// ---- The PriceCharting tab: a chip per card on top (the list's order), the chosen card's page below. The page
+// loads as soon as its card is chosen; it is the same page as in the card's window. active: false while that
+// window shows the page instead.
+function PriceChartingTab({ rows, row, store, previewed, online, active, onPick }) {
+  if (!row) return null;
+  const has = previewed.has(row.e.id);
+  return (
+    <div className="space-y-2">
+      <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1" role="group" aria-label="Card on screen">
+        {rows.map((r) => (
+          <button
+            key={r.e.id}
+            type="button"
+            aria-pressed={r.e.id === row.e.id}
+            onClick={() => onPick(r.e.id)}
+            className={cn(
+              "flex h-11 shrink-0 items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-semibold transition-colors",
+              r.e.id === row.e.id ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"
+            )}
+          >
+            <span className="relative block h-8 w-6 shrink-0 overflow-hidden rounded-sm bg-muted">
+              <CardImage key={r.e.img} src={r.e.img} plain />
+            </span>
+            <span className="max-w-36 truncate">
+              {r.e.name}
+              {r.e.version && rows.filter((x) => x.e.name === r.e.name).length > 1 ? ` · ${versionName(r.e.version)}` : ""}
+            </span>
+            {previewed.has(r.e.id) && r.e.id !== row.e.id && <span className="size-2 shrink-0 rounded-full bg-[#3f9b3f]" aria-label="page loaded" />}
+          </button>
+        ))}
+      </div>
+      <p className="truncate text-xs text-muted-foreground">
+        {[sub(row.e), row.e.version && versionName(row.e.version)].filter(Boolean).join(" · ")}
+      </p>
+      {!row.e.link ? (
+        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No PriceCharting page for this card.</p>
+      ) : has ? (
+        active ? (
+          <PageSlot key={row.e.id} store={store} id={row.e.id} url={row.e.link} active className="h-[65dvh] min-h-96 overflow-hidden rounded-xl border" />
+        ) : (
+          <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Showing in the card's window.</p>
+        )
+      ) : (
+        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{online ? "Loading…" : "PriceCharting needs internet."}</p>
       )}
     </div>
   );
@@ -514,7 +639,7 @@ function CompareTable({ rows, money, onOpen, onShot, previewed }) {
 // next card in the order of the list behind it. Not a Dialog: it stays on the page when closed (hidden), and every
 // page loaded in it stays too, each in its own box (with its own currency strip), shown only with its card. A box
 // is made on its card's first Preview, so a card never previewed loads nothing.
-function CardWindow({ open, rows, at, money, online, previewed, onPreview, onMove, onClose, onDetails, onShot }) {
+function CardWindow({ open, rows, at, money, online, previewed, store, onPreview, onMove, onClose, onDetails, onShot }) {
   const r = rows[at];
   const box = useRef(null);
   const start = useRef(null);
@@ -617,16 +742,8 @@ function CardWindow({ open, rows, at, money, online, previewed, onPreview, onMov
             </div>
             {r.e.link && !seen && !online && <p className="pb-2 text-xs text-muted-foreground">Preview needs internet.</p>}
           </div>
-          {/* every page asked for, each kept in its own box; only this card's shows. In the order they were asked
-              for (not the list's, which changes with the shop): a box that moved would load its page again */}
-          {[...previewed].map((id) => {
-            const x = rows.find((y) => y.e.id === id);
-            return x?.e.link ? (
-              <div key={id} data-page hidden={id !== r.e.id} className="mx-4 mb-3 h-[60dvh] min-h-80 overflow-hidden rounded-lg border">
-                <PricePage url={x.e.link} />
-              </div>
-            ) : null;
-          })}
+          {/* this card's page, once asked for: the same one the PriceCharting tab shows (never loaded twice) */}
+          {r.e.link && seen && <PageSlot key={r.e.id} store={store} id={r.e.id} url={r.e.link} active={open} className="mx-4 mb-3 h-[60dvh] min-h-80 overflow-hidden rounded-lg border" />}
         </div>
         <div className="flex shrink-0 items-center justify-between gap-2 border-t p-2 pb-[max(.5rem,env(safe-area-inset-bottom))]">
           <Button variant="ghost" className="h-11" disabled={at === 0} onClick={() => go(-1)} aria-label="Previous card">
