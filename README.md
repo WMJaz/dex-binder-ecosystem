@@ -25,6 +25,11 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     Each English card row also keeps whether it is Standard or Expanded legal, from TCGdex, refreshed every week.
     It also writes one small file per set (`docs/finder/sets/<lang>/<setId>.json`, by `tools/set-files.mjs`):
     each card's rarity, illustrator, regulation mark and legality, so cards never opened still show them
+  - What's new and Release notes (`releases.js`, `WhatsNew.jsx`): `releases.js` holds every version's short bulleted
+    notes, newest first (the first must be the version in `version.json`; edit the words freely). What's new shows them
+    once, the first time the app opens on a new version (`dexSeenVersion`); a brand-new user gets the welcome tour
+    instead. Side menu › Release notes lists every version from V 1.0.0
+  - Versions: W.Y.Z. Z for small updates and fixes, Y for major changes and new modules, W for a big overhaul
   - Price Compare (`Compare.jsx`, `compare.js`, side menu › Price Compare): a list of up to 5 cards, saved in this
     browser (not in backups), filled like the Slab Label Maker: Find card or Scan (Add to Compare) or ticked from My
     collection. Each entry is one version, so the same card can be in twice. Compare ranks them by price on a phone

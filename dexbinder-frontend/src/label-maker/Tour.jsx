@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { BookOpen, Coins, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Scale, Tag, WifiOff } from "lucide-react";
+import { BookOpen, Coins, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Scale, ScrollText, Tag, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FinderIcon } from "./SideMenu";
 import { useBackLayer } from "./back";
@@ -44,6 +44,7 @@ const OTHERS = [
   [Moon, "Dark mode", "easier on the eyes"],
   [Coins, "Currency", "see prices in your money"],
   [WifiOff, "What works offline?", "a quick guide"],
+  [ScrollText, "Release notes", "what each update brought"],
   [MonitorSmartphone, "Install", "add it to your home screen"],
 ];
 

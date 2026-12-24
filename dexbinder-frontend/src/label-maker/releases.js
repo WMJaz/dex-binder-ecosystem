@@ -1,0 +1,176 @@
+// Release notes: what each version brought, newest first. The first entry must be the version in version.json:
+// it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
+export const RELEASES = [
+  {
+    version: "1.8.0",
+    date: "2026-12-24",
+    title: "Older cards in the scanner",
+    notes: [
+      "The scanner knows every English set, from Base Set on (11,603 more cards)",
+      "Reads the slanted numbers on older cards, like 28/124",
+      "Not sure, but the name was read: every card with that name is shown",
+      "“See every … card” searches all sets for that name",
+      "What's new shows after each update, and Release notes are in the menu",
+    ],
+  },
+  {
+    version: "1.7.0",
+    date: "2026-12-24",
+    title: "Price Compare",
+    notes: [
+      "New Price Compare page in the menu",
+      "Add up to 5 cards with Find card, Scan or My collection",
+      "The same card can go in twice, as two versions",
+      "Ranked by TCGplayer, Cardmarket or the lowest price, with a total",
+      "Tap a card for every shop's price, then swipe to the next",
+      "On a computer, the cards sit side by side",
+    ],
+  },
+  {
+    version: "1.6.1",
+    date: "2026-12-24",
+    title: "Fixes",
+    notes: [
+      "Choose another with a photo of several cards no longer brings the old photo back",
+      "What works offline? mentions scanning several cards",
+    ],
+  },
+  {
+    version: "1.6.0",
+    date: "2026-12-24",
+    title: "Scan selected cards",
+    notes: ["Tick the boxes on Check the cards", "Scan N selected reads only the ticked boxes again", "Remove takes away the ticked boxes"],
+  },
+  {
+    version: "1.5.1",
+    date: "2026-12-24",
+    title: "Magnifier fix",
+    notes: ["The magnifier shows where you can see it, even after scrolling"],
+  },
+  {
+    version: "1.5.0",
+    date: "2026-12-24",
+    title: "Scan report for several cards",
+    notes: ["The scanner debug report covers several-card scans, one part per card"],
+  },
+  {
+    version: "1.4.3",
+    date: "2026-12-23",
+    title: "Add box on Fit the card",
+    notes: ["Add box turns a one-card scan into several", "New boxes are placed beside the others"],
+  },
+  {
+    version: "1.4.2",
+    date: "2026-12-23",
+    title: "Not-sure cards in the results",
+    notes: [
+      "View results is always the big button, with Scan all under it",
+      "A not-sure card opens its closest matches",
+      "Fit the card has a middle dot that moves the whole box",
+    ],
+  },
+  {
+    version: "1.4.1",
+    date: "2026-12-23",
+    title: "Add scanned cards one by one",
+    notes: ["Several scanned cards open as results, to add one by one", "Added cards get an Added mark"],
+  },
+  {
+    version: "1.4.0",
+    date: "2026-12-23",
+    title: "Scan several cards at once",
+    notes: ["A box for every card, in a photo or in the camera", "Move, add or remove boxes", "Check several photos one after another"],
+  },
+  {
+    version: "1.3.2",
+    date: "2026-12-23",
+    title: "Bigger Capture Now",
+    notes: ["Scan is now Capture Now, bigger, with Choose a photo under it"],
+  },
+  {
+    version: "1.3.1",
+    date: "2026-12-23",
+    title: "Fixes",
+    notes: ["Uses less memory after scanning a photo", "Says “Updating the scanner's card list” when a new list comes"],
+  },
+  {
+    version: "1.3.0",
+    date: "2026-12-23",
+    title: "Check again when not sure",
+    notes: ["A not-sure camera scan opens Fit the card to check again"],
+  },
+  {
+    version: "1.2.2",
+    date: "2026-12-23",
+    title: "Number reading fix",
+    notes: ["Specks no longer make up a card number"],
+  },
+  {
+    version: "1.2.1",
+    date: "2026-12-23",
+    title: "Better reading",
+    notes: [
+      "The scanner's card list updates by itself when new cards come out",
+      "Faint numbers next to glare are read on a second try",
+      "Names with a missed first letter are still found (Lugia)",
+    ],
+  },
+  {
+    version: "1.2.0",
+    date: "2026-12-23",
+    title: "Fit the card",
+    notes: [
+      "Photos open Fit the card, with 4 corners and a magnifier",
+      "Gold, holo and slabbed cards are outlined better",
+      "A slash misread as 7 or 1 is put right",
+    ],
+  },
+  {
+    version: "1.1.1",
+    date: "2026-12-23",
+    title: "Download fix",
+    notes: ["The scanner download never shows more than its total"],
+  },
+  {
+    version: "1.1.0",
+    date: "2026-12-23",
+    title: "Scanner debug mode",
+    notes: ["Tap the version in the menu 5 times for a report after each scan", "Share the report as one page"],
+  },
+  {
+    version: "1.0.0",
+    date: "2026-12-23",
+    title: "First numbered version",
+    notes: [
+      "My Binder and My Dex for your collection",
+      "Find card and Scan to add cards",
+      "Card versions, with prices from TCGplayer, Cardmarket and PriceCharting",
+      "For Sale binders with prices, locking and sharing",
+      "Advance Finder, with an offline card database",
+      "Slab Label Maker with Preview and Print",
+      "Prices in your currency, Backup, dark mode and guided tours",
+      "Works offline and installs like an app",
+    ],
+  },
+];
+
+// "Dec 24, 2026"
+export const releaseDay = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+// Which version this device saw last: What's new shows once when it differs. A brand-new user is marked as seeing
+// the current one (they get the welcome tour instead).
+const KEY = "dexSeenVersion";
+export function seenVersion() {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+}
+export function markSeen(version) {
+  try {
+    localStorage.setItem(KEY, version);
+  } catch {
+    /* private mode: it may show again next visit */
+  }
+}

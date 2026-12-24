@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, ChevronLeft, CircleCheck, Coins, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Scale, Sun, Tag, WifiOff } from "lucide-react";
+import { BookOpen, ChevronLeft, CircleCheck, Coins, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Scale, ScrollText, Sun, Tag, WifiOff } from "lucide-react";
 import { currencySign } from "./Currency";
 import { useCurrency } from "./rates";
 import { version } from "./version.json";
@@ -21,7 +21,7 @@ export function FinderIcon({ className }) {
 }
 
 // The app's pages and settings. The same list is the sidebar on a computer and the slide-out menu on a phone.
-export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, onCurrency, onOffline, onInstall, installed, trainer, onTrainer }) {
+export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, onCurrency, onOffline, onReleases, onInstall, installed, trainer, onTrainer }) {
   const { code } = useCurrency();
   const item = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold transition-colors hover:bg-muted";
   const pages = [
@@ -69,6 +69,11 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
         <button type="button" onClick={onOffline} className={item}>
           <WifiOff className="size-5 shrink-0" />
           <span className="flex-1">What works offline?</span>
+        </button>
+        <button type="button" onClick={onReleases} className={item}>
+          <ScrollText className="size-5 shrink-0" />
+          <span className="flex-1">Release notes</span>
+          <span className="text-xs text-muted-foreground tabular-nums">V {version}</span>
         </button>
         {/* Always the last item: install it, or (once installed) say so */}
         {installed ? (

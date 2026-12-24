@@ -21,7 +21,7 @@ const OFFLINE = [
   "Slab Label Maker: add, edit, copy and remove labels, with set code and version lines",
   "Preview and Print",
   "Backup: save, send and restore",
-  "Trainer name, dark mode and the guided tours",
+  "Trainer name, dark mode, the guided tours and the release notes",
   "Card pictures you've seen before",
 ];
 const ONLINE = [

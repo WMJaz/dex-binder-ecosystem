@@ -33,6 +33,9 @@ import { labelHTML } from "./label";
 import { cardDetails, loadCard } from "./cards";
 import { loadPricing } from "./MarketPrices";
 import { PAGE_TIPS, Tour, loadTourSeen, saveTourSeen, welcomeSteps } from "./Tour";
+import { ReleaseNotes, WhatsNew } from "./WhatsNew";
+import { markSeen, seenVersion } from "./releases";
+import { version as appVersion } from "./version.json";
 import { chartingFix, refreshPcSets, versionLink } from "./pricecharting";
 import { refreshSetCodes } from "./setcodes";
 
@@ -195,6 +198,28 @@ export default function App() {
   }, []);
   const [tourSeen, setTourSeen] = useState(loadTourSeen);
   const [tour, setTour] = useState(null);
+  // What's new: once after each update (a different version from the one this device saw last). A brand-new user
+  // gets the welcome tour instead, so the current version counts as seen.
+  const [whatsNew, setWhatsNew] = useState(() => {
+    const seen = seenVersion();
+    if (seen === appVersion) return false;
+    if (!seen && !loadTourSeen().welcome) {
+      markSeen(appVersion);
+      return false;
+    }
+    return true;
+  });
+  const [newShown, setNewShown] = useState(false); // after the opening screen has gone
+  const [releasesOpen, setReleasesOpen] = useState(false);
+  useEffect(() => {
+    if (!whatsNew) return;
+    const wait = setTimeout(() => setNewShown(true), 1000);
+    return () => clearTimeout(wait);
+  }, [whatsNew]);
+  const closeWhatsNew = () => {
+    markSeen(appVersion);
+    setWhatsNew(false);
+  };
   useEffect(() => saveTourSeen(tourSeen), [tourSeen]);
 
   const width = measure(sheet.w, "w", 70);
@@ -726,10 +751,10 @@ export default function App() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // After the welcome: each page's own tour, the first time it opens
   useEffect(() => {
-    if (tour || !tourSeen.welcome || tourSeen[tourKey]) return;
+    if (tour || whatsNew || !tourSeen.welcome || tourSeen[tourKey]) return;
     const wait = setTimeout(() => setTour({ key: tourKey }), 450);
     return () => clearTimeout(wait);
-  }, [tourKey, tour, tourSeen]);
+  }, [tourKey, tour, tourSeen, whatsNew]);
   const endTour = () => {
     setTourSeen((s) => ({ ...s, [tour.key]: 1, ...(tour.key === "welcome" && { [tour.page]: 1 }) }));
     setTour(null);
@@ -747,6 +772,7 @@ export default function App() {
       onTheme={toggleTheme}
       onCurrency={() => setCurrencyOpen(true)}
       onOffline={() => setOfflineInfo(true)}
+      onReleases={() => setReleasesOpen(true)}
       onInstall={() => setInstallOpen(true)}
       installed={install !== "no"}
       trainer={trainer}
@@ -879,6 +905,16 @@ export default function App() {
       <LoadingScreen show={Boolean(busy)} message={busy || ""} delay={0} />
 
       {offlineInfo && <OfflineInfo online={online} onClose={() => setOfflineInfo(false)} />}
+      {whatsNew && newShown && !tour && (
+        <WhatsNew
+          onClose={closeWhatsNew}
+          onAll={() => {
+            closeWhatsNew();
+            setReleasesOpen(true);
+          }}
+        />
+      )}
+      {releasesOpen && <ReleaseNotes onClose={() => setReleasesOpen(false)} />}
       {currencyOpen && <CurrencyPicker online={online} onClose={() => setCurrencyOpen(false)} />}
 
       {installOpen && (
@@ -1089,6 +1125,10 @@ export default function App() {
           onOffline={() => {
             setMenuOpen(false);
             setOfflineInfo(true);
+          }}
+          onReleases={() => {
+            setMenuOpen(false);
+            setReleasesOpen(true);
           }}
           installed={install !== "no"}
           onInstall={() => {
