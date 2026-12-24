@@ -2,6 +2,15 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.8.9",
+    date: "2026-12-24",
+    title: "Clearer Fit the card text",
+    notes: [
+      "Fit the card explains that the scanner may miss the card’s edges, and that moving the 4 corners helps it identify your card",
+      "The same for several cards: moving each box’s corner dots onto its card helps the scanner",
+    ],
+  },
+  {
     version: "1.8.8",
     date: "2026-12-24",
     title: "Scanner tips",

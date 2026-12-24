@@ -171,7 +171,7 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
     const notSure = boxes.filter((b) => b.st === "unsure").length;
     const waiting = boxes.filter((b) => b.st === "new").length;
     if (!boxes.length) setMsg("No boxes. Tap Add box and drag it onto a card.");
-    else if (notSure) setMsg(`${notSure} not sure (ticked). Fit the dots on its corners and tap Scan selected, or View results to pick it from its closest matches.`);
+    else if (notSure) setMsg(`${notSure} not sure (ticked): once its dots are on the card, tap Scan selected, or View results to pick it from its closest matches.`);
     else if (waiting) setMsg(`Drag ${waiting === 1 ? "the new box" : "the new boxes"} onto ${waiting === 1 ? "a card" : "the cards"} with the middle dot, fit the corners, then View results.`);
     else setMsg(`All ${boxes.length} sure.`);
   }, [busy, boxes]);
@@ -464,7 +464,7 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
           {label && <span className="font-normal text-muted-foreground"> · {label}</span>}
         </p>
         <p className="text-xs text-muted-foreground" aria-live="polite" aria-atomic="true">
-          {busy ? "Each card is read on its own." : editing ? "Corner dots shape a box, the middle dot moves it. " + msg : msg}
+          {busy ? "Each card is read on its own." : editing ? "The scanner may not find each card's edges exactly. Move each box's corner dots onto its card's corners (the middle dot moves the box) to help it identify your cards. " + msg : msg}
         </p>
       </div>
       {!busy && boxes.some((b) => b.st === "unsure") && <ScanTip when="unsure" />}

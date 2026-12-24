@@ -238,7 +238,7 @@ export default function FitCard({ photo, start, found, unsure = false, onScan, o
           {unsure
             ? "Drag the 4 corners onto the card's corners (the middle dot moves the box), then tap Scan to check again."
             : found
-              ? "Card found. Check the 4 corners sit on the card's corners (the middle dot moves the box), then tap Scan."
+              ? "The scanner may not find the card's edges exactly. Move the 4 corners onto the card's corners (the middle dot moves the box) to help it identify your card, then tap Scan."
               : "Couldn't find the card's edges. Drag the middle dot onto the card, fit the 4 corners, then tap Scan."}
         </p>
       </div>
