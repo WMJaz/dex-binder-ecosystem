@@ -3,8 +3,9 @@
 // The list holds, for each card, 384 numbers made by a small picture model (DINOv2-small); the app's scanner makes
 // the same numbers from a photo and looks for the closest card (dexbinder-frontend/src/label-maker/scan.js).
 // This keeps every card already in the list and adds the ones that are missing: new sets, and cards whose pictures
-// TCGdex has added since. Which sets: those in the Advance Finder databases (docs/finder, rebuilt weekly) released
-// on or after the oldest set already in the list, for each language, whose cards have a picture.
+// TCGdex has added since. Which sets: those in the Advance Finder databases (docs/finder, rebuilt weekly) whose
+// cards have a picture: every English set (Base Set onwards), and Japanese sets released on or after the oldest
+// Japanese set already in the list.
 //
 // Before adding anything, it makes the numbers again for a few cards already in the list, in a few ways (picture
 // size and format, model precision), and uses the way that gives back the same numbers. If none does, nothing is
@@ -113,7 +114,7 @@ for (const lang of ["en", "ja"]) {
   const oldest = db.sets.filter((s) => inList.has(s[0])).map((s) => s[3]).sort()[0];
   db.sets.forEach((s, si) => {
     const [setId, setName, serie, date, official] = s;
-    if (!oldest || date < oldest) return;
+    if (lang === "ja" && (!oldest || date < oldest)) return; // English: every era
     const cards = db.cards.filter((c) => c[0] === si && c[3] && !have.has(`${lang}:${setId}-${c[1]}`));
     if (!cards.length) return;
     report.sets.push({ lang, set: setId, name: setName, adding: cards.length });
