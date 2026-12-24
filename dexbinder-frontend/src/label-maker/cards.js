@@ -241,6 +241,15 @@ export async function loadSetDates(groups){
   try{localStorage.setItem(DATES,JSON.stringify(all));localStorage.setItem(ERAS,JSON.stringify({...savedSetEras(),...eras}))}catch{}
   return all;
 }
+// One set's release date, for its page: "2026-11-14", or "" when TCGdex has none; kept like the ones above. Throws
+// when TCGdex can't be reached, so the page can say so instead of "not known".
+export async function loadSetDate(setId,lang="en"){
+  const key=lang+":"+setId,kept=savedSetDates()[key];
+  if(kept)return kept;
+  const s=await getSet(setId,lang),d=/^\d{4}-\d{2}-\d{2}/.test(s.releaseDate||"")?s.releaseDate.slice(0,10):"";
+  if(d)try{localStorage.setItem(DATES,JSON.stringify({...savedSetDates(),[key]:d}))}catch{}
+  return d;
+}
 export function loadSet(setId,lang="en"){
   const key=lang+":"+setId;
   return sets[key]||(sets[key]=getSet(setId,lang).then(s=>(s.cards||[]).map(c=>{

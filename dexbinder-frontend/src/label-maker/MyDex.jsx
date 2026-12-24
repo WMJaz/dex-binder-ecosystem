@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { BookOpen, ChevronLeft, ChevronRight } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
-import { eraOf, loadSet, loadSetDates, loadSetPrints, savedSetDates } from "./cards";
+import { cn } from "cn";
+import { eraOf, loadSet, loadSetDate, loadSetDates, loadSetPrints, savedSetDates } from "./cards";
 import { useSetInfo } from "./cardstore";
 import { masterKey } from "./versions";
 import { SetArt, artOf, useSetLogos } from "./SetArt";
@@ -52,6 +53,61 @@ function byEra(sets) {
 const MASTER = "dexMasterSet"; // "1": My Dex also counts versions (master set)
 // One set: the cards you have, and (when the set is known to the card database) the ones you are missing
 const SHOW = [["all", "All"], ["have", "Have"], ["missing", "Missing"]];
+// A set's release date for its page: the one kept on this device (My Dex keeps every set's date for its order), else
+// asked from TCGdex once when online, then kept, offline too. { date: "2026-11-14" | "", state }
+// state: "ok" | "none" (a set typed by hand: no date) | "offline" | "loading" | "unknown" (TCGdex has none)
+function useSetDate(group) {
+  const key = `${group.lang}:${group.setId}`;
+  const [date, setDate] = useState(() => (group.setId ? savedSetDates()[key] || "" : ""));
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const [unknown, setUnknown] = useState(false);
+  useEffect(() => {
+    const on = () => setOnline(navigator.onLine);
+    addEventListener("online", on);
+    addEventListener("offline", on);
+    return () => {
+      removeEventListener("online", on);
+      removeEventListener("offline", on);
+    };
+  }, []);
+  useEffect(() => {
+    if (!group.setId || date || !online) return;
+    let live = true;
+    loadSetDate(group.setId, group.lang).then(
+      (d) => {
+        if (!live) return;
+        if (d) setDate(d);
+        else setUnknown(true);
+      },
+      () => live && setOnline(false), // couldn't reach TCGdex: same as offline, tried again when back online
+    );
+    return () => {
+      live = false;
+    };
+  }, [key, online, date]); // eslint-disable-line react-hooks/exhaustive-deps
+  const state = !group.setId ? "none" : date ? "ok" : unknown ? "unknown" : online ? "loading" : "offline";
+  return { date, state };
+}
+// "Nov 14, 2026"
+const longDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+function SetDate({ group }) {
+  const { date, state } = useSetDate(group);
+  if (state === "none") return null;
+  const text = {
+    ok: `Released ${date && longDate(date)}`,
+    offline: "Release date shows when you're online",
+    loading: "Getting the release date…",
+    unknown: "Release date not known",
+  }[state];
+  return (
+    <p className={cn("-mt-1.5 inline-flex w-fit items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs font-semibold", state === "ok" ? "bg-muted text-foreground/80" : "bg-muted/60 text-muted-foreground italic")} data-set-date={state}>
+      <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />
+      {text}
+    </p>
+  );
+}
+
 function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
   const [show, setShow] = useState("have"); // have: your cards; all: the whole set; missing: only the ones you lack
   const missing = show !== "have";
@@ -132,6 +188,7 @@ function SetPage({ group, art, query, onBack, onOpenCard, onOpenMissing }) {
           </h2>
           <span className="shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">{total ? `${have} of ${total}` : plural(have, "card")}</span>
         </div>
+        <SetDate group={group} />
         {total > 0 && <Progress have={have} total={total} />}
         {group.setId && (
           <div className="space-y-1.5 border-t pt-3">

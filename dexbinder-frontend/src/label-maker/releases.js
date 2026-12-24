@@ -2,6 +2,16 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.8.6",
+    date: "2026-12-24",
+    title: "Set release dates",
+    notes: [
+      "My Dex: each set's page shows its full release date, under the set name",
+      "Once fetched, the date stays on your phone and shows offline too",
+      "Offline and not fetched yet, it says the date shows when you're online",
+    ],
+  },
+  {
     version: "1.8.5",
     date: "2026-12-24",
     title: "Reorder Price Compare cards",
