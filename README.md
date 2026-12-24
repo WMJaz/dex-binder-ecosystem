@@ -108,7 +108,10 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   The closest cards are kept as a running top 12 (no sort of the whole list). Regexes avoid lookbehind (iOS before
   16.4 can't parse it, and one such pattern stops the whole app). Not sure, with a name read: every card
   of that name is listed (up to 16), and Find card offers "See every Milotic card", a search of every set
-  (also cards with no TCGdex picture, which the scanner can't know)
+  (also cards with no TCGdex picture, which the scanner can't know).
+  The scan screen notes that the scanner can give wrong answers (best: the card out of its sleeve, on a clean, plain
+  table); after a scan that isn't sure (Find card, several cards, Fit the card, Advance Finder) a note names the usual
+  causes: shiny cards, sleeves, hands, busy backgrounds (`ScanTip.jsx`)
 - `tools/scan-index.mjs` and `.github/workflows/scan-index.yml` keep `docs/scan/` up to date: after each weekly Finder
   database update (and when the tool changes) they add cards that are missing and now have a TCGdex picture (every
   English set from Base Set on, about 22,900 cards with the Japanese ones; Japanese sets released since the oldest

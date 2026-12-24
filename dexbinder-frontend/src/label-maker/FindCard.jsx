@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
+import { ScanTip } from "./ScanTip";
 import { Select } from "./fields";
 import { cardLink, qrSVG } from "./label";
 import { cardDetails, checkedAt, eraOf, loadCard, loadLists, markSeen, num, searchCards, setIdOf, rarityName } from "./cards";
@@ -557,6 +558,8 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
           <p className="text-xs text-muted-foreground" role="status">
             {pasted.msg || (pasted.url ? (pick ? `Showing your link. If this is your card, press ${action}.` : "Showing your link. Only the QR link changes; the card details stay as they are.") : message)}
           </p>
+          {/* after a scan that wasn't sure: what usually causes it (the message says so; it changes with the next step) */}
+          {!pasted.msg && !pasted.url && (message.startsWith("Not sure which one") || message.includes(" not sure: tap it")) && <ScanTip when="unsure" />}
         </div>
 
         {/* Nothing picked: a grid of cards. Picked: a strip, with the PriceCharting page below */}

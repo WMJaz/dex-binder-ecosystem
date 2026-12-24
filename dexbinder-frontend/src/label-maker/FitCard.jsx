@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ImageUp, List, Plus, ScanLine } from "lucide-react";
+import { ScanTip } from "./ScanTip";
 import { Button } from "@/components/ui/button";
 
 // "Fit the card": a chosen photo with four corners the user can drag onto the card's corners before it is scanned,
@@ -241,6 +242,7 @@ export default function FitCard({ photo, start, found, unsure = false, onScan, o
               : "Couldn't find the card's edges. Drag the middle dot onto the card, fit the 4 corners, then tap Scan."}
         </p>
       </div>
+      {unsure && <ScanTip when="unsure" />}
       {/* stacked like the camera screen: Scan big, the other choice as a light button under it */}
       <div className="flex flex-col gap-1">
         <Button type="button" className="h-[60px] font-bold" onClick={() => onScan(corners.map((p) => [...p]), moved)}>

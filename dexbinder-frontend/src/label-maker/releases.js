@@ -2,6 +2,15 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.8.8",
+    date: "2026-12-24",
+    title: "Scanner tips",
+    notes: [
+      "The scan screen notes that the scanner can give wrong answers, and how to get the best result",
+      "When a scan isn’t sure, it says what usually causes it: shiny cards, sleeves, hands or busy backgrounds",
+    ],
+  },
+  {
     version: "1.8.7",
     date: "2026-12-24",
     title: "Dates on the set list",

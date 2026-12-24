@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, LayoutGrid, Plus, ScanLine, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
+import { ScanTip } from "./ScanTip";
 import { order, overlapping } from "./outline";
 
 // "Check the cards": several cards in one picture (a chosen photo, or the camera's picture after Capture Now), a box on
@@ -466,6 +467,7 @@ export default function MultiCheck({ photo, start, known = null, read, label = "
           {busy ? "Each card is read on its own." : editing ? "Corner dots shape a box, the middle dot moves it. " + msg : msg}
         </p>
       </div>
+      {!busy && boxes.some((b) => b.st === "unsure") && <ScanTip when="unsure" />}
 
       {/* the boxes, in order */}
       <ul className="divide-y rounded-lg border text-sm">

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, CheckCircle2, ImageUp, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
+import { ScanTip } from "./ScanTip";
 import { cropToCanvas, getScanner, isClear, makeVoter, numberText, scannerStatus } from "./scan";
 import { Binder, TabLoading } from "./LoadingScreen";
 import FitCard, { startCorners } from "./FitCard";
@@ -1004,6 +1005,7 @@ export default function Scanner({ onResult, onCards }) {
             <p className={cn("text-sm font-bold", (stage === "matched" || stage === "allSure") && "text-green-600")}>{MESSAGE[stage].title(found)}</p>
             <p className="text-xs text-muted-foreground">{hint && stage !== "matched" ? hint : cameraOn ? MESSAGE[stage].text : "Fit the whole card inside the frame, flat, with light on it and no glare."}</p>
           </div>
+          <ScanTip />
         </>
       )}
       {fit || multi || done ? (

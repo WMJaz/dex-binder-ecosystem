@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
+import { ScanTip } from "./ScanTip";
 import { codeFirst, withCode } from "./setcodes";
 import { CardTile, GrowingGrid } from "./Collection";
 import { Binder } from "./LoadingScreen";
@@ -497,6 +498,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
                   <p className="text-xs text-muted-foreground">
                     {scanned.many ? "Tap a card to open it." : scanned.list.length ? (scanned.clear ? "Tap your card to open it." : `${scanned.read ? `Number read on the card: ${scanned.read}. ` : "The card number couldn't be read. "}Pick your card from the closest matches below, or scan again.`) : "Try again with the whole card in view and good light."}
                   </p>
+                  {!scanned.many && !scanned.clear && <ScanTip when="unsure" className="mt-1.5" />}
                 </div>
                 <Button variant="ghost" size="icon" className="-mt-1 -mr-1 size-9" onClick={() => setScanned(null)} aria-label="Close the scan results" title="Back to search">
                   <X />
