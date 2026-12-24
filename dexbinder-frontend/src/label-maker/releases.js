@@ -2,6 +2,12 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.9.1",
+    date: "2026-12-24",
+    title: "Markers in Advance Finder",
+    notes: ["Advance Finder results show the same ★ Favorite and ♡ Wishlist markers as your binders and My Dex"],
+  },
+  {
     version: "1.9.0",
     date: "2026-12-24",
     title: "Favorites and Wishlist",

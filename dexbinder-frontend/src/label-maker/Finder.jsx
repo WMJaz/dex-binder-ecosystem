@@ -383,6 +383,9 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
 
   // Cards you own: marked, and opened as yours
   const owned = useMemo(() => new Map(collection.cards.filter((c) => c.cardId).map((c) => [`${c.lang}:${c.cardId}`, c])), [collection.cards]);
+  // and the same markers as everywhere else: ★ when any version you have is a Favorite, ♡ when it's on your Wishlist
+  const favs = useMemo(() => new Set(collection.cards.filter((c) => c.cardId && c.fav).map((c) => `${c.lang}:${c.cardId}`)), [collection.cards]);
+  const wished = useMemo(() => new Set((collection.wish || []).map((w) => `${w.lang}:${w.cardId}`)), [collection.wish]);
   const open = async (r) => {
     const mine = owned.get(r.key);
     if (mine) return onOpenOwned(mine.id);
@@ -517,7 +520,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
           {scanned && <ScanReport />}
           {scanned && scanned.list.length > 0 && (
             <GrowingGrid items={scanned.list} resetKey={scanned.list.map((r) => r.key).join()}>
-              {(r) => <CardTile key={r.key} card={{ ...r, set: codeFirst(r.setName, r.lang, r.setId), qty: 0 }} owned={owned.has(r.key)} onClick={() => open(r)} />}
+              {(r) => <CardTile key={r.key} card={{ ...r, set: codeFirst(r.setName, r.lang, r.setId), qty: 0, fav: favs.has(r.key) }} owned={owned.has(r.key)} wish={wished.has(r.key)} onClick={() => open(r)} />}
             </GrowingGrid>
           )}
           {!scanned && (<>
@@ -586,7 +589,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
           {res.state === "ok" && !res.list.length && <p className="text-sm text-muted-foreground">No cards match. Try fewer filters.</p>}
           {res.list.length > 0 && res.state !== "idle" && (
             <GrowingGrid items={res.list} resetKey={sig}>
-              {(r) => <CardTile key={r.key} card={{ ...r, set: codeFirst(listsHere.setNames[r.setId] || r.setId, r.lang, r.setId), qty: 0 }} owned={owned.has(r.key)} onClick={() => open(r)} />}
+              {(r) => <CardTile key={r.key} card={{ ...r, set: codeFirst(listsHere.setNames[r.setId] || r.setId, r.lang, r.setId), qty: 0, fav: favs.has(r.key) }} owned={owned.has(r.key)} wish={wished.has(r.key)} onClick={() => open(r)} />}
             </GrowingGrid>
           )}
           </>)}
