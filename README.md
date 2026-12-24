@@ -101,7 +101,11 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   counts only numbers read with their slash. Still none that a real card has: a third time in black and white
   (adaptive threshold, double size), which reads the slanted numbers of older cards ("28/124★"); it keeps only
   numbers a real card has. A number can't start inside a longer one ("2012 / 28" is not 12 of 28). A name read
-  without its first letter ("ugia") counts only when no name was read whole. Not sure, with a name read: every card
+  without its first letter ("ugia") counts only when no name was read whole. Name cores drop every mark after the
+  name, older hyphenated ones and the Platinum era's too ("Greninja-GX", "Garchomp C LV.X", "Infernape 4"), and a
+  blank-name promo ("___________'s Pikachu") is the Pokémon. A run of one digit ("1111111") brings no number in.
+  The closest cards are kept as a running top 12 (no sort of the whole list). Regexes avoid lookbehind (iOS before
+  16.4 can't parse it, and one such pattern stops the whole app). Not sure, with a name read: every card
   of that name is listed (up to 16), and Find card offers "See every Milotic card", a search of every set
   (also cards with no TCGdex picture, which the scanner can't know)
 - `tools/scan-index.mjs` and `.github/workflows/scan-index.yml` keep `docs/scan/` up to date: after each weekly Finder

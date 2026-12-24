@@ -500,7 +500,16 @@ async function prepare(onProgress) {
       last = v;
       const scored = new Float32Array(meta.cards.length);
       for (let k = 0; k < scored.length; k++) scored[k] = scoreOf(v, k);
-      const order = Array.from(scored.keys()).sort((a, b) => scored[b] - scored[a]).slice(0, top);
+      // the best few, kept in order while going through the list once (no sort of all 22,000 cards)
+      const order = [];
+      for (let k = 0; k < scored.length; k++) {
+        const s = scored[k];
+        if (order.length === top && s <= scored[order[top - 1]]) continue;
+        let i = order.length < top ? order.length : top - 1;
+        while (i > 0 && scored[order[i - 1]] < s) i--;
+        order.splice(i, 0, k);
+        if (order.length > top) order.pop();
+      }
       for (const key of include) {
         const k = keyIndex.get(key);
         if (k !== undefined && !order.includes(k)) order.push(k);
@@ -537,10 +546,18 @@ async function prepare(onProgress) {
 const NAME_CHARS = /[^a-z\u3040-\u30ff\u3400-\u9fff]/g;
 // "Pokédex" → "pokedex": accents off (Japanese sound marks stay, both sides the same way)
 const plain = (t) => String(t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+// Marks printed after the name: ex / V / VMAX…, older ones with a hyphen ("Greninja-GX", "Mewtwo-EX"), and the
+// Platinum era's letters and numbers ("Garchomp C LV.X", "Infernape 4", "Luxray GL", "Flygon FB"), several at once
+const MARK = /[\s-]+(ex|EX|GX|V|VMAX|VSTAR|V-UNION|LV\.X|BREAK|Prime|LEGEND|C|G|GL|FB|E4|4|δ|Star|☆|◇)$/;
 export function nameCore(name) {
-  const bare = plain(name)
-    .replace(/\s+(ex|EX|GX|V|VMAX|VSTAR|V-UNION|LV\.X|BREAK|Prime|LEGEND)$/, "")
-    .replace(/([\u0080-\uffff])(ex|EX|GX|V|VMAX|VSTAR)$/, "$1");
+  // a blank-name promo ("___________'s Pikachu") is the Pokémon's own name
+  let bare = plain(name).trim().replace(/^[^A-Za-z\u3040-\u30ff\u3400-\u9fff]*'s\s+/, "");
+  for (let i = 0; i < 3; i++) {
+    const next = bare.replace(MARK, "");
+    if (next === bare || !next) break;
+    bare = next;
+  }
+  bare = bare.replace(/([\u0080-\uffff])(ex|EX|GX|V|VMAX|VSTAR)$/, "$1");
   return bare.toLowerCase().replace(NAME_CHARS, "");
 }
 // The read text, ready to search: without "Evolves from Frogadier" / "〜から進化" (the earlier Pokémon's name)
@@ -619,11 +636,13 @@ export const realNumbersText = (text, rows) =>
 export function numbersIn(text) {
   const pairs = [], weak = new Set(), loose = [];
   text = String(text || "");
-  // a number can't start inside a longer one ("2012 / 28" is a year, not 12 of 28)
-  for (const m of text.matchAll(/(?<!\d)(\d{1,3})\s*\/\s*(\d{2,3})/g)) pairs.push([parseInt(m[1], 10), parseInt(m[2], 10)]);
+  // a number can't start inside a longer one ("2012 / 28" is a year, not 12 of 28). Written without a lookbehind,
+  // which iPhones before iOS 16.4 can't read (one such pattern stops the whole app from loading there)
+  for (const m of text.matchAll(/(^|\D)(\d{1,3})\s*\/\s*(\d{2,3})/g)) pairs.push([parseInt(m[2], 10), parseInt(m[3], 10)]);
   for (const m of text.matchAll(/\d{1,3}/g)) weak.add(parseInt(m[0], 10));
   for (const m of text.matchAll(/\d{5,8}/g)) {
     const run = m[0];
+    if (/^(\d)\1+$/.test(run)) continue; // one digit over and over ("1111111") is a border or a line, not a number
     for (let i = 1; i < run.length - 2; i++) {
       if (run[i] !== "7" && run[i] !== "1") continue;
       // the number: up to 3 digits before; the set size: the next 2 or 3 digits (more may follow, read from the star)

@@ -19,8 +19,9 @@ import { useBackLayer } from "./back";
 
 // Price Compare: up to five cards, side by side. The list is filled like the Slab Label Maker's: Find card, Scan, or
 // cards from your collection. Compare shows them ranked by price (phone) or as columns (computer), with TCGplayer's
-// and Cardmarket's prices (from TCGdex) in the currency picked in the side menu. PriceCharting can't be read by the
-// app (another site's page), so each card links to it instead.
+// and Cardmarket's prices (from TCGdex) in the currency picked in the side menu. PriceCharting's prices can't be read
+// by the app (another site's page, its API is paid), so its pages are shown instead: in a card's window (Preview) and
+// in the PriceCharting tab, the same page in both (the page store below).
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
 const keyOf = (e) => `${e.lang}/${e.cardId}`;
@@ -652,9 +653,9 @@ function CompareTable({ rows, money, onOpen, onShot, previewed }) {
 }
 
 // ---- The card window: one card's every price, its PriceCharting page on Preview, Back / Next (or a swipe) to the
-// next card in the order of the list behind it. Not a Dialog: it stays on the page when closed (hidden), and every
-// page loaded in it stays too, each in its own box (with its own currency strip), shown only with its card. A box
-// is made on its card's first Preview, so a card never previewed loads nothing.
+// next card in the order of the list behind it. Not a Dialog: it stays on the page when closed (hidden). Its page
+// comes from the page store (made on the card's first Preview, or in the PriceCharting tab), so a card never
+// previewed loads nothing and none loads twice. Closing gives the focus back to what opened it.
 function CardWindow({ open, rows, at, money, online, previewed, store, onPreview, onMove, onClose, onDetails, onShot }) {
   const r = rows[at];
   const box = useRef(null);
@@ -664,7 +665,9 @@ function CardWindow({ open, rows, at, money, online, previewed, store, onPreview
   useBackLayer(open); // the phone's Back closes it (back.js sends Escape)
   useEffect(() => {
     if (!open) return;
-    box.current?.focus({ preventScroll: true });
+    const before = document.activeElement; // the card tapped, to go back to
+    const win = box.current;
+    win?.focus({ preventScroll: true });
     // Escape closes it, but not while a window opened from it is on top (the details, the big picture): that one
     // closes first
     const onKey = (e) => {
@@ -673,7 +676,10 @@ function CardWindow({ open, rows, at, money, online, previewed, store, onPreview
     };
     // first (capture), before a window on top closes itself on the same key and no longer looks open
     document.addEventListener("keydown", onKey, true);
-    return () => document.removeEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      if (before?.isConnected && win?.contains(document.activeElement) !== false) before.focus?.({ preventScroll: true });
+    };
   }, [open]);
   useEffect(() => {
     if (open) box.current?.scrollTo({ top: 0 });

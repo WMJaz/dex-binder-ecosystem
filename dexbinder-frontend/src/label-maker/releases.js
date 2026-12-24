@@ -2,6 +2,17 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.8.4",
+    date: "2026-12-24",
+    title: "Check-up fixes",
+    notes: [
+      "Fixes a change in 1.8.0 that could stop the app opening on older iPhones (before iOS 16.4)",
+      "Older card names read better: “Greninja-GX”, “Milotic C”, “Infernape 4” count as the Pokémon's name",
+      "The scanner picks its closest cards faster",
+      "Closing a card's window in Price Compare puts you back on the card you tapped",
+    ],
+  },
+  {
     version: "1.8.3",
     date: "2026-12-24",
     title: "Fix",
