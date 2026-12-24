@@ -17,6 +17,7 @@ import Lightbox from "./Lightbox";
 import SortableLabels from "./SortableLabels";
 import { PricePage } from "./PricePage";
 import { useBackLayer } from "./back";
+import { CompareMenuIcon } from "./menuIcons";
 
 // Price Compare: up to five cards, side by side. The list is filled like the Slab Label Maker's: Find card, Scan, or
 // cards from your collection. Compare shows them ranked by price (phone) or as columns (computer), with TCGplayer's
@@ -113,11 +114,7 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
       {!list.length ? (
         <div className="space-y-4 rounded-xl border bg-card p-4">
           <div className="flex flex-col items-center gap-3 py-5 text-center">
-            <span className="flex gap-1.5" aria-hidden="true">
-              {[0, 1, 2].map((i) => (
-                <span key={i} className="block h-14 w-10 rounded-md border-2 border-dashed border-muted-foreground/30" />
-              ))}
-            </span>
+            <CompareMenuIcon className="size-20" />
             <p className="text-sm text-muted-foreground">No cards yet. Add up to {MAX} cards to compare their prices.</p>
           </div>
           {addButtons}

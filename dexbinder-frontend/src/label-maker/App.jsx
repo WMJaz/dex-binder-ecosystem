@@ -18,6 +18,7 @@ import { MAX as COMPARE_MAX, fromDetails, inList, loadCompare, saveCompare } fro
 import { FilterChips, SortFilterButton, SortFilterSheet, binderFilters, dexFilters, filterCards, filterSets, rarityOf, useSortFilter } from "./SortFilter";
 import { ALL, FAV, WISH, addCard, cardFromLabel, copiesOf, dexSets, loadCollection, matchCard, mergeCollection, newId as entryId, readSaved, saveCollection, sameCardAnyVersion, setVersion, setWish, wishFor } from "./collection";
 import { versionName } from "./versions";
+import { SlabMenuIcon } from "./menuIcons";
 import BackupDialog from "./BackupDialog";
 import { OfflineInfo, StatusBar, useOnline, useUpdate } from "./OfflineInfo";
 import { CurrencyPicker } from "./Currency";
@@ -763,6 +764,7 @@ export default function App() {
       />
       {!items.length && (
         <Card className="items-center gap-1 px-4 text-sm text-muted-foreground">
+          <SlabMenuIcon className="mb-1 size-20" />
           <p>No labels yet. Press “Add label”, or</p>
           <Button variant="link" className="h-11 text-base font-bold" onClick={add}>
             <Plus /> click here to add
