@@ -2,6 +2,17 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.8.5",
+    date: "2026-12-24",
+    title: "Reorder Price Compare cards",
+    notes: [
+      "Drag cards in the compare list to change their order, like labels in the Slab Label Maker",
+      "The order sets the PriceCharting chips and, on a computer, the table's columns",
+      "Changing the order keeps the PriceCharting pages already loaded",
+      "The ? tips now work on the compare screen, with tips of its own",
+    ],
+  },
+  {
     version: "1.8.4",
     date: "2026-12-24",
     title: "Check-up fixes",

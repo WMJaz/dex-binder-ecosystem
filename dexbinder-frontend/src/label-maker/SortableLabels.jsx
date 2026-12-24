@@ -9,7 +9,8 @@ import { CSS } from "@dnd-kit/utilities";
 // - Phone: hold the grip or the label's name row for half a second, then drag. Moving the finger sooner just scrolls.
 // - Keyboard: focus the grip, Space to pick up, arrow keys to move, Space to drop, Escape to cancel.
 // While dragging, every label shows folded, so the list is short; the dragged one floats above the page.
-export default function SortableLabels({ items, onMove, render }) {
+// noun: what the items are called when read aloud ("label", "card")
+export default function SortableLabels({ items, onMove, render, noun = "label" }) {
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 500, tolerance: 8 } }),
@@ -20,11 +21,11 @@ export default function SortableLabels({ items, onMove, render }) {
   const ids = items.map((it) => it.id);
   const active = items.find((it) => it.id === activeId);
 
-  const nameOf = (id) => items.find((it) => it.id === id)?.name || "label";
+  const nameOf = (id) => items.find((it) => it.id === id)?.name || noun;
   const place = (id) => `place ${ids.indexOf(id) + 1} of ${ids.length}`;
   const accessibility = {
     screenReaderInstructions: {
-      draggable: "To move this label, press Space or Enter. Use the up and down arrow keys to move it, Space or Enter to drop it, and Escape to cancel.",
+      draggable: `To move this ${noun}, press Space or Enter. Use the up and down arrow keys to move it, Space or Enter to drop it, and Escape to cancel.`,
     },
     announcements: {
       onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}, at ${place(active.id)}.`,

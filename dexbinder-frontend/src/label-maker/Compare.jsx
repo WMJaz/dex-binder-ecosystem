@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BookmarkCheck, Camera, ChevronLeft, ChevronRight, Eye, Info, Loader2, Plus, RefreshCw, Scale, Search, Trash2, X } from "lucide-react";
+import { BookmarkCheck, Camera, ChevronLeft, ChevronRight, Eye, GripVertical, Info, Loader2, Plus, RefreshCw, Scale, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,7 @@ import { formatMoney, rateDay, refreshRates, useCurrency } from "./rates";
 import { matchCard } from "./collection";
 import { MAX, fromCollection, inList } from "./compare";
 import Lightbox from "./Lightbox";
+import SortableLabels from "./SortableLabels";
 import { PricePage } from "./PricePage";
 import { useBackLayer } from "./back";
 
@@ -67,7 +68,8 @@ function usePrices(list, online, again) {
 
 // ---- The list (before comparing)
 // onDetails(entry): the card's own details window (App: yours, or "Not in your collection")
-export default function ComparePage({ list, collection, online, wide, onFind, onAddMany, onRemove, onClear, onDetails }) {
+// onMove(id, overId): a card dragged to another place in the list (as the Slab Label Maker's labels)
+export default function ComparePage({ list, collection, online, wide, onFind, onAddMany, onRemove, onClear, onDetails, onMove }) {
   const [comparing, setComparing] = useState(false);
   const [started, setStarted] = useState(false); // Compare was pressed: its screen stays (hidden) while the list is edited
   const [picking, setPicking] = useState(false);
@@ -75,8 +77,12 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
   const [shot, setShot] = useState(null); // the card whose picture is shown big
   const free = MAX - list.length;
   const canCompare = list.length >= 2;
-  // the compare screen is made again when the list changes, so its PriceCharting pages load only for this list
-  const listKey = list.map((e) => e.id).join("|");
+  // the compare screen is made again when cards are added or taken out, so its PriceCharting pages belong to this
+  // list; a new order alone keeps it (and its loaded pages)
+  const listKey = list
+    .map((e) => e.id)
+    .sort()
+    .join("|");
   const showing = comparing && canCompare;
 
   const addButtons = (
@@ -126,31 +132,64 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
               <Trash2 /> Clear list
             </Button>
           </div>
-          <ul className="divide-y rounded-xl border bg-card" data-tour="compare-list">
-            {list.map((e) => (
-              <li key={e.id} className="flex items-center gap-3 p-2.5">
-                <Thumb e={e} onShot={setShot} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold">{e.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{sub(e)}</p>
-                  {e.version && <VersionBadge version={e.version} className="mt-0.5" />}
+          <div role="list" aria-label="Cards to compare" className="divide-y rounded-xl border bg-card" data-tour="compare-list">
+            <SortableLabels
+              items={list}
+              noun="card"
+              onMove={onMove}
+              render={(e, i, drag) => (
+                <div
+                  key={e.id}
+                  role="listitem"
+                  ref={drag.ref}
+                  style={drag.style}
+                  className={cn(
+                    "flex items-center gap-2 bg-card p-2.5",
+                    drag.placeholder && "border-2 border-dashed border-primary/50 bg-transparent",
+                    drag.overlay && "scale-[1.03] cursor-grabbing rounded-xl shadow-xl ring-2 ring-primary"
+                  )}
+                >
+                  <div className={cn("flex min-w-0 flex-1 items-center gap-2", drag.placeholder && "invisible")}>
+                    {list.length > 1 && (drag.grip || drag.overlay) && (
+                      <button
+                        type="button"
+                        {...drag.grip}
+                        className={cn(
+                          "-ml-1 flex h-11 w-7 shrink-0 cursor-grab touch-manipulation items-center justify-center rounded-md select-none [-webkit-touch-callout:none] hover:bg-muted active:cursor-grabbing",
+                          drag.overlay ? "text-primary" : "text-muted-foreground"
+                        )}
+                        aria-label={`Move ${e.name || `card ${i + 1}`}`}
+                        title="Drag to move (on a phone: hold, then drag)"
+                      >
+                        <GripVertical className="size-5" />
+                      </button>
+                    )}
+                    <Thumb e={e} onShot={setShot} />
+                    <div {...(list.length > 1 ? drag.hold : {})} className="min-w-0 flex-1 touch-manipulation select-none [-webkit-touch-callout:none]">
+                      <p className="truncate text-sm font-bold">{e.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">{sub(e)}</p>
+                      {e.version && <VersionBadge version={e.version} className="mt-0.5" />}
+                    </div>
+                    {!drag.overlay && (
+                      <Button variant="ghost" size="icon" className="size-11 shrink-0 text-muted-foreground" aria-label={`Remove ${e.name}`} onClick={() => onRemove(e.id)}>
+                        <X />
+                      </Button>
+                    )}
+                  </div>
                 </div>
-                <Button variant="ghost" size="icon" className="size-11 shrink-0 text-muted-foreground" aria-label={`Remove ${e.name}`} onClick={() => onRemove(e.id)}>
-                  <X />
-                </Button>
-              </li>
-            ))}
+              )}
+            />
             {Array.from({ length: free }, (_, i) => (
-              <li key={`free-${i}`}>
+              <div role="listitem" key={`free-${i}`}>
                 <button type="button" disabled={!online} onClick={() => onFind("find")} className="flex w-full items-center gap-3 p-2.5 text-left text-sm font-semibold text-muted-foreground disabled:opacity-60">
                   <span className="flex h-14 w-10 shrink-0 items-center justify-center rounded border-2 border-dashed border-muted-foreground/30">
                     <Plus className="size-4" />
                   </span>
                   Add card
                 </button>
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
           <Button className="h-14 w-full text-base font-extrabold" disabled={list.length < 2} onClick={() => {
               setComparing(true);
               setStarted(true);
@@ -424,11 +463,11 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
           ) : (
           <>
           <ul className="divide-y rounded-xl border bg-card">
-            {ranked.map((r) => {
+            {ranked.map((r, i) => {
               const p = priceOf(r);
               const tag = priced.length > 1 && p ? (r === priced[0] ? "highest" : r === priced[priced.length - 1] ? "lowest" : "") : "";
               return (
-                <li key={r.e.id} className="flex items-center gap-3 p-2.5">
+                <li key={r.e.id} className="flex items-center gap-3 p-2.5" data-tour={i === 0 ? "compare-card" : undefined}>
                   <Thumb e={r.e} onShot={onShot} />
                   <button type="button" onClick={() => show(r.e.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`${r.e.name}: ${p ? formatMoney(p.amount, p.unit) : "no price"}. Open its prices`}>
                     <span className="min-w-0 flex-1">
@@ -511,7 +550,7 @@ function PriceChartingTab({ rows, row, store, previewed, online, visible, active
   const has = previewed.has(row.e.id);
   return (
     <div className="space-y-2">
-      <div ref={strip} className="relative -mx-3 flex gap-2 overflow-x-auto px-3 pb-1" role="group" aria-label="Card on screen">
+      <div ref={strip} className="relative -mx-3 flex gap-2 overflow-x-auto px-3 pb-1" role="group" aria-label="Card on screen" data-tour="compare-chips">
         {rows.map((r) => (
           <button
             key={r.e.id}

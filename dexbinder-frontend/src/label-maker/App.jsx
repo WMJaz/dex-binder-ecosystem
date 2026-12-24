@@ -838,6 +838,14 @@ export default function App() {
               onRemove={(id) => changeCompare(compareRef.current.filter((e) => e.id !== id))}
               onClear={() => changeCompare([])}
               onDetails={openCompared}
+              onMove={(id, overId) => {
+                const list = [...compareRef.current];
+                const from = list.findIndex((e) => e.id === id);
+                const to = list.findIndex((e) => e.id === overId);
+                if (from < 0 || to < 0) return;
+                list.splice(to, 0, list.splice(from, 1)[0]);
+                changeCompare(list);
+              }}
             />
           ) : page === "finder" ? (
             <Finder

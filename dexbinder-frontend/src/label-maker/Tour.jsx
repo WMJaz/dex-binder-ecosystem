@@ -73,8 +73,14 @@ export const PAGE_TIPS = {
   ],
   compare: [
     { at: "compare-find", title: "Add cards to compare", body: "Find card or Scan adds a card, and My collection adds cards you own. Up to 5 cards, and the same card can go in twice as two versions." },
-    { at: "compare-list", title: "Your compare list", body: "It stays saved. Tap ✕ to take a card out." },
+    { at: "compare-list", title: "Your compare list", body: "It stays saved. Drag ⋮⋮ to change the order, tap ✕ to take a card out." },
     { at: "compare-go", title: "Compare", body: "See the cards ranked by price, from TCGplayer and Cardmarket, in your currency." },
+    // the compare screen
+    { at: "compare-shops", title: "Where the prices come from", body: "TCGplayer and Cardmarket rank your cards by price. PriceCharting shows each card's PriceCharting page." },
+    { at: "compare-card", title: "A card's every price", body: "Tap a card for all its prices, View details and a Preview of its PriceCharting page. Tap its picture to see it big." },
+    { at: "compare-total", title: "Total", body: "What all the cards cost together at this shop." },
+    { at: "compare-chips", title: "PriceCharting pages", body: "Tap a card to see its page. Each page loads once and stays, here and in the card's window." },
+    { at: "compare-table", title: "Every price side by side", body: "Each card is a column. In each row the lowest price is green and the highest red. Preview loads a card's PriceCharting page." },
   ],
   labels: [
     { at: "label-first", title: "Your labels", body: "Each one is a label. Tap it to open it, then use Find card to fill it in for you." },
@@ -135,7 +141,8 @@ function TapHand({ x, y }) {
 export function Tour({ steps: all, onDone }) {
   // Only the tips whose part is on this screen (an open binder has no New binder, say). A part that shows up a moment
   // later (in the phone menu, or loaded from the internet) is still in the page, or is marked "wait".
-  const [steps] = useState(() => all.filter((s) => !s.at || s.wait || document.querySelector(`[data-tour="${s.at}"]`)));
+  // A part inside a hidden area (Price Compare's list while its compare screen shows) is not on this screen.
+  const [steps] = useState(() => all.filter((s) => !s.at || s.wait || [...document.querySelectorAll(`[data-tour="${s.at}"]`)].some((el) => !el.closest("[hidden]"))));
   const [k, setK] = useState(0);
   const [box, setBox] = useState(null); // where the lit-up part is on screen
   const [tipH, setTipH] = useState(0);
