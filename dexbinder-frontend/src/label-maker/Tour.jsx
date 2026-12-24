@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { BookOpen, Coins, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Tag, WifiOff } from "lucide-react";
+import { BookOpen, Coins, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Scale, Tag, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FinderIcon } from "./SideMenu";
 import { useBackLayer } from "./back";
@@ -11,9 +11,9 @@ import { useBackLayer } from "./back";
 // opens on; every other page (and the inside of a set in My Dex) has its own short tour, shown the first time it opens.
 // "Skip tour" or "Got it" marks that tour as seen for good. The ? in the header replays the tips for the page on screen.
 //
-// Saved as { welcome: 1, binder: 1, dex: 1, set: 1, finder: 1, labels: 1 } in this browser.
+// Saved as { welcome: 1, binder: 1, dex: 1, set: 1, finder: 1, compare: 1, labels: 1 } in this browser.
 const KEY = "dexTour";
-const TOURS = ["welcome", "binder", "dex", "set", "finder", "labels"];
+const TOURS = ["welcome", "binder", "dex", "set", "finder", "compare", "labels"];
 const USED = ["slabLabels", "dexCollection", "dexView", "slabSheet"]; // anything here means the app was used before
 
 export function loadTourSeen() {
@@ -31,11 +31,12 @@ export function saveTourSeen(seen) {
   } catch {}
 }
 
-const NAMES = { binder: "My Binder", dex: "My Dex", finder: "Advance Finder", labels: "Slab Label Maker" };
+const NAMES = { binder: "My Binder", dex: "My Dex", finder: "Advance Finder", compare: "Price Compare", labels: "Slab Label Maker" };
 const PAGES = [
   [FolderOpen, "My Binder", "your cards in binders"],
   [BookOpen, "My Dex", "every set, and what's missing"],
   [FinderIcon, "Advance Finder", "search any card"],
+  [Scale, "Price Compare", "prices of up to 5 cards"],
   [Tag, "Slab Label Maker", "print slab labels"],
 ];
 const OTHERS = [
@@ -68,6 +69,11 @@ export const PAGE_TIPS = {
     { at: "finder-search", title: "Search every card", body: "Type a card name, then use Filters for type, HP, set, rarity and more." },
     { at: "finder-scan", title: "Scan to find", body: "Point your camera at a card to see its matches." },
     { at: "finder-offline", wait: true, title: "Use it offline", body: "Download the card list once to search without internet." },
+  ],
+  compare: [
+    { at: "compare-find", title: "Add cards to compare", body: "Find card or Scan adds a card, and My collection adds cards you own. Up to 5 cards, and the same card can go in twice as two versions." },
+    { at: "compare-list", title: "Your compare list", body: "It stays saved. Tap ✕ to take a card out." },
+    { at: "compare-go", title: "Compare", body: "See the cards ranked by price, from TCGplayer and Cardmarket, in your currency." },
   ],
   labels: [
     { at: "label-first", title: "Your labels", body: "Each one is a label. Tap it to open it, then use Find card to fill it in for you." },

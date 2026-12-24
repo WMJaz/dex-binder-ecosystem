@@ -25,6 +25,13 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     Each English card row also keeps whether it is Standard or Expanded legal, from TCGdex, refreshed every week.
     It also writes one small file per set (`docs/finder/sets/<lang>/<setId>.json`, by `tools/set-files.mjs`):
     each card's rarity, illustrator, regulation mark and legality, so cards never opened still show them
+  - Price Compare (`Compare.jsx`, `compare.js`, side menu › Price Compare): a list of up to 5 cards, saved in this
+    browser (not in backups), filled like the Slab Label Maker: Find card or Scan (Add to Compare) or ticked from My
+    collection. Each entry is one version, so the same card can be in twice. Compare ranks them by price on a phone
+    (TCGplayer market / Cardmarket trend / Lowest switch, bars, total; a card opens every shop's price, Back and Next
+    or a swipe go to the next one) and shows them as columns on a computer (every price as a row, the lowest of a row
+    green and the highest red, totals). Prices come from TCGdex (`shopPrices` in `MarketPrices.jsx`) in the picked
+    currency, or US dollars on Default with Cardmarket's euros converted. PriceCharting is a link
   - Currency (`rates.js`, `Currency.jsx`, side menu › Currency): TCGplayer and Cardmarket prices shown in the picked
     currency (PHP, USD, JPY, EUR, GBP, CAD, AUD, SGD, KRW, MXN), with the shop's own price small under it; the
     PriceCharting tab gets a strip with the US dollar rate. "Default" converts nothing. Prices typed in For Sale binders

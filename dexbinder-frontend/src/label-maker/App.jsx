@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Camera, CircleHelp, Menu, Plus, Printer, Search, Settings2 } from "lucide-react";
+import { Camera, CircleHelp, Menu, Plus, Printer, Scale, Search, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -13,6 +13,8 @@ import MyDex from "./MyDex";
 import Preview from "./Preview";
 import { CardSheet, SearchBar } from "./Collection";
 import Finder from "./Finder";
+import ComparePage from "./Compare";
+import { MAX as COMPARE_MAX, fromDetails, inList, loadCompare, saveCompare } from "./compare";
 import { FilterChips, SortFilterButton, SortFilterSheet, binderFilters, dexFilters, filterCards, filterSets, rarityOf, useSortFilter } from "./SortFilter";
 import { ALL, addCard, cardFromLabel, copiesOf, dexSets, loadCollection, matchCard, mergeCollection, newId as entryId, readSaved, saveCollection, setVersion } from "./collection";
 import { versionName } from "./versions";
@@ -45,7 +47,7 @@ const text = (v) => (v == null ? "" : String(v));
 
 // Same storage key and shape as the old page, so saved labels carry over.
 // Only a first visit (or unreadable data) gets the samples: a list you emptied stays empty.
-const VIEWS = ["labels", "preview", "dex", "binder", "finder"];
+const VIEWS = ["labels", "preview", "dex", "binder", "finder", "compare"];
 function loadView() {
   try {
     const v = localStorage.getItem("dexView");
@@ -137,6 +139,9 @@ export default function App() {
   const [installOpen, setInstallOpen] = useState(false);
   const install = useInstallState(); // "app" | "installed" | "no"
   const [finding2, setFinding2] = useState(false); // Find card opened from My Dex or My Binder: "find" | "scan" (its Scan tab)
+  const [compare, setCompare] = useState(loadCompare); // Price Compare's cards (compare.js)
+  const compareRef = useRef(compare); // the latest list, so several quick adds never count from an old copy
+  const [compareFind, setCompareFind] = useState(false); // Find card opened from Price Compare: "find" | "scan"
   // The page on screen: "labels" or "preview" (Slab Label Maker: Edit / Preview), "dex" (My Dex) or "binder" (My Binder). Kept for next time.
   const [tab, setTab] = useState(loadView);
   const lastLabels = useRef(tab === "preview" ? "preview" : "labels"); // each main tab reopens its last view
@@ -543,6 +548,29 @@ export default function App() {
     return qty ? { qty, binders: collection.binders.filter((b) => b.cards.some((id) => ids.has(id))).map((b) => b.name) } : null;
   };
 
+  // ---- Price Compare's list (compare.js): saved as it changes
+  const changeCompare = (list) => {
+    compareRef.current = list;
+    setCompare(list);
+    saveCompare(list);
+  };
+  // Cards from My collection: the ones already in the list (same version) are skipped
+  const addCompare = (entries) => {
+    const list = [...compareRef.current];
+    for (const e of entries) if (list.length < COMPARE_MAX && !inList(list, e)) list.push(e);
+    changeCompare(list);
+  };
+  // Find card's Add to Compare: { name, version, note } for its "Added" line, or null when it can't be added
+  const addFoundToCompare = (details) => {
+    const e = fromDetails(details);
+    const list = compareRef.current;
+    if (inList(list, e)) return { skip: `${e.name}${e.version ? ` (${versionName(e.version)})` : ""} is already in the compare list. Pick another version to compare it.` };
+    if (list.length >= COMPARE_MAX) return null;
+    changeCompare([...list, e]);
+    const left = COMPARE_MAX - list.length - 1;
+    return { name: e.name, version: e.version, note: left ? `${list.length + 1} of ${COMPARE_MAX} · ${left} more can be added` : `the list is full (${COMPARE_MAX} of ${COMPARE_MAX})` };
+  };
+
   // ---- Backup. Once you have a collection that changed since the last backup, the Backup button gets a red dot
   // and the Backup window says so at the top.
   const print = useMemo(() => fingerprint({ items, collection }), [items, collection]);
@@ -676,14 +704,16 @@ export default function App() {
 
   // Pages: Labels (Edit / Preview on a phone; side by side on a computer), My Dex, My Binder.
   // A sidebar on a computer, a slide-out menu (☰) on a phone.
-  const page = tab === "dex" || tab === "binder" || tab === "finder" ? tab : "labels";
+  const page = tab === "dex" || tab === "binder" || tab === "finder" || tab === "compare" ? tab : "labels";
   const cardCount = collection.cards.reduce((n, c) => n + c.qty, 0);
+  const bare = page === "finder" || page === "compare"; // pages with their own buttons: no bottom bar
   const go = (p) => setTab(p === "labels" ? lastLabels.current : p);
   const titles = {
     labels: ["Slab Label Maker", `${items.length} ${items.length === 1 ? "label" : "labels"}`],
     dex: ["My Dex", `${cardCount} ${cardCount === 1 ? "card" : "cards"}`],
     binder: ["My Binder", `${collection.binders.length + 1} ${collection.binders.length ? "binders" : "binder"}`],
     finder: ["Advance Finder", "Search every card"],
+    compare: ["Price Compare", `${compare.length} of ${COMPARE_MAX} cards`],
   };
   // Which tour belongs to the screen: a page's, or (in My Dex) the inside of a set
   const setOpenNow = page === "dex" && Boolean(dexOpen) && dexSets(collection.cards).some((g) => g.key === dexOpen);
@@ -709,7 +739,7 @@ export default function App() {
   const nav = (
     <NavList
       page={page}
-      counts={{ labels: items.length, dex: cardCount, binder: collection.binders.length + 1 }}
+      counts={{ labels: items.length, dex: cardCount, binder: collection.binders.length + 1, compare: compare.length || "" }}
       remind={remind}
       dark={dark}
       onGo={go}
@@ -727,7 +757,7 @@ export default function App() {
   return (
     <>
     {/* While the phone menu is open, the page behind it can't be reached */}
-    <div className={cn("min-h-dvh lg:pl-64", page === "finder" ? "pb-[max(1rem,env(safe-area-inset-bottom))]" : "pb-24")} inert={menuOpen || undefined}>
+    <div className={cn("min-h-dvh lg:pl-64", bare ? "pb-[max(1rem,env(safe-area-inset-bottom))]" : "pb-24")} inert={menuOpen || undefined}>
       {wide && <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r bg-card">{nav}</aside>}
       <header ref={header} className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
         <StatusBar online={online} update={update} saveError={saveError} onInfo={() => setOfflineInfo(true)} onBackup={() => setBackupOpen(true)} />
@@ -762,7 +792,18 @@ export default function App() {
             </>
           )
         ) : (
-          page === "finder" ? (
+          page === "compare" ? (
+            <ComparePage
+              list={compare}
+              collection={collection}
+              online={online}
+              wide={wide}
+              onFind={setCompareFind}
+              onAddMany={addCompare}
+              onRemove={(id) => changeCompare(compareRef.current.filter((e) => e.id !== id))}
+              onClear={() => changeCompare([])}
+            />
+          ) : page === "finder" ? (
             <Finder
               collection={collection}
               online={online}
@@ -824,7 +865,7 @@ export default function App() {
 
       {toast && (
         <div
-          className={cn("fixed inset-x-0 z-30", page === "finder" ? "bottom-[max(1rem,env(safe-area-inset-bottom))]" : "bottom-[calc(5.5rem+env(safe-area-inset-bottom))]", "mx-auto flex max-w-6xl justify-center px-3 lg:left-64")}
+          className={cn("fixed inset-x-0 z-30", bare ? "bottom-[max(1rem,env(safe-area-inset-bottom))]" : "bottom-[calc(5.5rem+env(safe-area-inset-bottom))]", "mx-auto flex max-w-6xl justify-center px-3 lg:left-64")}
           role="status"
           aria-live="polite"
         >
@@ -952,7 +993,7 @@ export default function App() {
       )}
 
       {/* Advance Finder has no bottom bar: it searches and scans in the page itself */}
-      {page !== "finder" && <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur lg:left-64">
+      {!bare && <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur lg:left-64">
         {page === "labels" ? (
           <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]" data-tour="label-bar">
             <Button variant="secondary" className="h-12 text-base font-bold" onClick={add}>
@@ -988,6 +1029,21 @@ export default function App() {
         />
       )}
 
+      {compareFind && (
+        <FindCard
+          startScan={compareFind === "scan"}
+          onClose={() => setCompareFind(false)}
+          owned={ownedOf}
+          collect={{
+            add: addFoundToCompare,
+            label: "Add to Compare",
+            icon: <Scale />,
+            about: "Search for a card, or scan it, and add it to the compare list.",
+            full: compare.length >= COMPARE_MAX ? `The list is full (${COMPARE_MAX} cards)` : "",
+          }}
+        />
+      )}
+
       {finding && (
         <FindCard
           key={finding.id}
@@ -1014,7 +1070,7 @@ export default function App() {
       <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)}>
         <NavList
           page={page}
-          counts={{ labels: items.length, dex: cardCount, binder: collection.binders.length + 1 }}
+          counts={{ labels: items.length, dex: cardCount, binder: collection.binders.length + 1, compare: compare.length || "" }}
           remind={remind}
           dark={dark}
           onGo={(p) => {

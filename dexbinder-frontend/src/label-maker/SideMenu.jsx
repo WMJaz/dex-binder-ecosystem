@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, ChevronLeft, CircleCheck, Coins, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Sun, Tag, WifiOff } from "lucide-react";
+import { BookOpen, ChevronLeft, CircleCheck, Coins, DatabaseBackup, FolderOpen, MonitorSmartphone, Moon, Scale, Sun, Tag, WifiOff } from "lucide-react";
 import { currencySign } from "./Currency";
 import { useCurrency } from "./rates";
 import { version } from "./version.json";
@@ -28,6 +28,7 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
     ["binder", "My Binder", FolderOpen, counts.binder],
     ["dex", "My Dex", BookOpen, counts.dex],
     ["finder", "Advance Finder", FinderIcon, ""],
+    ["compare", "Price Compare", Scale, counts.compare],
     ["labels", "Slab Label Maker", Tag, counts.labels],
   ];
   return (

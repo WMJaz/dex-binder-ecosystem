@@ -318,7 +318,9 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     if (!collect) return onUse({ ...details, link: link.url || "" });
     // My Collection: add it, say so, and get ready for the next card
     const entry = collect.add({ ...details, link: link.url || "" });
-    setAdded({ name: entry.name, qty: entry.qty, version: versionName(entry.version) });
+    if (!entry) return;
+    if (entry.skip) return setMessage(entry.skip); // not added (already there): say why, on this screen
+    setAdded({ name: entry.name, qty: entry.qty, version: versionName(entry.version), note: entry.note });
     // several scanned cards: back to their tiles, this one marked Added
     if (scan && chosenSlot.current != null && many) {
       const done = new Set(addedSlots).add(chosenSlot.current);
@@ -329,7 +331,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     } else if (scan) scanAgain();
     else back();
   };
-  const action = collect ? "Add to My Collection" : "Use this Card";
+  const action = collect ? collect.label || "Add to My Collection" : "Use this Card";
 
   // ---- The tabs of a picked card. A pasted link alone (no card picked) shows only its PriceCharting page.
   const tabs = Boolean(chosen);
@@ -433,14 +435,14 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
       >
         <div className="shrink-0 space-y-2 p-3">
           <DialogTitle className="pr-10 text-base font-extrabold">Find card</DialogTitle>
-          <DialogDescription className="sr-only">{collect ? "Search for a card, or scan it, and add it to your collection." : "Search for a card and use it on your label."}</DialogDescription>
+          <DialogDescription className="sr-only">{collect ? (collect.about || "Search for a card, or scan it, and add it to your collection.") : "Search for a card and use it on your label."}</DialogDescription>
           {added && (
             <p className="flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-sm font-semibold text-primary" role="status">
               <CircleCheck className="size-4 shrink-0" />
               <span className="min-w-0 truncate">
                 Added {added.name}
                 {added.version ? ` (${added.version})` : ""}
-                {collect?.binder ? ` to ${collect.binder}` : ""} · you have {added.qty}
+                {added.note ? ` · ${added.note}` : `${collect?.binder ? ` to ${collect.binder}` : ""} · you have ${added.qty}`}
               </span>
             </p>
           )}
@@ -653,8 +655,9 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
           {collect ? (
             <>
               {/* The collection needs the card's details, so a pasted link alone is not enough */}
-              <Button className="h-auto min-h-11 shrink-0 flex-col gap-0 py-1.5 font-bold" disabled={!pick} onClick={use}>
-                <span className="flex items-center gap-2"><BookmarkPlus /> {action}</span>
+              <Button className="h-auto min-h-11 shrink-0 flex-col gap-0 py-1.5 font-bold" disabled={!pick || Boolean(collect.full)} onClick={use}>
+                <span className="flex items-center gap-2">{collect.icon || <BookmarkPlus />} {action}</span>
+                {collect.full && <span className="text-xs font-normal opacity-90">{collect.full}</span>}
                 {collect.binder && <span className="text-xs font-normal opacity-90">+ {collect.binder}</span>}
                 {collect.locked && <span className="text-xs font-normal opacity-90">“{collect.locked}” is locked: not added there</span>}
               </Button>

@@ -90,6 +90,23 @@ export function versionPrice(card, key) {
 }
 export const moneyOf = (p) => (p ? formatMoney(p.value, p.unit) : "");
 
+// Price Compare: one card's numbers from each shop, for its version (as the price tabs show them: the version's own
+// prices, or the card's when the version is one TCGdex has no type for). Missing numbers are null.
+//   { tcg: { market, low, unit, kind } | null, cm: { trend, avg30, low, unit } | null }
+const numOr = (...v) => v.find(isNum) ?? null;
+export function shopPrices(card, version) {
+  if (!card) return { tcg: null, cm: null };
+  const p = (version && versionPricing(card, version)) || readPricing(card.pricing);
+  const t = p.tcgplayer?.variants[0];
+  const c = p.cardmarket ? p.cardmarket.normal || p.cardmarket.holo : null;
+  const tMarket = t && numOr(t.market, t.mid);
+  const cTrend = c && numOr(c.trend, c.avg);
+  return {
+    tcg: tMarket ? { market: tMarket, low: numOr(t.low), unit: p.tcgplayer.unit, kind: t.name } : null,
+    cm: cTrend ? { trend: cTrend, avg30: numOr(c.avg30), low: numOr(c.low), unit: p.cardmarket.unit } : null,
+  };
+}
+
 // A card's prices and info from TCGdex (cardstore.js: kept on this device, asked again when old)
 const shape = (c) =>
   c
