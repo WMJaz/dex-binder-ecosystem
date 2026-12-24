@@ -9,6 +9,7 @@ export const RELEASES = [
       "New coloured icons in the menu, built on the Dex-Binder logo: a trainer behind it for My Binder, its light on a card for My Dex, a magnifying glass for Advance Finder, a scale of two cards for Price Compare, and a slab for the Slab Label Maker",
       "Coloured icons for Backup, Dark mode, Currency, What works offline, Release notes and Install too",
       "An empty binder shows the binder from the loading animation on its cover, open on its first page",
+      "An empty My Dex shows the new My Dex icon",
     ],
   },
   {

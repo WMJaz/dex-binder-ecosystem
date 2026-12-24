@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { BookOpen, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { DexMenuIcon } from "./menuIcons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -333,7 +334,7 @@ export default function MyDex({ collection, query = "", filters, open, setOpen, 
       </div>
       {!sets.length && (
         <Card className="items-center gap-2 px-4 text-center text-sm text-muted-foreground" data-tour="dex-sets">
-          <BookOpen className="size-8" />
+          <DexMenuIcon className="size-20" />
           <p>Your Dex fills itself. Tap “Find card” below (or “Add to my collection” on a label): each card shows up here under its set.</p>
         </Card>
       )}
