@@ -17,25 +17,57 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // ---- Order of the sets: newest release first. Dates come from TCGdex once per set (cards.js); until a set's date
 // is known, and for cards typed by hand, sets go after the dated ones, the most recently added first.
+// Also gives each set's date line for the list: dateLine(g) → { state, date } as on the set page (useSetDate).
 function useSetOrder(sets) {
   const [dates, setDates] = useState(savedSetDates);
+  const [asked, setAsked] = useState({ keys: [], missed: [] }); // sets asked for so far, and those TCGdex couldn't be reached for
+  const online = useOnline();
   const want = sets.filter((g) => g.setId && !dates[`${g.lang}:${g.setId}`]).map((g) => g.key).join("|");
   useEffect(() => {
-    if (!want) return;
+    if (!want || !online) return;
     let live = true;
-    loadSetDates(sets).then((all) => live && setDates(all));
+    const missed = [];
+    const keys = sets.filter((g) => g.setId).map((g) => `${g.lang}:${g.setId}`);
+    loadSetDates(sets, missed).then((all) => {
+      if (!live) return;
+      setDates(all);
+      setAsked({ keys, missed });
+    });
     return () => {
       live = false;
     };
-  }, [want]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [want, online]); // eslint-disable-line react-hooks/exhaustive-deps
   const dateOf = (g) => (g.setId ? dates[`${g.lang}:${g.setId}`] || "" : "");
-  return [...sets].sort((a, b) => {
+  const dateLine = (g) => {
+    const date = dateOf(g);
+    if (!g.setId) return { state: "none", date };
+    if (date) return { state: "ok", date };
+    if (!online || asked.missed.includes(`${g.lang}:${g.setId}`)) return { state: "offline", date };
+    return { state: asked.keys.includes(`${g.lang}:${g.setId}`) ? "unknown" : "loading", date };
+  };
+  const ordered = [...sets].sort((a, b) => {
     const da = dateOf(a);
     const db = dateOf(b);
     if (da && db) return da === db ? a.name.localeCompare(b.name) : db.localeCompare(da);
     if (da || db) return da ? -1 : 1;
     return b.last - a.last;
   });
+  return [ordered, dateLine];
+}
+
+// Whether the phone is online, kept up to date
+function useOnline() {
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const on = () => setOnline(navigator.onLine);
+    addEventListener("online", on);
+    addEventListener("offline", on);
+    return () => {
+      removeEventListener("online", on);
+      removeEventListener("offline", on);
+    };
+  }, []);
+  return online;
 }
 
 // The list under era headings: eras in the order of their newest set (the list is already newest first), the
@@ -59,17 +91,11 @@ const SHOW = [["all", "All"], ["have", "Have"], ["missing", "Missing"]];
 function useSetDate(group) {
   const key = `${group.lang}:${group.setId}`;
   const [date, setDate] = useState(() => (group.setId ? savedSetDates()[key] || "" : ""));
-  const [online, setOnline] = useState(() => navigator.onLine);
+  const isOnline = useOnline();
+  const [failed, setFailed] = useState(false); // TCGdex couldn't be reached: as offline until the phone comes back online
+  const online = isOnline && !failed;
+  useEffect(() => setFailed(false), [isOnline]);
   const [unknown, setUnknown] = useState(false);
-  useEffect(() => {
-    const on = () => setOnline(navigator.onLine);
-    addEventListener("online", on);
-    addEventListener("offline", on);
-    return () => {
-      removeEventListener("online", on);
-      removeEventListener("offline", on);
-    };
-  }, []);
   useEffect(() => {
     if (!group.setId || date || !online) return;
     let live = true;
@@ -79,7 +105,7 @@ function useSetDate(group) {
         if (d) setDate(d);
         else setUnknown(true);
       },
-      () => live && setOnline(false), // couldn't reach TCGdex: same as offline, tried again when back online
+      () => live && setFailed(true),
     );
     return () => {
       live = false;
@@ -105,6 +131,18 @@ function SetDate({ group }) {
       <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />
       {text}
     </p>
+  );
+}
+
+// The set list's date line: the full date, or a short note while it isn't known
+function ListDate({ state, date }) {
+  if (state === "none") return null;
+  const text = { ok: date && longDate(date), offline: "Date shows when online", loading: "Getting date…", unknown: "Date not known" }[state];
+  return (
+    <span className={cn("-mt-0.5 flex items-center gap-1 text-xs text-muted-foreground", state !== "ok" && "italic")} data-list-date={state}>
+      <CalendarDays className="size-3 shrink-0" aria-hidden="true" />
+      {text}
+    </span>
   );
 }
 
@@ -267,7 +305,7 @@ function SetLoading({ count }) {
 
 // filters: the Sort and filter choices (SortFilter.jsx)
 export default function MyDex({ collection, query = "", filters, open, setOpen, onOpenCard, onOpenMissing }) {
-  const sets = useSetOrder(dexSets(collection.cards));
+  const [sets, dateLine] = useSetOrder(dexSets(collection.cards));
   const shown = filters ? sortSets(filterSets(sets, filters), filters.sort) : sets;
   const filtering = filters && (filters.lang || filters.progress);
   const group = sets.find((g) => g.key === open);
@@ -318,6 +356,7 @@ export default function MyDex({ collection, query = "", filters, open, setOpen, 
                         {g.total ? `${g.have}/${g.total}` : plural(g.have, "card")}
                       </span>
                     </span>
+                    <ListDate {...dateLine(g)} />
                     {g.total > 0 && <Progress have={g.have} total={g.total} />}
                   </span>
                   <ChevronRight className="size-5 shrink-0 text-muted-foreground" />

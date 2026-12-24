@@ -13,7 +13,7 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   - Sharing a binder: a view-only link (the binder travels inside the link after `#view=`, a snapshot; no server),
     a QR code for it, and pictures to post (`pictures.js`, drawn in the browser)
   - My Dex: sets newest first under era headings, with sort and filter, and All / Have / Missing inside a set,
-    and an optional master set count (versions); each set's page shows its full release date (kept on the device
+    and an optional master set count (versions); the set list and each set's page show its full release date (kept on the device
     once fetched, so it shows offline too)
   - Card versions (`versions.js`, `VersionPicker.jsx`): each card you have can be a version (Normal, Holo, Reverse holo,
     stamped, jumbo… from TCGdex's list, extra ones like Prize Pack, or typed), each its own entry with its own

@@ -227,7 +227,8 @@ function rememberSetDate(lang,setId,date){
   if(!setId||savedSetDates()[lang+":"+setId]===date)return;
   try{localStorage.setItem(DATES,JSON.stringify({...savedSetDates(),[lang+":"+setId]:date}))}catch{/* not kept */}
 }
-export async function loadSetDates(groups){
+// missed (optional): gets the keys TCGdex couldn't be reached for, so a page can tell "offline" from "no date"
+export async function loadSetDates(groups,missed){
   const want=groups.filter(g=>g.setId&&!savedSetDates()[g.lang+":"+g.setId]);
   if(!want.length)return savedSetDates();
   const found={},eras={};
@@ -235,7 +236,7 @@ export async function loadSetDates(groups){
     await Promise.all(want.slice(i,i+4).map(g=>getSet(g.setId,g.lang).then(s=>{
       if(/^\d{4}-\d{2}-\d{2}/.test(s.releaseDate||""))found[g.lang+":"+g.setId]=s.releaseDate.slice(0,10);
       if(g.lang==="en"&&s.serie?.name)eras[g.lang+":"+g.setId]=String(s.serie.name);
-    }).catch(()=>{})));
+    }).catch(()=>{missed?.push(g.lang+":"+g.setId)})));
   }
   const all={...savedSetDates(),...found};
   try{localStorage.setItem(DATES,JSON.stringify(all));localStorage.setItem(ERAS,JSON.stringify({...savedSetEras(),...eras}))}catch{}

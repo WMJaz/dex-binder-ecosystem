@@ -2,6 +2,15 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.8.7",
+    date: "2026-12-24",
+    title: "Dates on the set list",
+    notes: [
+      "My Dex: the list of sets shows each set's release date under its name",
+      "Offline and not fetched yet, it says the date shows when online",
+    ],
+  },
+  {
     version: "1.8.6",
     date: "2026-12-24",
     title: "Set release dates",
