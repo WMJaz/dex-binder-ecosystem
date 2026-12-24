@@ -88,11 +88,16 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   closest cards' real pictures are compared detail by detail. A number or name read also brings in the cards printed
   with it, since gold and other full-foil cards look nearly alike to the picture match). When no number is found, the
   number strips are read a second time with local contrast at double size (faint print beside glare); that try
-  counts only numbers read with their slash. A name read
-  without its first letter ("ugia") counts only when no name was read whole
+  counts only numbers read with their slash. Still none that a real card has: a third time in black and white
+  (adaptive threshold, double size), which reads the slanted numbers of older cards ("28/124★"); it keeps only
+  numbers a real card has. A number can't start inside a longer one ("2012 / 28" is not 12 of 28). A name read
+  without its first letter ("ugia") counts only when no name was read whole. Not sure, with a name read: every card
+  of that name is listed (up to 16), and Find card offers "See every Milotic card", a search of every set
+  (also cards with no TCGdex picture, which the scanner can't know)
 - `tools/scan-index.mjs` and `.github/workflows/scan-index.yml` keep `docs/scan/` up to date: after each weekly Finder
-  database update (and when the tool changes) they add cards that are missing and now have a TCGdex picture (sets
-  released since the oldest set in the list). Cards already in the list keep their numbers. It first remakes the
+  database update (and when the tool changes) they add cards that are missing and now have a TCGdex picture (every
+  English set from Base Set on, about 22,900 cards with the Japanese ones; Japanese sets released since the oldest
+  Japanese set in the list). The list is about 10 MB, downloaded once. Cards already in the list keep their numbers. It first remakes the
   numbers of 20 kept cards and goes on only if they match (0.95 or more; low.webp, q8, lanczos3 gave 0.991).
   `docs/scan/build.json` says what the last run that changed something checked, added and could not add (no
   picture yet: tried again next run; a week with nothing new writes nothing, so makes no commit); `docs/scan/version.json` names the list, so phones download a new list once and drop the old one.

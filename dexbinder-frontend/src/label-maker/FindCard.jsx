@@ -21,6 +21,15 @@ import Lightbox from "./Lightbox";
 import { chartingFix, setChartingFix, versionLink } from "./pricecharting";
 
 const OFFLINE = "The card search did not answer. Check your internet, or paste the link below.";
+// The name read on a scanned card, as its matches show it ("Milotic" for Milotic ex and Milotic V too), for a search
+// of every card of that name: only when it was read (a match got the name's points), in the search's own language
+const MARKS = /\s+(ex|EX|GX|V|VMAX|VSTAR|V-UNION|LV\.X|BREAK|Prime|LEGEND|δ|Star|☆)$/;
+function nameOf(matches) {
+  const m = matches.find((x) => x.parts?.name > 0);
+  if (!m || m.lang !== "en") return "";
+  return String(m.name || "").replace(MARKS, "").trim();
+}
+
 // Find card before a card is picked: no card text to ask for
 const NO_CARD = {};
 // "Checked today", "Checked yesterday", "Checked Dec 3"
@@ -86,6 +95,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const [checkNote, setCheckNote] = useState(""); // its answer when nothing new turned up
   const [told, setTold] = useState([]); // new sets closed or shown in this window
   const [hits, setHits] = useState([]);
+  const [nameRead, setNameRead] = useState(""); // a not-sure scan's name read on the card: "See every Milotic card"
   const [addedSlots, setAddedSlots] = useState(() => new Set()); // several scanned cards: the tiles already added
   const [many, setMany] = useState(null); // several scanned cards: { results, open: the not-sure card shown, or null }
   const chosenSlot = useRef(null); // the tile of several scanned cards that is open
@@ -243,6 +253,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     const list = matches.map((m) => ({ id: m.id, lang: m.lang, name: m.name, en: m.en, localId: m.localId, image: m.image, setName: m.setName }));
     setMany(null);
     setHits(list);
+    setNameRead(clear ? "" : nameOf(matches));
     if (clear) {
       setMessage("Found it. Check that the page is your card, or go back to see other matches.");
       choose(list[0], list[0].lang);
@@ -259,6 +270,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const scannedMany = (results) => {
     const kept = results.filter((r) => r?.matches?.length);
     setMany({ results: kept, open: null });
+    setNameRead("");
     setHits(kept.map((r, slot) => tileOf(r.matches[0], slot)));
     setAddedSlots(new Set());
     const unsure = kept.filter((r) => !r.clear).length;
@@ -268,6 +280,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   // every scanned card again (from a not-sure card's matches, or after adding one)
   const allResults = (m = many, note = "") => {
     if (!m) return;
+    setNameRead("");
     setMany({ ...m, open: null });
     setHits(m.results.map((r, slot) => tileOf(r.matches[0], slot)));
     if (note) setMessage(note);
@@ -276,6 +289,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const tapTile = (c) => {
     const r = many && many.open === null && c.slot != null ? many.results[c.slot] : null;
     if (r && !r.clear) {
+      setNameRead(nameOf(r.matches));
       setMany({ ...many, open: c.slot });
       setHits(r.matches.map((m) => tileOf(m, c.slot)));
       setMessage(`Not sure which one this is. ${r.read ? `Number read on the card: ${r.read}.` : "The card number couldn't be read."} Pick your card from the closest matches.`);
@@ -284,8 +298,22 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     choose(c, c.lang || lang);
   };
 
+  // Not sure, but the name was read: every card of that name, from every set (online: also cards the scanner can't
+  // know, such as ones with no picture), in the search tab
+  const everyCard = () => {
+    const name = nameRead;
+    setScan(false);
+    setMany(null);
+    setNameRead("");
+    setText(name);
+    setSet("");
+    setRarity("");
+    search({ text: name, set: "", rarity: "" });
+  };
+
   const scanAgain = () => {
     pickNo.current++;
+    setNameRead("");
     setMany(null);
     setAddedSlots(new Set());
     setHits([]);
@@ -514,6 +542,11 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
               <Button type="button" variant="secondary" className="h-10" onClick={scanAgain}>
                 <Camera /> Scan another card
               </Button>
+              {nameRead && lang === "en" && !viewing && (
+                <Button type="button" variant="outline" className="h-10" onClick={everyCard}>
+                  <Search /> See every {nameRead} card
+                </Button>
+              )}
             </div>
           )}
           {viewing && (

@@ -239,6 +239,26 @@ async function prepare(onProgress) {
     }
   };
 
+  // a strip in black and white, each part against its own surroundings (adaptive threshold), twice the size: the
+  // slanted, bold numbers of older cards ("28/124★" on a Black & White card) come out where the other tries miss them
+  const blackWhite = (strip) => {
+    const src = cv.matFromImageData(strip.getContext("2d").getImageData(0, 0, strip.width, strip.height));
+    const gray = new cv.Mat(), big = new cv.Mat(), bw = new cv.Mat(), rgba = new cv.Mat();
+    try {
+      cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+      cv.resize(gray, big, new cv.Size(gray.cols * 2, gray.rows * 2), 0, 0, cv.INTER_CUBIC);
+      cv.adaptiveThreshold(big, bw, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY, 51, 15);
+      cv.cvtColor(bw, rgba, cv.COLOR_GRAY2RGBA);
+      const out = document.createElement("canvas");
+      out.width = rgba.cols;
+      out.height = rgba.rows;
+      out.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba.data), rgba.cols, rgba.rows), 0, 0);
+      return out;
+    } finally {
+      [src, gray, big, bw, rgba].forEach((m) => m.delete());
+    }
+  };
+
   // The collector numbers printed at the bottom of the card ("090/086"), read from a sharp, straightened copy.
   // Returns the text found, or "" when the number reader is not available.
   // info (optional, for the debug report): the strips it read, as pictures, and each strip's text
@@ -247,11 +267,12 @@ async function prepare(onProgress) {
     const card = straighten(source, sw, sh, quad, 630, 880);
     const parts = [];
     const strips = [];
-    const readStrip = async (strip, second = false) => {
+    // keep: what to keep of the text (the later tries keep less)
+    const readStrip = async (strip, keep = (t) => t) => {
       if (info) (info.strips ||= []).push(strip.toDataURL("image/jpeg", 0.8));
       try {
         const text = (await reader.recognize(strip)).data.text.replace(/\s+/g, " ").trim();
-        parts.push(second ? secondTryText(text) : text);
+        parts.push(keep(text));
       } catch {
         /* this strip could not be read */
       }
@@ -285,9 +306,21 @@ async function prepare(onProgress) {
       if (info) info.secondTry = true;
       for (const strip of strips) {
         try {
-          await readStrip(localContrast(strip), true);
+          await readStrip(localContrast(strip), secondTryText);
         } catch {
           /* no second try for this strip */
+        }
+      }
+    }
+    // still no number a real card has: a third try in black and white, keeping only numbers a real card has (this
+    // way also makes up numbers from specks: "597/730")
+    if (!cardsWithNumber(meta.cards, checkedNumbers(meta.cards, numbersIn(parts.join(" ")))).length) {
+      if (info) info.thirdTry = true;
+      for (const strip of strips) {
+        try {
+          await readStrip(blackWhite(strip), (t) => realNumbersText(t, meta.cards));
+        } catch {
+          /* no third try for this strip */
         }
       }
     }
@@ -573,13 +606,21 @@ export const numberText = (text, nums) => {
 // 1 could hide) are dropped, as the stronger contrast also turns specks into digits ("0867066844" is not 086/66)
 export const secondTryText = (text) => String(text || "").replace(/\d{5,}/g, " ").replace(/\s+/g, " ").trim();
 
+// The third try's text: only the numbers with a slash that a real card has (number and set size), as "028/124"
+export const realNumbersText = (text, rows) =>
+  numbersIn(text)
+    .pairs.filter(([a, b]) => b > 0 && rows.some((c) => c[7] === b && parseInt(String(c[5]).match(/\d+/)?.[0] ?? "-1", 10) === a))
+    .map(([a, b]) => `${String(a).padStart(3, "0")}/${String(b).padStart(3, "0")}`)
+    .join(" ");
+
 // Which card numbers does a text hold? "090/086" gives a number and a set size; lone numbers are weak hints.
 // loose: pairs that may hide in a run of digits whose slash was read as 7 or 1 ("0907086" is "090/086"); they only
 // count once a real card has that number and set size (scanner.numbers).
 export function numbersIn(text) {
   const pairs = [], weak = new Set(), loose = [];
   text = String(text || "");
-  for (const m of text.matchAll(/(\d{1,3})\s*\/\s*(\d{2,3})/g)) pairs.push([parseInt(m[1], 10), parseInt(m[2], 10)]);
+  // a number can't start inside a longer one ("2012 / 28" is a year, not 12 of 28)
+  for (const m of text.matchAll(/(?<!\d)(\d{1,3})\s*\/\s*(\d{2,3})/g)) pairs.push([parseInt(m[1], 10), parseInt(m[2], 10)]);
   for (const m of text.matchAll(/\d{1,3}/g)) weak.add(parseInt(m[0], 10));
   for (const m of text.matchAll(/\d{5,8}/g)) {
     const run = m[0];
@@ -703,7 +744,9 @@ export function makeVoter({ frames: window = 8, minFrames = 4, margin = 0.03 } =
       const need = opts.minFrames ?? (checked ? 3 : minFrames);
       const lead = checked ? 0.06 : margin;
       const clear = frames.length >= need && list.length > 1 && list[0].score - list[1].score >= lead;
-      return { list: list.slice(0, 8), clear };
+      // not sure, with a name read: every card of that name is a choice (the right one may be the 9th), up to 16
+      const named = !clear && names.size ? list.filter((m) => m.parts.name > 0).length : 0;
+      return { list: named > 1 ? list.filter((m, i) => i < 8 || m.parts.name > 0).slice(0, 16) : list.slice(0, 8), clear };
     },
   };
   return api;
