@@ -11,6 +11,7 @@ import { ScanTip } from "./ScanTip";
 import { codeFirst, withCode } from "./setcodes";
 import { CardTile, GrowingGrid } from "./Collection";
 import { Binder } from "./LoadingScreen";
+import { FinderMenuIcon } from "./menuIcons";
 import { TYPES as TYPE_COLORS } from "./SortFilter";
 import Scanner from "./Scanner";
 import { ScanReport } from "./ScanReport";
@@ -569,6 +570,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
 
           {res.state === "idle" && (
             <Card className="items-center gap-1 px-4 py-6 text-center text-sm text-muted-foreground">
+              <FinderMenuIcon className="mb-1 size-20" />
               <p className="font-bold text-foreground">Search every {what} card</p>
               <p>Type a name, or pick filters{wide ? " on the left" : " (the slider button)"}: type, stage, HP, rarity, set, illustrator and more.</p>
             </Card>
