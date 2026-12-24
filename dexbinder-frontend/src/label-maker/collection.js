@@ -60,7 +60,7 @@ function cleanWish(w) {
 // Whether a card you have answers a wish: the same card, and the wished version (or any, when the wish is for any)
 const answers = (card, wish) => sameCardAnyVersion(card, wish) && (!wish.version || (card.version || "") === wish.version);
 // The wishes no card you have answers yet
-export const openWishes = (wish, cards) => (wish || []).filter((w) => !cards.some((c) => answers(c, w)));
+const openWishes = (wish, cards) => (wish || []).filter((w) => !cards.some((c) => answers(c, w)));
 // The wish for this card (any version, or the version given), or undefined
 export const wishFor = (collection, card, version) =>
   (collection.wish || []).find((w) => sameCardAnyVersion(w, card) && (version === undefined || (w.version || "") === (version || "")));
@@ -182,7 +182,10 @@ export function setVersion(collection, id, version) {
   if (!entry || (entry.version || "") === key) return { collection, id };
   const changed = { ...entry, version: key, link: versionLink(entry.link, key) }; // reverse holo has its own page
   const twin = collection.cards.find((c) => c.id !== id && sameCard(c, changed));
-  if (!twin) return { collection: { ...collection, cards: collection.cards.map((c) => (c.id === id ? changed : c)) }, id };
+  if (!twin) {
+    const cards = collection.cards.map((c) => (c.id === id ? changed : c));
+    return { collection: { ...collection, cards, wish: openWishes(collection.wish, cards) }, id }; // now the wished version
+  }
   const joined = { ...twin, qty: Math.min(999, twin.qty + entry.qty), added: Math.min(twin.added, entry.added), img: twin.img || entry.img, link: twin.link || entry.link, ...((twin.fav || entry.fav) && { fav: true }) };
   return {
     collection: {

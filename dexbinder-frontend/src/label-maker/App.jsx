@@ -201,6 +201,7 @@ export default function App() {
   const [tour, setTour] = useState(null);
   // What's new: once after each update (a different version from the one this device saw last). A brand-new user
   // gets the welcome tour instead, so the current version counts as seen.
+  const [lastSeen] = useState(seenVersion); // the version this device saw before this visit
   const [whatsNew, setWhatsNew] = useState(() => {
     const seen = seenVersion();
     if (seen === appVersion) return false;
@@ -974,6 +975,7 @@ export default function App() {
       {offlineInfo && <OfflineInfo online={online} onClose={() => setOfflineInfo(false)} />}
       {whatsNew && newShown && !tour && (
         <WhatsNew
+          seen={lastSeen}
           onClose={closeWhatsNew}
           onAll={() => {
             closeWhatsNew();

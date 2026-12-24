@@ -2,6 +2,17 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.9.3",
+    date: "2026-12-25",
+    title: "Check-up fixes",
+    notes: [
+      "What’s new lists every update since your last visit, not only the newest",
+      "Changing a card to the version on your Wishlist takes it off the Wishlist right away",
+      "Searching All collection counts the Wishlist cards it finds",
+      "A binder you named Favorites or Wishlist before 1.9.0 can still be edited",
+    ],
+  },
+  {
     version: "1.9.2",
     date: "2026-12-24",
     title: "New menu icons",
@@ -273,6 +284,21 @@ export const RELEASES = [
 
 // "Dec 24, 2026"
 export const releaseDay = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+// "1.10.0" after "1.9.2": each part compared as a number
+const newer = (a, b) => {
+  const x = a.split(".").map(Number);
+  const y = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+};
+// What's new after an update: every version newer than the one this device saw last, newest first, so nothing is
+// missed when several updates came at once (none known: the newest only). { list: up to 5, more: how many left }
+export function newSince(seen, max = 5) {
+  const all = seen ? RELEASES.filter((r) => newer(r.version, seen)) : [];
+  const list = all.length ? all : RELEASES.slice(0, 1);
+  return { list: list.slice(0, max), more: Math.max(0, list.length - max) };
+}
 
 // Which version this device saw last: What's new shows once when it differs. A brand-new user is marked as seeing
 // the current one (they get the welcome tour instead).

@@ -97,7 +97,9 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
   const wishBinder = { id: WISH, name: WISH_NAME, fixed: true, wish: true, type: "collection", prices: {}, cards: [] };
   const shelf = [all, favs, wishBinder, ...binders];
   const binder = shelf.find((b) => b.id === open);
-  const taken = (name, except) => FIXED_NAMES.some((n) => norm(n) === norm(name)) || binders.some((b) => b.id !== except && norm(b.name) === norm(name));
+  // a binder of yours can't take a fixed binder's name, but one made before that name was fixed keeps it
+  const keeps = (name, except) => except && norm(binders.find((b) => b.id === except)?.name) === norm(name);
+  const taken = (name, except) => (FIXED_NAMES.some((n) => norm(n) === norm(name)) && !keeps(name, except)) || binders.some((b) => b.id !== except && norm(b.name) === norm(name));
 
   const newBinder = dialog === "new" && (
     <NameDialog
@@ -252,10 +254,12 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
           )}
         </div>
       )}
-      {query.trim() && list.length > 0 && <SearchCount shown={shown.length} total={list.length} query={query} onAll={() => setOpen(null)} />}
+      {query.trim() && list.length + wishedHere.length > 0 && (
+        <SearchCount shown={shown.length + wishedHere.length} total={list.length + (binder.id === ALL ? wishes.length : 0)} query={query} onAll={() => setOpen(null)} />
+      )}
       {!query.trim() && filtering && list.length > 0 && (
         <p className="text-sm text-muted-foreground" role="status">
-          {shown.length ? `${shown.length} of ${list.length} cards match your filters` : "No cards here match your filters."}
+          {tiles.length ? `${tiles.length} of ${list.length + (binder.id === ALL ? wishes.length : 0)} cards match your filters` : "No cards here match your filters."}
         </p>
       )}
 
