@@ -4,8 +4,12 @@ export const RELEASES = [
   {
     version: "1.9.2",
     date: "2026-12-24",
-    title: "Binder icons",
-    notes: ["My Binder has a ring binder icon in the menu, and an empty binder shows an open binder on its cover"],
+    title: "New menu icons",
+    notes: [
+      "New coloured icons in the menu, built on the Dex-Binder logo: a trainer behind it for My Binder, its light on a card for My Dex, a magnifying glass for Advance Finder, a scale of two cards for Price Compare, and a slab for the Slab Label Maker",
+      "Coloured icons for Backup, Dark mode, Currency, What works offline, Release notes and Install too",
+      "An empty binder shows an open binder on its cover",
+    ],
   },
   {
     version: "1.9.1",

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, ChevronLeft, CircleCheck, Coins, DatabaseBackup, MonitorSmartphone, Moon, Scale, ScrollText, Sun, Tag, WifiOff } from "lucide-react";
+import { ChevronLeft, CircleCheck } from "lucide-react";
 import { currencySign } from "./Currency";
 import { useCurrency } from "./rates";
 import { version } from "./version.json";
@@ -7,30 +7,18 @@ import { setScanDebug, useScanDebug } from "./scandebug";
 import { cn } from "cn";
 import { TrainerFooter } from "./Trainer";
 import { useBackLayer } from "./back";
-import { BinderIcon } from "./icons";
-
-// Advance Finder's icon: a little radar with a sweep and a ping (the app's own design)
-export function FinderIcon({ className }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={className} aria-hidden="true">
-      <circle cx="12" cy="12" r="9" />
-      <circle cx="12" cy="12" r="4.5" opacity=".5" />
-      <path d="M12 12 18.4 5.6" />
-      <circle cx="16" cy="9.2" r="1.7" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
+import { BackupMenuIcon, BinderMenuIcon, CoinsMenuIcon, CompareMenuIcon, DexMenuIcon, FinderMenuIcon, InstallMenuIcon, MoonMenuIcon, NotesMenuIcon, OfflineMenuIcon, SlabMenuIcon, SunMenuIcon } from "./menuIcons";
 
 // The app's pages and settings. The same list is the sidebar on a computer and the slide-out menu on a phone.
 export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, onCurrency, onOffline, onReleases, onInstall, installed, trainer, onTrainer }) {
   const { code } = useCurrency();
   const item = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold transition-colors hover:bg-muted";
   const pages = [
-    ["binder", "My Binder", BinderIcon, counts.binder],
-    ["dex", "My Dex", BookOpen, counts.dex],
-    ["finder", "Advance Finder", FinderIcon, ""],
-    ["compare", "Price Compare", Scale, counts.compare],
-    ["labels", "Slab Label Maker", Tag, counts.labels],
+    ["binder", "My Binder", BinderMenuIcon, counts.binder],
+    ["dex", "My Dex", DexMenuIcon, counts.dex],
+    ["finder", "Advance Finder", FinderMenuIcon, ""],
+    ["compare", "Price Compare", CompareMenuIcon, counts.compare],
+    ["labels", "Slab Label Maker", SlabMenuIcon, counts.labels],
   ];
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -45,7 +33,7 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
       <nav aria-label="Pages" className="space-y-0.5 px-2" data-tour="pages">
         {pages.map(([id, name, Icon, count]) => (
           <button key={id} type="button" data-tour={`nav-${id}`} aria-current={page === id ? "page" : undefined} onClick={() => onGo(id)} className={cn(item, page === id && "bg-primary/10 text-primary hover:bg-primary/15")}>
-            <Icon className="size-5 shrink-0" />
+            <Icon className="size-7 shrink-0" />
             <span className="flex-1">{name}</span>
             <span className={cn("text-xs tabular-nums", page === id ? "text-primary" : "text-muted-foreground")}>{count}</span>
           </button>
@@ -54,25 +42,25 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
       <div className="mx-4 my-3 border-t" />
       <div className="space-y-0.5 px-2 pb-4" data-tour="tools">
         <button type="button" onClick={onBackup} className={item}>
-          <DatabaseBackup className="size-5 shrink-0" />
+          <BackupMenuIcon className="size-6 shrink-0" />
           <span className="flex-1">Backup</span>
           {remind && <span className="size-2.5 rounded-full bg-destructive" aria-label="Not backed up" />}
         </button>
         <button type="button" onClick={onTheme} className={item}>
-          {dark ? <Sun className="size-5 shrink-0" /> : <Moon className="size-5 shrink-0" />}
+          {dark ? <SunMenuIcon className="size-6 shrink-0" /> : <MoonMenuIcon className="size-6 shrink-0" />}
           <span className="flex-1">{dark ? "Light mode" : "Dark mode"}</span>
         </button>
         <button type="button" onClick={onCurrency} className={item} aria-label={`Currency: ${code || "Default"}`}>
-          <Coins className="size-5 shrink-0" />
+          <CoinsMenuIcon className="size-6 shrink-0" />
           <span className="flex-1">Currency</span>
           <span className={cn("text-xs tabular-nums", code ? "font-bold text-primary" : "text-muted-foreground")}>{code ? `${currencySign(code)} ${code}` : "Default"}</span>
         </button>
         <button type="button" onClick={onOffline} className={item}>
-          <WifiOff className="size-5 shrink-0" />
+          <OfflineMenuIcon className="size-6 shrink-0" />
           <span className="flex-1">What works offline?</span>
         </button>
         <button type="button" onClick={onReleases} className={item}>
-          <ScrollText className="size-5 shrink-0" />
+          <NotesMenuIcon className="size-6 shrink-0" />
           <span className="flex-1">Release notes</span>
           <span className="text-xs text-muted-foreground tabular-nums">V {version}</span>
         </button>
@@ -84,7 +72,7 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
           </button>
         ) : (
           <button type="button" onClick={onInstall} className={cn(item, "text-primary")}>
-            <MonitorSmartphone className="size-5 shrink-0" />
+            <InstallMenuIcon className="size-6 shrink-0" />
             <span className="flex-1">Install Dex-Binder</span>
           </button>
         )}

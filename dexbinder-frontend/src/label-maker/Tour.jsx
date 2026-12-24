@@ -1,9 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { BookOpen, Coins, DatabaseBackup, MonitorSmartphone, Moon, Scale, ScrollText, Tag, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FinderIcon } from "./SideMenu";
-import { BinderIcon } from "./icons";
+import { BackupMenuIcon, BinderMenuIcon, CoinsMenuIcon, CompareMenuIcon, DexMenuIcon, FinderMenuIcon, InstallMenuIcon, MoonMenuIcon, NotesMenuIcon, OfflineMenuIcon, SlabMenuIcon } from "./menuIcons";
 import { useBackLayer } from "./back";
 
 // The guided tour: the screen dims, one part of the app lights up with a short tip beside it.
@@ -34,19 +32,19 @@ export function saveTourSeen(seen) {
 
 const NAMES = { binder: "My Binder", dex: "My Dex", finder: "Advance Finder", compare: "Price Compare", labels: "Slab Label Maker" };
 const PAGES = [
-  [BinderIcon, "My Binder", "your cards in binders"],
-  [BookOpen, "My Dex", "every set, and what's missing"],
-  [FinderIcon, "Advance Finder", "search any card"],
-  [Scale, "Price Compare", "prices of up to 5 cards"],
-  [Tag, "Slab Label Maker", "print slab labels"],
+  [BinderMenuIcon, "My Binder", "your cards in binders"],
+  [DexMenuIcon, "My Dex", "every set, and what's missing"],
+  [FinderMenuIcon, "Advance Finder", "search any card"],
+  [CompareMenuIcon, "Price Compare", "prices of up to 5 cards"],
+  [SlabMenuIcon, "Slab Label Maker", "print slab labels"],
 ];
 const OTHERS = [
-  [DatabaseBackup, "Backup", "save your cards to a file"],
-  [Moon, "Dark mode", "easier on the eyes"],
-  [Coins, "Currency", "see prices in your money"],
-  [WifiOff, "What works offline?", "a quick guide"],
-  [ScrollText, "Release notes", "what each update brought"],
-  [MonitorSmartphone, "Install", "add it to your home screen"],
+  [BackupMenuIcon, "Backup", "save your cards to a file"],
+  [MoonMenuIcon, "Dark mode", "easier on the eyes"],
+  [CoinsMenuIcon, "Currency", "see prices in your money"],
+  [OfflineMenuIcon, "What works offline?", "a quick guide"],
+  [NotesMenuIcon, "Release notes", "what each update brought"],
+  [InstallMenuIcon, "Install", "add it to your home screen"],
 ];
 
 // Each page's tips. "at" is the data-tour name of the part that lights up; a part that isn't on screen is left out.
@@ -286,7 +284,7 @@ export function Tour({ steps: all, onDone }) {
               <ul className="mt-2 space-y-1.5">
                 {step.list.map(([Icon, name, what]) => (
                   <li key={name} className="flex gap-2">
-                    <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
+                    <Icon className="size-6 shrink-0" />
                     <span><b className="font-bold text-foreground">{name}</b>: {what}</span>
                   </li>
                 ))}
