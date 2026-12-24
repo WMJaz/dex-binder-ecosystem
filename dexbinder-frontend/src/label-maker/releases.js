@@ -2,6 +2,18 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.8.1",
+    date: "2026-12-24",
+    title: "Price Compare: PriceCharting preview",
+    notes: [
+      "Preview shows a card's PriceCharting page inside its window",
+      "A page loads once and stays: close, Next, Back or Edit list don't reload it",
+      "Each page keeps its own Convert strip",
+      "View details opens the card's full details",
+      "Tap a card picture to see it big",
+    ],
+  },
+  {
     version: "1.8.0",
     date: "2026-12-24",
     title: "Older cards in the scanner",

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookmarkCheck, Camera, ChevronLeft, ChevronRight, ExternalLink, Loader2, Plus, RefreshCw, Scale, Search, Trash2, X } from "lucide-react";
+import { BookmarkCheck, Camera, ChevronLeft, ChevronRight, Eye, Info, Loader2, Plus, RefreshCw, Scale, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,9 @@ import { getCard } from "./cardstore";
 import { formatMoney, rateDay, refreshRates, useCurrency } from "./rates";
 import { matchCard } from "./collection";
 import { MAX, fromCollection, inList } from "./compare";
+import Lightbox from "./Lightbox";
+import { PricePage } from "./PricePage";
+import { useBackLayer } from "./back";
 
 // Price Compare: up to five cards, side by side. The list is filled like the Slab Label Maker's: Find card, Scan, or
 // cards from your collection. Compare shows them ranked by price (phone) or as columns (computer), with TCGplayer's
@@ -60,13 +63,18 @@ function usePrices(list, online, again) {
 }
 
 // ---- The list (before comparing)
-export default function ComparePage({ list, collection, online, wide, onFind, onAddMany, onRemove, onClear }) {
+// onDetails(entry): the card's own details window (App: yours, or "Not in your collection")
+export default function ComparePage({ list, collection, online, wide, onFind, onAddMany, onRemove, onClear, onDetails }) {
   const [comparing, setComparing] = useState(false);
+  const [started, setStarted] = useState(false); // Compare was pressed: its screen stays (hidden) while the list is edited
   const [picking, setPicking] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [shot, setShot] = useState(null); // the card whose picture is shown big
   const free = MAX - list.length;
-
-  if (comparing && list.length >= 2) return <CompareView list={list} online={online} wide={wide} onBack={() => setComparing(false)} />;
+  const canCompare = list.length >= 2;
+  // the compare screen is made again when the list changes, so its PriceCharting pages load only for this list
+  const listKey = list.map((e) => e.id).join("|");
+  const showing = comparing && canCompare;
 
   const addButtons = (
     <div className="space-y-2">
@@ -86,7 +94,13 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
   );
 
   return (
-    <div className="mx-auto max-w-xl space-y-3">
+    <>
+    {started && canCompare && (
+      <div hidden={!showing}>
+        <CompareView key={listKey} list={list} online={online} wide={wide} onBack={() => setComparing(false)} onDetails={onDetails} onShot={setShot} />
+      </div>
+    )}
+    <div className="mx-auto max-w-xl space-y-3" hidden={showing}>
       {!list.length ? (
         <div className="space-y-4 rounded-xl border bg-card p-4">
           <div className="flex flex-col items-center gap-3 py-5 text-center">
@@ -112,9 +126,7 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
           <ul className="divide-y rounded-xl border bg-card" data-tour="compare-list">
             {list.map((e) => (
               <li key={e.id} className="flex items-center gap-3 p-2.5">
-                <span className="relative block h-14 w-10 shrink-0 overflow-hidden rounded border bg-muted">
-                  <CardImage key={e.img} src={e.img} plain />
-                </span>
+                <Thumb e={e} onShot={setShot} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{e.name}</p>
                   <p className="truncate text-xs text-muted-foreground">{sub(e)}</p>
@@ -136,7 +148,10 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
               </li>
             ))}
           </ul>
-          <Button className="h-14 w-full text-base font-extrabold" disabled={list.length < 2} onClick={() => setComparing(true)} data-tour="compare-go">
+          <Button className="h-14 w-full text-base font-extrabold" disabled={list.length < 2} onClick={() => {
+              setComparing(true);
+              setStarted(true);
+            }} data-tour="compare-go">
             <Scale /> {list.length < 2 ? "Compare" : `Compare ${list.length} cards`}
           </Button>
           {list.length < 2 && <p className="-mt-1 text-center text-xs text-muted-foreground">Add one more card to compare.</p>}
@@ -169,6 +184,17 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
         </ConfirmDialog>
       )}
     </div>
+    {shot && <Lightbox src={shot.img} name={shot.name} caption={sub(shot)} onClose={() => setShot(null)} />}
+    </>
+  );
+}
+
+// A card's small picture; a tap shows it big (the same viewer as everywhere else)
+function Thumb({ e, onShot, className = "h-14 w-10" }) {
+  return (
+    <button type="button" onClick={() => onShot(e)} disabled={!e.img} aria-label={`See ${e.name}'s picture big`} className={cn("relative block shrink-0 overflow-hidden rounded border bg-muted disabled:cursor-default", className)}>
+      <CardImage key={e.img} src={e.img} plain />
+    </button>
   );
 }
 
@@ -247,12 +273,21 @@ function Money({ p, big, center }) {
   );
 }
 
-function CompareView({ list, online, wide, onBack }) {
+function CompareView({ list, online, wide, onBack, onDetails, onShot }) {
   const [again, setAgain] = useState(0);
   const got = usePrices(list, online, again);
   const money = useCompareMoney();
   const [shop, setShop] = useState("tcg");
-  const [open, setOpen] = useState(null); // the card whose details are open (its id)
+  // The card window: the card on it (its id, kept after closing) and whether it is open. It stays on the page once
+  // opened, only hidden, so the PriceCharting pages in it never load twice.
+  const [current, setCurrent] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [previewed, setPreviewed] = useState(() => new Set()); // cards whose PriceCharting page was asked for
+  const show = (id, preview = false) => {
+    setCurrent(id);
+    setOpen(true);
+    if (preview) setPreviewed((ids) => new Set(ids).add(id));
+  };
   useEffect(() => {
     refreshRates(false, true); // rates for comparing, also on Default (US dollars)
   }, []);
@@ -277,7 +312,7 @@ function CompareView({ list, online, wide, onBack }) {
   const failed = rows.some((r) => r.status === "error");
   const leftOut = shop === "low" && rows.some((r) => r.cm?.raw);
   const order = wide ? rows : ranked;
-  const at = order.findIndex((r) => r.e.id === open);
+  const at = order.findIndex((r) => r.e.id === current);
 
   const note = (
     <p className="text-xs text-muted-foreground">
@@ -304,7 +339,7 @@ function CompareView({ list, online, wide, onBack }) {
       </div>
 
       {wide ? (
-        <CompareTable rows={rows} money={money} onOpen={setOpen} />
+        <CompareTable rows={rows} money={money} onOpen={show} onShot={onShot} previewed={previewed} />
       ) : (
         <>
           <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Prices from" data-tour="compare-shops">
@@ -319,17 +354,16 @@ function CompareView({ list, online, wide, onBack }) {
               const p = priceOf(r);
               const tag = priced.length > 1 && p ? (r === priced[0] ? "highest" : r === priced[priced.length - 1] ? "lowest" : "") : "";
               return (
-                <li key={r.e.id}>
-                  <button type="button" onClick={() => setOpen(r.e.id)} className="flex w-full items-center gap-3 p-2.5 text-left" aria-label={`${r.e.name}: ${p ? formatMoney(p.amount, p.unit) : "no price"}. Open its prices`}>
-                    <span className="relative block h-14 w-10 shrink-0 overflow-hidden rounded border bg-muted">
-                      <CardImage key={r.e.img} src={r.e.img} plain />
-                    </span>
+                <li key={r.e.id} className="flex items-center gap-3 p-2.5">
+                  <Thumb e={r.e} onShot={onShot} />
+                  <button type="button" onClick={() => show(r.e.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`${r.e.name}: ${p ? formatMoney(p.amount, p.unit) : "no price"}. Open its prices`}>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
                         <span className="truncate text-sm font-bold">{r.e.name}</span>
                         {tag && (
                           <span className={cn("shrink-0 rounded px-1.5 text-[10px] font-bold", tag === "lowest" ? "bg-[#EAF3DE] text-[#27500A]" : "bg-[#FCEBEB] text-[#791F1F]")}>{tag}</span>
                         )}
+                        {previewed.has(r.e.id) && <LoadedTag />}
                       </span>
                       <span className="block truncate text-xs text-muted-foreground">
                         {[sub(r.e), shop === "low" && p ? p.site : ""].filter(Boolean).join(" · ")}
@@ -357,10 +391,27 @@ function CompareView({ list, online, wide, onBack }) {
       )}
       {note}
 
-      {at >= 0 && <CardPrices rows={order} at={at} money={money} online={online} onMove={(i) => setOpen(order[i].e.id)} onClose={() => setOpen(null)} />}
+      {at >= 0 && (
+        <CardWindow
+          open={open}
+          rows={order}
+          at={at}
+          money={money}
+          online={online}
+          previewed={previewed}
+          onPreview={(id) => setPreviewed((ids) => new Set(ids).add(id))}
+          onMove={(i) => setCurrent(order[i].e.id)}
+          onClose={() => setOpen(false)}
+          onDetails={onDetails}
+          onShot={onShot}
+        />
+      )}
     </div>
   );
 }
+
+// A card whose PriceCharting page is loaded and waiting in its window
+const LoadedTag = () => <span className="shrink-0 rounded bg-[#EAF3DE] px-1.5 text-[10px] font-bold text-[#27500A]">page loaded</span>;
 
 function statusText(r, online) {
   if (r.status === "none") return "No price";
@@ -370,7 +421,8 @@ function statusText(r, online) {
 }
 
 // ---- Computer: the cards as columns, every price as a row. The lowest of each row is green, the highest red.
-function CompareTable({ rows, money, onOpen }) {
+// onOpen(id, preview): the card window; preview also loads its PriceCharting page there
+function CompareTable({ rows, money, onOpen, onShot, previewed }) {
   const lines = [
     ["TCGplayer market", (r) => r.tcg],
     ["TCGplayer low", (r) => r.s.tcg && money.show(r.s.tcg.low, r.s.tcg.unit, "TCGplayer")],
@@ -386,14 +438,15 @@ function CompareTable({ rows, money, onOpen }) {
             <th className="w-40" />
             {rows.map((r) => (
               <th key={r.e.id} className="p-2 align-top font-normal">
-                <button type="button" onClick={() => onOpen(r.e.id)} className="mx-auto flex w-full max-w-36 flex-col items-center gap-1 text-center">
-                  <span className="relative block h-24 w-[4.3rem] overflow-hidden rounded border bg-muted">
-                    <CardImage key={r.e.img} src={r.e.img} plain />
-                  </span>
-                  <span className="line-clamp-2 text-sm font-bold">{r.e.name}</span>
-                  <span className="text-xs text-muted-foreground">{sub(r.e)}</span>
+                <div className="mx-auto flex w-full max-w-36 flex-col items-center gap-1 text-center">
+                  <Thumb e={r.e} onShot={onShot} className="h-24 w-[4.3rem]" />
+                  <button type="button" onClick={() => onOpen(r.e.id)} className="flex flex-col items-center gap-1 hover:underline" aria-label={`${r.e.name}: open its prices`}>
+                    <span className="line-clamp-2 text-sm font-bold">{r.e.name}</span>
+                    <span className="text-xs text-muted-foreground">{sub(r.e)}</span>
+                  </button>
                   {r.e.version && <VersionBadge version={r.e.version} />}
-                </button>
+                  {previewed.has(r.e.id) && <LoadedTag />}
+                </div>
               </th>
             ))}
             <th className="p-2 text-right align-bottom text-xs font-bold text-muted-foreground">Total</th>
@@ -441,9 +494,9 @@ function CompareTable({ rows, money, onOpen }) {
             {rows.map((r) => (
               <td key={r.e.id} className="p-2 text-center">
                 {r.e.link ? (
-                  <a href={r.e.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
-                    Open <ExternalLink className="size-3" />
-                  </a>
+                  <button type="button" onClick={() => onOpen(r.e.id, true)} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+                    <Eye className="size-3.5" /> Preview
+                  </button>
                 ) : (
                   <span className="text-xs text-muted-foreground">—</span>
                 )}
@@ -457,10 +510,33 @@ function CompareTable({ rows, money, onOpen }) {
   );
 }
 
-// ---- One card's every price. ‹ › and a swipe go to the next card in the same order as the list behind it.
-function CardPrices({ rows, at, money, online, onMove, onClose }) {
+// ---- The card window: one card's every price, its PriceCharting page on Preview, Back / Next (or a swipe) to the
+// next card in the order of the list behind it. Not a Dialog: it stays on the page when closed (hidden), and every
+// page loaded in it stays too, each in its own box (with its own currency strip), shown only with its card. A box
+// is made on its card's first Preview, so a card never previewed loads nothing.
+function CardWindow({ open, rows, at, money, online, previewed, onPreview, onMove, onClose, onDetails, onShot }) {
   const r = rows[at];
+  const box = useRef(null);
   const start = useRef(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useBackLayer(open); // the phone's Back closes it (back.js sends Escape)
+  useEffect(() => {
+    if (!open) return;
+    box.current?.focus({ preventScroll: true });
+    // Escape closes it, but not while a window opened from it is on top (the details, the big picture): that one
+    // closes first
+    const onKey = (e) => {
+      if (e.key !== "Escape" || document.querySelector('[role="dialog"][data-state="open"]')) return;
+      close.current();
+    };
+    // first (capture), before a window on top closes itself on the same key and no longer looks open
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [open]);
+  useEffect(() => {
+    if (open) box.current?.scrollTo({ top: 0 });
+  }, [at, open]);
   const go = (d) => {
     const i = at + d;
     if (i >= 0 && i < rows.length) onMove(i);
@@ -468,64 +544,91 @@ function CardPrices({ rows, at, money, online, onMove, onClose }) {
   const t = r.s.tcg;
   const c = r.s.cm;
   const lines = [
-      [`TCGplayer market${t?.kind ? ` · ${t.kind}` : ""}`, t && money.show(t.market, t.unit)],
-      ["TCGplayer low", t && money.show(t.low, t.unit)],
-      ["Cardmarket trend", c && money.show(c.trend, c.unit)],
-      ["Cardmarket 30-day avg", c && money.show(c.avg30, c.unit)],
+    [`TCGplayer market${t?.kind ? ` · ${t.kind}` : ""}`, t && money.show(t.market, t.unit)],
+    ["TCGplayer low", t && money.show(t.low, t.unit)],
+    ["Cardmarket trend", c && money.show(c.trend, c.unit)],
+    ["Cardmarket 30-day avg", c && money.show(c.avg30, c.unit)],
     ["Cardmarket lowest", c && money.show(c.low, c.unit)],
   ];
+  const seen = previewed.has(r.e.id);
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent
-        onOpenAutoFocus={(e) => e.preventDefault()}
-        className="max-h-[92dvh] gap-0 overflow-y-auto p-0 sm:max-w-md"
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-3" hidden={!open} onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div
+        ref={box}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${r.e.name}: prices`}
+        className="relative flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-xl border bg-background shadow-lg outline-none"
         onTouchStart={(e) => (start.current = e.touches[0].clientX)}
         onTouchEnd={(e) => {
           if (start.current == null) return;
           const dx = e.changedTouches[0].clientX - start.current;
           start.current = null;
-          if (Math.abs(dx) > 60) go(dx < 0 ? 1 : -1);
+          // a swipe on the page itself scrolls the page, not the cards
+          if (Math.abs(dx) > 60 && !e.target.closest?.("[data-page]")) go(dx < 0 ? 1 : -1);
         }}
       >
-        <div className="flex gap-3 p-4 pb-2">
-          <span className="relative block h-28 w-20 shrink-0 overflow-hidden rounded-md border bg-muted">
-            <CardImage key={r.e.img} src={r.e.img} name={r.e.name} number={r.e.number} />
-          </span>
-          <div className="min-w-0 pr-8">
-            <DialogTitle className="text-base font-extrabold">{r.e.name}</DialogTitle>
-            <DialogDescription className="text-xs">{sub(r.e)}</DialogDescription>
-            {r.e.version && <VersionBadge version={r.e.version} className="mt-1" />}
-          </div>
-        </div>
-        <div className="px-4">
-          {r.status !== "done" ? (
-            <p className="py-3 text-sm text-muted-foreground">
-              {r.status === "none" ? "This card isn't in the card database, so it has no shop prices." : statusText(r, online)}
-            </p>
-          ) : (
-            <dl className="divide-y">
-              {lines.map(([name, p]) => (
-                <div key={name} className="flex min-h-11 items-center justify-between gap-3 py-1.5">
-                  <dt className="text-sm">{name}</dt>
-                  <dd>{p ? <Money p={p} big /> : <span className="text-xs text-muted-foreground">No price</span>}</dd>
+        <button type="button" onClick={onClose} aria-label="Close" className="absolute top-2 right-2 z-10 flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted">
+          <X className="size-5" />
+        </button>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div className="flex gap-3 p-4 pb-2">
+            <Thumb e={r.e} onShot={onShot} className="h-28 w-20 rounded-md" />
+            <div className="min-w-0 pr-8">
+              <h2 className="text-base font-extrabold">{r.e.name}</h2>
+              <p className="text-xs text-muted-foreground">{sub(r.e)}</p>
+              {r.e.version && <VersionBadge version={r.e.version} className="mt-1" />}
+              {r.e.cardId && (
+                <div className="mt-2">
+                  <Button variant="secondary" size="sm" className="h-9 font-bold" onClick={() => onDetails(r.e)}>
+                    <Info /> View details
+                  </Button>
                 </div>
-              ))}
-              <div className="flex min-h-11 items-center justify-between gap-3 py-1.5">
-                <dt className="text-sm">PriceCharting</dt>
-                <dd>
-                  {r.e.link ? (
-                    <a href={r.e.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-                      Open page <ExternalLink className="size-3.5" />
-                    </a>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">No page</span>
-                  )}
-                </dd>
+              )}
+            </div>
+          </div>
+          <div className="px-4">
+            {r.status !== "done" ? (
+              <p className="py-3 text-sm text-muted-foreground">
+                {r.status === "none" ? "This card isn't in the card database, so it has no shop prices." : statusText(r, online)}
+              </p>
+            ) : (
+              <dl className="divide-y">
+                {lines.map(([name, p]) => (
+                  <div key={name} className="flex min-h-11 items-center justify-between gap-3 py-1.5">
+                    <dt className="text-sm">{name}</dt>
+                    <dd>{p ? <Money p={p} big /> : <span className="text-xs text-muted-foreground">No price</span>}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            <div className="flex min-h-11 items-center justify-between gap-3 border-t py-1.5">
+              <span className="text-sm">PriceCharting</span>
+              {!r.e.link ? (
+                <span className="text-xs text-muted-foreground">No page</span>
+              ) : seen ? (
+                <span className="text-xs font-semibold text-muted-foreground">Shown below</span>
+              ) : (
+                <Button size="sm" className="h-9 font-bold" disabled={!online} onClick={() => onPreview(r.e.id)}>
+                  <Eye /> Preview
+                </Button>
+              )}
+            </div>
+            {r.e.link && !seen && !online && <p className="pb-2 text-xs text-muted-foreground">Preview needs internet.</p>}
+          </div>
+          {/* every page asked for, each kept in its own box; only this card's shows. In the order they were asked
+              for (not the list's, which changes with the shop): a box that moved would load its page again */}
+          {[...previewed].map((id) => {
+            const x = rows.find((y) => y.e.id === id);
+            return x?.e.link ? (
+              <div key={id} data-page hidden={id !== r.e.id} className="mx-4 mb-3 h-[60dvh] min-h-80 overflow-hidden rounded-lg border">
+                <PricePage url={x.e.link} />
               </div>
-            </dl>
-          )}
+            ) : null;
+          })}
         </div>
-        <div className="flex items-center justify-between gap-2 border-t p-2 pb-[max(.5rem,env(safe-area-inset-bottom))]">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t p-2 pb-[max(.5rem,env(safe-area-inset-bottom))]">
           <Button variant="ghost" className="h-11" disabled={at === 0} onClick={() => go(-1)} aria-label="Previous card">
             <ChevronLeft /> Back
           </Button>
@@ -536,7 +639,7 @@ function CardPrices({ rows, at, money, online, onMove, onClose }) {
             Next <ChevronRight />
           </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </div>
   );
 }

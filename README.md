@@ -36,7 +36,11 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     (TCGplayer market / Cardmarket trend / Lowest switch, bars, total; a card opens every shop's price, Back and Next
     or a swipe go to the next one) and shows them as columns on a computer (every price as a row, the lowest of a row
     green and the highest red, totals). Prices come from TCGdex (`shopPrices` in `MarketPrices.jsx`) in the picked
-    currency, or US dollars on Default with Cardmarket's euros converted. PriceCharting is a link
+    currency, or US dollars on Default with Cardmarket's euros converted. The card window (not a Dialog: it stays on
+    the page, hidden, once opened) has View details (the card's own window: yours, or Not in your collection) and
+    Preview, which loads the card's PriceCharting page below its prices. Each page asked for keeps its own box (and
+    currency strip) for as long as the compare screen lives: closing, Back / Next, another shop and Edit list don't
+    reload it; a changed list starts the compare screen afresh. Card pictures open the Lightbox
   - Currency (`rates.js`, `Currency.jsx`, side menu › Currency): TCGplayer and Cardmarket prices shown in the picked
     currency (PHP, USD, JPY, EUR, GBP, CAD, AUD, SGD, KRW, MXN), with the shop's own price small under it; the
     PriceCharting tab gets a strip with the US dollar rate. "Default" converts nothing. Prices typed in For Sale binders

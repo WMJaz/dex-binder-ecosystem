@@ -1,6 +1,6 @@
 // Price Compare: the cards picked to compare (up to MAX), saved in this browser (localStorage) so the list is still
 // there next time. Each entry is one version of one card; the same card can be in twice as two versions.
-//   [{ id, cardId, lang, name, set, number, setCount, img, link, version }]
+//   [{ id, cardId, setId, lang, name, set, number, setCount, img, link, version }]
 // Not part of backups: it is a working list, and every card in it can be found again.
 import { newId } from "./collection";
 import { cleanVersion } from "./versions";
@@ -13,6 +13,7 @@ function clean(e) {
   return {
     id: text(e.id) || newId(),
     cardId: text(e.cardId),
+    setId: text(e.setId),
     lang: e.lang === "ja" ? "ja" : "en",
     name: text(e.name),
     set: text(e.set),

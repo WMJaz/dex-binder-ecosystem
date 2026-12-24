@@ -573,6 +573,15 @@ export default function App() {
     return qty ? { qty, binders: collection.binders.filter((b) => b.cards.some((id) => ids.has(id))).map((b) => b.name) } : null;
   };
 
+  // A card of Price Compare opened in full (View details): your copy if you have it (that version first), else its
+  // "Not in your collection" window, as Advance Finder opens it
+  const openCompared = (e) => {
+    const same = (c) => c.cardId === e.cardId && c.lang === e.lang;
+    const mine = collection.cards.find((c) => same(c) && c.version === e.version) || collection.cards.find(same);
+    if (mine) return setCardOpen({ id: mine.id });
+    setMissingOpen({ base: { cardId: e.cardId, lang: e.lang, name: e.name, number: e.number, img: e.img, set: e.set, setId: e.setId, setCount: e.setCount } });
+  };
+
   // ---- Price Compare's list (compare.js): saved as it changes
   const changeCompare = (list) => {
     compareRef.current = list;
@@ -828,6 +837,7 @@ export default function App() {
               onAddMany={addCompare}
               onRemove={(id) => changeCompare(compareRef.current.filter((e) => e.id !== id))}
               onClear={() => changeCompare([])}
+              onDetails={openCompared}
             />
           ) : page === "finder" ? (
             <Finder
