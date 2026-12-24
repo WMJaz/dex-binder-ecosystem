@@ -22,7 +22,7 @@ function Cover({ cards }) {
   if (!shown.length) {
     return (
       <span className="flex aspect-[4/3] items-center justify-center rounded-md border border-dashed text-muted-foreground">
-        <OpenBinderIcon className="size-11" />
+        <OpenBinderIcon className="w-[62%]" />
       </span>
     );
   }

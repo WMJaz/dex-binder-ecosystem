@@ -1,14 +1,18 @@
-// The app's own binder icon, drawn like the Lucide ones (24 × 24, 2px rounded lines, the colour of the text)
+// An empty binder's cover on the shelf: the loading animation's binder at the moment it opens on its first page
+// (loading.css: the red cover, the page with its three holes and nine pockets, the first one holding a gold card)
+const POCKETS = [0, 1, 2].flatMap((row) => [0, 1, 2].map((col) => [83 + col * 19.6, 8 + row * 29.4]));
 
-// An empty binder's cover on the shelf: an open ring binder, a card pocket on each page and the rings in the middle
-// (shown big, so its lines are thinner)
 export function OpenBinderIcon({ className }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      <rect x="2" y="4" width="20" height="16" rx="2" />
-      <path d="M12 4v16M10.5 8h3M10.5 12h3M10.5 16h3" />
-      <rect x="4.5" y="7.5" width="4" height="9" rx="0.8" />
-      <rect x="15.5" y="7.5" width="4" height="9" rx="0.8" />
+    <svg viewBox="0 0 145 100" className={className} aria-hidden="true">
+      <rect x="0.5" y="0.5" width="72" height="99" rx="7" fill="#a32d2d" />
+      <rect x="73.2" y="1.2" width="70.6" height="97.6" rx="6.5" fill="#fcebeb" stroke="#a32d2d" strokeWidth="1.6" />
+      {[17.6, 50, 82.4].map((y) => (
+        <circle key={y} cx="77.8" cy={y} r="1.5" fill="#a32d2d" />
+      ))}
+      {POCKETS.map(([x, y], i) => (
+        <rect key={i} x={x} y={y} width="16.2" height="25.8" rx="1.8" fill={i === 0 ? "#fac775" : "#f7c1c1"} />
+      ))}
     </svg>
   );
 }
