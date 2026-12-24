@@ -2,6 +2,12 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.8.3",
+    date: "2026-12-24",
+    title: "Fix",
+    notes: ["PriceCharting tab: the chosen card's chip stays in view after switching tabs or Edit list"],
+  },
+  {
     version: "1.8.2",
     date: "2026-12-24",
     title: "PriceCharting tab in Price Compare",

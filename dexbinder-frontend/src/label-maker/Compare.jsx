@@ -99,7 +99,7 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
     <>
     {started && canCompare && (
       <div hidden={!showing}>
-        <CompareView key={listKey} list={list} online={online} wide={wide} onBack={() => setComparing(false)} onDetails={onDetails} onShot={setShot} />
+        <CompareView key={listKey} list={list} online={online} wide={wide} visible={showing} onBack={() => setComparing(false)} onDetails={onDetails} onShot={setShot} />
       </div>
     )}
     <div className="mx-auto max-w-xl space-y-3" hidden={showing}>
@@ -335,7 +335,7 @@ function Money({ p, big, center }) {
   );
 }
 
-function CompareView({ list, online, wide, onBack, onDetails, onShot }) {
+function CompareView({ list, online, wide, visible = true, onBack, onDetails, onShot }) {
   const [again, setAgain] = useState(0);
   const got = usePrices(list, online, again);
   const money = useCompareMoney();
@@ -419,7 +419,7 @@ function CompareView({ list, online, wide, onBack, onDetails, onShot }) {
             ))}
           </div>
           {shop === "pc" ? (
-            <PriceChartingTab rows={rows} row={pcRow} store={store} previewed={previewed} online={online} active={!(open && current === pcRow?.e.id)} onPick={setPcCard} />
+            <PriceChartingTab rows={rows} row={pcRow} store={store} previewed={previewed} online={online} visible={visible} active={!(open && current === pcRow?.e.id)} onPick={setPcCard} />
           ) : (
           <>
           <ul className="divide-y rounded-xl border bg-card">
@@ -489,12 +489,28 @@ function CompareView({ list, online, wide, onBack, onDetails, onShot }) {
 // ---- The PriceCharting tab: a chip per card on top (the list's order), the chosen card's page below. The page
 // loads as soon as its card is chosen; it is the same page as in the card's window. active: false while that
 // window shows the page instead.
-function PriceChartingTab({ rows, row, store, previewed, online, active, onPick }) {
+function PriceChartingTab({ rows, row, store, previewed, online, visible, active, onPick }) {
+  // the chosen card's chip is always in view: when the tab opens (it starts scrolled to the left), when the screen
+  // comes back from Edit list, and when another chip is tapped
+  const strip = useRef(null);
+  const shown = useRef(false);
+  const chosen = row?.e.id;
+  useLayoutEffect(() => {
+    const box = strip.current;
+    const chip = box?.querySelector('[aria-pressed="true"]');
+    if (!visible || !box || !chip) return;
+    const left = chip.offsetLeft - (box.clientWidth - chip.offsetWidth) / 2;
+    box.scrollTo({ left: Math.max(0, left), behavior: shown.current ? "smooth" : "instant" });
+    shown.current = true;
+  }, [chosen, visible]);
+  useEffect(() => {
+    if (!visible) shown.current = false;
+  }, [visible]);
   if (!row) return null;
   const has = previewed.has(row.e.id);
   return (
     <div className="space-y-2">
-      <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1" role="group" aria-label="Card on screen">
+      <div ref={strip} className="relative -mx-3 flex gap-2 overflow-x-auto px-3 pb-1" role="group" aria-label="Card on screen">
         {rows.map((r) => (
           <button
             key={r.e.id}
