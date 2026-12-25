@@ -148,6 +148,39 @@ function ListDate({ state, date }) {
 }
 
 // wished: the cards on your Wishlist ("en:sv08-217"), marked ♡ among the missing ones
+// "‹ All sets": where it always was, and once the page scrolls past it, held under the app's top bar on a solid
+// strip with a line under it, so it's always one tap away on a long set
+function StickyBack({ onBack }) {
+  const bar = useRef(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      const el = bar.current;
+      if (!el) return;
+      const head = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--head")) || 0;
+      setStuck(window.scrollY > 0 && el.getBoundingClientRect().top <= head + 0.5);
+    };
+    check();
+    addEventListener("scroll", check, { passive: true });
+    addEventListener("resize", check);
+    return () => {
+      removeEventListener("scroll", check);
+      removeEventListener("resize", check);
+    };
+  }, []);
+  return (
+    <div
+      ref={bar}
+      className={cn("sticky top-[var(--head,0px)] z-10 -mx-3 border-b px-3 transition-[background-color,box-shadow]", stuck ? "bg-card shadow-sm" : "border-transparent bg-background")}
+      data-stuck={stuck || undefined}
+    >
+      <Button variant="ghost" className="-ml-2.5 h-10 gap-1 px-2.5 font-semibold" onClick={onBack} aria-label="Back to all sets">
+        <ChevronLeft className="size-5" /> All sets
+      </Button>
+    </div>
+  );
+}
+
 function SetPage({ group, art, query, wished, onBack, onOpenCard, onOpenMissing }) {
   const [show, setShow] = useState("have"); // have: your cards; all: the whole set; missing: only the ones you lack
   const missing = show !== "have";
@@ -216,10 +249,9 @@ function SetPage({ group, art, query, wished, onBack, onOpenCard, onOpenMissing 
 
   return (
     <div className="space-y-3">
-      {/* Back to the list, then the set's "cover card": its logo, name, count and progress */}
-      <Button variant="ghost" className="-ml-2.5 h-10 gap-1 px-2.5 font-semibold" onClick={onBack} aria-label="Back to all sets">
-        <ChevronLeft className="size-5" /> All sets
-      </Button>
+      {/* Back to the list (it stays under the top bar while a long set scrolls), then the set's "cover card": its
+          logo, name, count and progress */}
+      <StickyBack onBack={onBack} />
       <Card className="gap-3 px-4 py-4 sm:mx-auto sm:w-full sm:max-w-xl">
         <SetArt key={group.key} art={art} name={group.name} setId={group.setId} big />
         <div className="flex items-baseline justify-between gap-3">

@@ -2,6 +2,12 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.9.5",
+    date: "2026-12-25",
+    title: "All sets stays in reach",
+    notes: ["My Dex: on a long set, “All sets” stays under the top bar as you scroll, so you can go back any time"],
+  },
+  {
     version: "1.9.4",
     date: "2026-12-25",
     title: "Dark mode fix",
