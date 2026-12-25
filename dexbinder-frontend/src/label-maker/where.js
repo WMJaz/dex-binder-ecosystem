@@ -22,7 +22,7 @@ export const WIKI_PAGE = "https://bulbapedia.bulbagarden.net/wiki/";
 export const KIND = { deck: 0, box: 1, promo: 2, prize: 3 };
 export const KIND_NAMES = ["Decks", "Boxes and collections", "Promos", "Prize Packs"];
 const WEEK = 7 * 24 * 60 * 60 * 1000;
-const INDEX = "where/index-v1"; // a new name when the way the list is read changes
+const INDEX = "where/index-v2"; // a new name when the way the list is read changes
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- Bulbapedia's API, from the browser (origin=* lets an app on another site read it). One request at a time,
@@ -56,7 +56,8 @@ async function texts(titles, size = 50) {
       const j = await wiki({ action: "query", prop: "revisions", rvprop: "content", rvslots: "main", redirects: "1", titles: titles.slice(i, i + size).join("|"), ...cont });
       for (const p of j.query?.pages || []) {
         const text = p.revisions?.[0]?.slots?.main?.content;
-        if (text != null && !out.has(p.title)) out.set(p.title, text);
+        // hidden notes for editors (<!-- … -->) are not part of the page
+        if (text != null && !out.has(p.title)) out.set(p.title, text.replace(/<!--[\s\S]*?(?:-->|$)/g, ""));
       }
       cont = j.continue?.rvcontinue ? j.continue : null;
     } while (cont);
@@ -172,7 +173,7 @@ export function firstDate(text) {
 }
 // Plain words from wikitext: links and templates to their shown text
 export function plain(text) {
-  let s = String(text || "");
+  let s = String(text || "").replace(/<!--[\s\S]*?(?:-->|$)/g, "");
   for (let n = 0; n < 4; n++) {
     s = s
       .replace(/\{\{TCGMerch\|([^{}]*)\}\}/g, (_, p) => {
@@ -217,7 +218,8 @@ export function versionText(note) {
     .replace(/^Standard Set Foil$/i, "Foil")
     .replace(/^Standard Set$/i, "Standard")
     .trim();
-  return s.length > 40 ? s.slice(0, 40).trim() : s;
+  const short = s.length > 40 ? s.slice(0, 40).trim() : s;
+  return short.charAt(0).toUpperCase() + short.slice(1); // "redacted Jumbo" → "Redacted Jumbo"
 }
 // What kind of product a name sounds like
 export function kindOf(name, fallback = KIND.box) {
