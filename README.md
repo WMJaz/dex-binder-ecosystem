@@ -39,6 +39,15 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     once, the first time the app opens on a new version (`dexSeenVersion`); a brand-new user gets the welcome tour
     instead. Side menu › Release notes lists every version from V 1.0.0
   - Versions: W.Y.Z. Z for small updates and fixes, Y for major changes and new modules, W for a big overhaul
+  - Where to find (`where.js`, `WhereToFind.jsx`): a tab in the card window and in Find card's details (second, after
+    Details; on a computer a tab on the left side). The card's booster packs (TCGdex), then every deck, box or
+    collection, promo and Prize Pack that held the same card in any version, newest first in each kind, each opening
+    its Bulbapedia page. The lists are read from Bulbapedia's API by the app itself, from the phone (Bulbapedia shows a
+    human check to servers such as GitHub's, so there is no GitHub job): its English merchandise pages, deck pages,
+    Prize Pack pages and Black Star Promos pages, about 15 requests the first time, then kept on the device
+    (IndexedDB) and read again in the background once a week. Cards match by set name and number; the same card is
+    the same name for Trainers and Energy, the same name and attacks for Pokémon (TCGdex). Bulbapedia is credited
+    under the list (CC BY-NC-SA); product names, kinds and dates only, no product photos.
   - Slab Label Maker labels (`LabelEditor.jsx`): Find card fills a label from the card database; the icon button beside it
     (`PickOneCard` in `Collection.jsx`, `labelFromCard` in `collection.js`) fills it from a card in your collection, offline too.
   - Price Compare (`Compare.jsx`, `compare.js`, side menu › Price Compare): a list of up to 5 cards, saved in this

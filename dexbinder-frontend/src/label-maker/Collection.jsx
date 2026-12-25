@@ -17,6 +17,7 @@ import { eraOf, rarityFromCode, rarityName, savedSetDates } from "./cards";
 import { SetLine } from "./SetArt";
 import { binderFilters, filterCards, sortCards } from "./SortFilter";
 import { PriceBox, TypePicker } from "./ForSale";
+import WhereToFind, { TabRow } from "./WhereToFind";
 import { cardLink } from "./label";
 import { chartingFix, chartingSearch, chartingSure, chartingURL, setChartingFix, versionLink } from "./pricecharting";
 import { useSetInfo } from "./cardstore";
@@ -461,18 +462,20 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
       )}
     </span>
   );
-  const [view, setView] = useState("details"); // phone: which tab is on screen
+  const [view, setView] = useState("details"); // phone: which tab is on screen (details | where | a price page)
+  const [side, setSide] = useState("details"); // computer: the left side's tab (details | where)
   const [market, setMarket] = useState("price"); // the price page on screen: price (PriceCharting) | tcg | cm
   // A page only loads once it is on screen: on a computer the right side always shows one, on a phone after its tab
   const [wide] = useState(() => window.matchMedia("(min-width: 640px)").matches);
   const [seen, setSeen] = useState(wide);
   const inside = binders.find((b) => b.id === binderId);
+  const MARKETS = [["price", "PriceCharting"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
+  const isPrice = MARKETS.some(([v]) => v === view);
   const show = (v) => {
     setView(v);
-    if (v !== "details") setMarket(v);
+    if (MARKETS.some(([m]) => m === v)) setMarket(v);
     if (v === "price") setSeen(true);
   };
-  const MARKETS = [["price", "PriceCharting"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
   const tabClass = (on) => cn("h-9 rounded-full px-1 text-[13px] font-semibold tracking-tight transition-colors", on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted");
 
   const locks = binders.filter((b) => b.locked && b.cards.includes(card.id)); // locked binders this card is in
@@ -545,7 +548,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
 
         <div className="flex min-h-0 flex-1 flex-col sm:grid sm:grid-cols-[300px_minmax(0,1fr)] sm:border-t">
           {/* Left: the card and what you do with it */}
-          <div className={cn("flex min-h-0 flex-col gap-3 px-4 pb-3 sm:overflow-y-auto sm:border-r sm:pt-4", view !== "details" ? "shrink-0" : "flex-1 overflow-y-auto")}>
+          <div className={cn("flex min-h-0 flex-col gap-3 px-4 pb-3 sm:overflow-y-auto sm:border-r sm:pt-4", isPrice ? "shrink-0" : "flex-1 overflow-y-auto")}>
             <div className="flex items-center gap-3 sm:flex-col sm:items-stretch">
               {card.img ? (
                 <button
@@ -581,18 +584,25 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
               )}
             </div>
 
-            {/* Phone only: switch between the details and the price pages, with a line under it on every tab */}
+            {/* Phone only: Details, Where to find and the price pages (full names; the row slides sideways) */}
             <div className="-mx-4 shrink-0 border-b px-4 pb-3 sm:hidden">
-              <div role="tablist" aria-label="Show" className="grid grid-cols-[0.8fr_1.25fr_1fr_1.05fr] gap-0.5 rounded-full border bg-card p-1">
-                {[["details", "Details"], ...MARKETS].map(([v, name]) => (
-                  <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => show(v)} className={tabClass(view === v)}>
-                    {name}
-                  </button>
-                ))}
-              </div>
+              <TabRow tabs={[["details", "Details"], ["where", "Where to find"], ...MARKETS]} value={view} onChange={show} />
+            </div>
+            {/* Computer only: the left side's two tabs */}
+            <div role="tablist" aria-label="Card" className="hidden grid-cols-2 gap-1 rounded-full border bg-card p-1 sm:grid">
+              {[["details", "Details"], ["where", "Where to find"]].map(([v, name]) => (
+                <button key={v} type="button" role="tab" aria-selected={side === v} onClick={() => setSide(v)} className={tabClass(side === v)}>
+                  {name}
+                </button>
+              ))}
             </div>
 
-            <div className={cn("space-y-4", view !== "details" && "max-sm:hidden")}>
+            {/* Where to find: the phone's second tab; on a computer the left side's second tab */}
+            <div className={cn(view !== "where" && "max-sm:hidden", side !== "where" && "sm:hidden")}>
+              {(view === "where" || side === "where") && <WhereToFind card={card} raw={cardInfo.raw} online={online} />}
+            </div>
+
+            <div className={cn("space-y-4", view !== "details" && "max-sm:hidden", side !== "details" && "sm:hidden")}>
               {note && (
                 <p className="flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-sm font-semibold text-primary" role="status">
                   <CircleCheck className="size-4 shrink-0" /> {note}
@@ -665,7 +675,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
           </div>
 
           {/* Right (phone: the price tabs): PriceCharting's page, or TCGplayer's or Cardmarket's prices */}
-          <div className={cn("min-h-0 flex-1 flex-col sm:flex", view !== "details" ? "flex" : "max-sm:hidden")}>
+          <div className={cn("min-h-0 flex-1 flex-col sm:flex", isPrice ? "flex" : "max-sm:hidden")}>
             {/* Computer only: switch between the price pages */}
             <div className="hidden shrink-0 border-b p-2 sm:block">
               <div role="tablist" aria-label="Prices" className="grid max-w-md grid-cols-3 gap-1 rounded-full border bg-card p-1">

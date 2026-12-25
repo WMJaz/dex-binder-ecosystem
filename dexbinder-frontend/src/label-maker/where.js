@@ -1,7 +1,8 @@
-// Builds the "Where to find" lists (docs/where/): which products (decks, boxes and collections, promos, Prize Packs)
-// held each English card, read from Bulbapedia through its official API (https://bulbapedia.bulbagarden.net/w/api.php).
-// Run by .github/workflows/where-db.yml once a week (node tools/where-db.mjs). Bulbapedia's text is CC BY-NC-SA: only
-// product names, kinds, dates and card lists are kept, and the app credits Bulbapedia under the list.
+// Where to find: which decks, boxes and collections, promos and Prize Packs held a card, read from Bulbapedia
+// (https://bulbapedia.bulbagarden.net, CC BY-NC-SA: only product names, kinds, dates and card lists are kept, and the
+// tab credits Bulbapedia). Bulbapedia shows a human check to servers like GitHub's, so the app reads it itself, from
+// the phone, through its API: once on first use (about 15 requests), then again in the background once a week. The
+// list is kept on this device (IndexedDB, cardstore.js), so the tab works offline after that.
 //
 // Sources (English products):
 //  - the "<Series> TCG Series merchandise" pages: one section per product, with its release date and its cards
@@ -9,55 +10,46 @@
 //  - the deck pages (Category:Theme Decks): each deck's full list
 //  - the Play! Pokémon Prize Pack pages: every card, foil or standard
 //  - the Black Star Promos pages: each promo and the product it came in
-// Cards are matched to TCGdex by set name and number (docs/finder/en.json, the Advance Finder database). A card's list
-// holds every product with the same card in any version (decided Dec 25): Trainers and Energy by name, Pokémon by name
-// and attacks (asked from TCGdex once per card, kept in tools/where-attacks.json).
-//
-// Files: docs/where/products.json { v, built, products: [[name, kind, date, page, order]] }, kind 0 decks, 1 boxes and
-// collections, 2 promos, 3 Prize Packs; date "YYYY-MM-DD" or ""; page = Bulbapedia page (and #section).
-// docs/where/en/<setId>.json { v, cards: { localId: [[product, version, viaSet, viaNumber], ...] } } (via: the print the
-// product held, when it is another print of the same card).
-// If Bulbapedia can't be read, or far fewer products are found than last time, nothing is written (the last good
-// lists stay).
-import { readFile, writeFile, mkdir, readdir, rm } from "node:fs/promises";
+// A card's list holds every product with the same card in any version (decided Dec 25): Trainers and Energy by name,
+// Pokémon by name and attacks. Older Trainers named without the character (TCGdex calls Ghetsis' and Cyrus' prints
+// both "Boss's Orders") show together: the known case agreed on.
+import { getCard, getKept } from "./cardstore";
+import { loadLists } from "./cards";
 
-const WIKI = process.env.BULBA_API || "https://bulbapedia.bulbagarden.net/w/api.php";
-const TCGDEX = process.env.TCGDEX_API || "https://api.tcgdex.net/v2/";
-const OUT = process.env.WHERE_OUT || "docs/where";
-const FINDER = process.env.FINDER_DB || "docs/finder/en.json";
-const CACHE = process.env.WHERE_CACHE || "tools/where-attacks.json";
-const UA = "dex-binder where-to-find (github.com/WMJaz/dex-binder-ecosystem)";
+const WIKI = "https://bulbapedia.bulbagarden.net/w/api.php";
+const TCGDEX = "https://api.tcgdex.net/v2/en/";
+export const WIKI_PAGE = "https://bulbapedia.bulbagarden.net/wiki/";
 export const KIND = { deck: 0, box: 1, promo: 2, prize: 3 };
-
+export const KIND_NAMES = ["Decks", "Boxes and collections", "Promos", "Prize Packs"];
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+const INDEX = "where/index-v1"; // a new name when the way the list is read changes
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// ---- Bulbapedia API: one request at a time, a short pause between them, retries when busy
+// ---- Bulbapedia's API, from the browser (origin=* lets an app on another site read it). One request at a time,
+// a short pause between them
 let last = 0;
 async function wiki(params) {
-  const url = `${WIKI}?${new URLSearchParams({ format: "json", formatversion: "2", maxlag: "5", ...params })}`;
+  const url = `${WIKI}?${new URLSearchParams({ format: "json", formatversion: "2", origin: "*", maxlag: "5", ...params })}`;
   for (let i = 0; ; i++) {
-    const wait = last + 400 - Date.now();
+    const wait = last + 300 - Date.now();
     if (wait > 0) await sleep(wait);
     last = Date.now();
     try {
-      const r = await fetch(url, { headers: { "user-agent": UA, "api-user-agent": UA } });
-      if (r.status === 429 || r.status === 503) throw Object.assign(new Error(`${r.status}`), { retry: +r.headers.get("retry-after") || 0 });
-      if (!r.ok) throw new Error(`${r.status} ${url}`);
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(`Bulbapedia ${r.status}`);
       const j = await r.json();
-      if (j.error?.code === "maxlag") throw Object.assign(new Error("maxlag"), { retry: 5 });
+      if (j.error?.code === "maxlag") throw new Error("maxlag");
       if (j.error) throw new Error(`${j.error.code}: ${j.error.info}`);
       return j;
     } catch (e) {
-      if (i >= 5) throw e;
-      await sleep(1000 * Math.max(e.retry || 0, 2 ** i));
+      if (i >= 2) throw e;
+      await sleep(1500 * 2 ** i);
     }
   }
 }
-// The text of pages, 50 a request; follows redirects. Map title -> wikitext
-async function texts(titles) {
+// The text of pages; big pages a few at a time (an answer has a size limit; what doesn't fit comes with "continue")
+async function texts(titles, size = 50) {
   const out = new Map();
-  // big pages a few at a time (an answer has a size limit; what doesn't fit comes with "continue")
-  const size = titles.some((t) => /merchandise/.test(t)) ? 4 : 50;
   for (let i = 0; i < titles.length; i += size) {
     let cont = {};
     do {
@@ -286,6 +278,7 @@ export function deckProduct(title, text) {
       if (c) c.version = versionText(v[1]);
     }
   }
+  for (const c of cards) c.open = !c.version;
   const name = plain((info && named(info, "title")) || title.replace(/\s*\(TCG\)$/, ""));
   return { name, kind: KIND.deck, date: firstDate(info ? named(info, "release") : "") || firstDate(text), page: title, cards };
 }
@@ -337,83 +330,36 @@ export function promoProducts(title, text) {
       for (const part of line.split(/\s+\/\s+/)) {
         const name = plain(part).replace(/\s*\(([^)]*)\)\s*$/, "").trim();
         if (!name || name.length > 90) continue;
-        out.push({ name, ref, version: stamp ? versionText(stamp[1]) : "", order: +String(pos[0] || "").replace(/\D/g, "") || 0 });
+        out.push({ name, ref, version: stamp ? versionText(stamp[1]) : "", order: +String(pos[0] || "").replace(/\D/g, "") || 0, page: title });
       }
     });
   }
   return out;
 }
 
-// ---- Matching to TCGdex (the Advance Finder database)
-const setKey = (name) =>
-  String(name)
+// ---- Matching to TCGdex cards: by set name and number
+export const setKey = (name) =>
+  String(name || "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
+    .replace(/(?<!black star) promos?$/, " black star promos") // Bulbapedia's "SVP Promo" is TCGdex's "SVP Black Star Promos"
     .replace(/&/g, "and")
     .replace(/[^a-z0-9]+/g, "");
 export const numberKey = (n) => String(n).trim().toUpperCase().replace(/^([A-Z]*)0+(?=\d)/, "$1");
-export function cardIndex(db) {
-  const sets = db.sets.map((s) => ({ id: s[0], name: s[1], cards: new Map(), digits: new Map(), rows: [] }));
-  const byName = new Map();
-  for (const s of sets) byName.set(setKey(s.name), s);
-  const dup = new Set();
-  for (const r of db.cards) {
-    const s = sets[r[0]];
-    s.rows.push(r);
-    s.cards.set(numberKey(r[1]), r);
-    const d = numberKey(String(r[1]).replace(/^[A-Za-z]+/, ""));
-    if (s.digits.has(d)) dup.add(`${s.id}|${d}`);
-    s.digits.set(d, r);
-  }
-  for (const k of dup) {
-    const [id, d] = k.split("|");
-    sets.find((s) => s.id === id).digits.delete(d);
-  }
-  // "SVP Promo" → "SVP Black Star Promos"
-  const setOf = (name) => byName.get(setKey(name)) || byName.get(setKey(String(name).replace(/ Promos?$/i, " Black Star Promos")));
-  const find = (setName, number) => {
-    const s = setOf(setName);
-    if (!s) return null;
-    const n = numberKey(number);
-    const hit = s.cards.get(n) || (/^\d+$/.test(n) ? s.digits.get(n) : null);
-    if (hit) return { set: s, row: hit };
-    // a Trainer Gallery, Galarian Gallery or Shiny Vault number: in the set's subset
-    const key = setKey(s.name);
-    for (const t of sets) if (t !== s && setKey(t.name).startsWith(key) && t.cards.has(n)) return { set: t, row: t.cards.get(n) };
-    return null;
-  };
-  return { sets, find, setOf };
+const refKey = (set, number) => `${setKey(set)}|${numberKey(number)}`;
+// The keys a TCGdex card can be listed under on Bulbapedia: its set and number; a Trainer Gallery, Galarian Gallery or
+// Shiny Vault card also under the main set ("Silver Tempest TG01"); a promo also by its number alone ("SWSH Promo 306")
+export function keysOf(setName, localId) {
+  const out = [refKey(setName, localId)];
+  const main = String(setName || "").replace(/ (Trainer Gallery|Galarian Gallery|Shiny Vault)$/i, "");
+  if (main !== setName) out.push(refKey(main, localId));
+  if (/Black Star Promos$/i.test(setName) && /^[A-Za-z]+\d/.test(localId)) out.push(refKey(setName, String(localId).replace(/^[A-Za-z]+/, "")));
+  return out;
 }
 
-// ---- Building
-async function readJson(path, fallback) {
-  try {
-    return JSON.parse(await readFile(path, "utf8"));
-  } catch {
-    return fallback;
-  }
-}
-async function tcgdex(path) {
-  for (let i = 0; ; i++) {
-    try {
-      const r = await fetch(`${TCGDEX}en/${path}`, { headers: { "user-agent": UA } });
-      if (r.status === 404) return null;
-      if (!r.ok) throw new Error(`${r.status} ${path}`);
-      return await r.json();
-    } catch (e) {
-      if (i >= 4) throw e;
-      await sleep(1000 * 2 ** i);
-    }
-  }
-}
-async function pool(items, size, job) {
-  let next = 0;
-  await Promise.all(Array.from({ length: size }, async () => {
-    while (next < items.length) await job(items[next++]);
-  }));
-}
-
+// Which page to open for a product: its own page, else its section of a merchandise page, else the promo list
+const pageRank = (p) => (!p.page ? 0 : productKey(p.page) === productKey(p.name) ? 3 : String(p.page).includes("#") ? 2 : 1);
 // Puts the products together: the same product from several pages becomes one, its cards joined
 export function joinProducts(list) {
   const byKey = new Map();
@@ -421,133 +367,130 @@ export function joinProducts(list) {
     const key = productKey(p.name);
     const had = byKey.get(key);
     if (!had) {
-      byKey.set(key, { ...p, cards: [...p.cards] });
+      byKey.set(key, { ...p, cards: p.cards.map((c) => ({ ...c })) });
       continue;
     }
     if (!had.date && p.date) had.date = p.date;
     if (p.kind === KIND.deck || p.kind === KIND.prize) had.kind = p.kind;
-    if (p.page && !String(p.page).includes("#") && String(had.page).includes("#")) had.page = p.page;
+    if (pageRank(p) > pageRank(had)) had.page = p.page;
     if (!had.order && p.order) had.order = p.order;
     for (const c of p.cards) {
-      const same = had.cards.find((x) => x.set === c.set && numberKey(x.number) === numberKey(c.number));
-      if (!same) had.cards.push(c);
-      else if (!same.version && c.version) same.version = c.version;
+      const same = had.cards.filter((x) => x.set === c.set && numberKey(x.number) === numberKey(c.number));
+      if (same.some((x) => x.version === c.version)) continue;
+      // a deck list card whose version wasn't said gets the one another page gives; a stamped kind (Jumbo, Staff)
+      // stays a kind of its own
+      const open = same.find((x) => x.open);
+      if (open && c.version) {
+        open.version = c.version;
+        open.open = false;
+      } else if (!(c.open && same.length)) had.cards.push({ ...c });
     }
   }
   return [...byKey.values()];
 }
 
-export async function build() {
-  const db = JSON.parse(await readFile(FINDER, "utf8"));
-  const index = cardIndex(db);
-  const before = await readJson(`${OUT}/products.json`, null);
-
-  // 1. Merchandise pages (English series only)
+// ---- The list: read from Bulbapedia, put together, kept on this device
+// { built, products: [[name, kind, date, page, order]], refs: { "set|number": [[product, version], …] } }
+export async function readBulbapedia(progress = () => {}, least = 100) {
+  const steps = 5;
+  let step = 0;
+  const tick = () => progress(++step, steps);
   const languages = /Portuguese|French|Italian|German|Spanish|Russian|Chinese|Korean|Japanese|Dutch|Polish|Thai|Indonesian|Traditional|Simplified/i;
   const merchTitles = (await search('intitle:"TCG Series merchandise"')).filter((t) => /^.+ TCG Series merchandise$/.test(t) && !languages.test(t));
-  console.log(`merchandise pages: ${merchTitles.length}`);
   const products = [];
-  for (const [title, text] of await texts(merchTitles)) products.push(...merchProducts(title, text));
-  // 2. Decks
+  for (const [title, text] of await texts(merchTitles, 4)) products.push(...merchProducts(title, text));
+  tick();
   const decks = (await categoryPages("Theme Decks")).filter((t) => /\(TCG\)$/.test(t));
-  console.log(`deck pages: ${decks.length}`);
   for (const [title, text] of await texts(decks)) {
     const p = deckProduct(title, text);
     if (p) products.push(p);
   }
-  // 3. Prize Packs
+  tick();
   const prize = (await search('intitle:"Prize Pack Series"')).filter((t) => /\(TCG\)$/.test(t));
   for (const [title, text] of await texts(prize)) {
     const p = prizeProduct(title, text);
     if (p) products.push(p);
   }
-  // 4. Promos: the product each one came in (adds to a product of the same name, or makes one)
-  const promoTitles = index.sets.filter((s) => / Black Star Promos$/.test(s.name)).map((s) => `${s.name} (TCG)`);
-  for (const [, text] of await texts(promoTitles)) {
-    for (const x of promoProducts("", text)) {
-      products.push({ name: x.name, kind: kindOf(x.name, KIND.promo), date: "", page: "", order: x.order, cards: [{ ...x.ref, version: x.version }] });
-    }
+  tick();
+  const promoTitles = (await search('intitle:"Black Star Promos"')).filter((t) => /^.+ Black Star Promos \(TCG\)$/.test(t) && !languages.test(t));
+  for (const [title, text] of await texts(promoTitles)) {
+    for (const x of promoProducts(title, text)) products.push({ name: x.name, kind: kindOf(x.name, KIND.promo), date: "", page: x.page, order: x.order, cards: [{ ...x.ref, version: x.version }] });
   }
+  tick();
   const joined = joinProducts(products);
-
-  // Match the cards to TCGdex prints
-  const missing = new Map();
-  const held = []; // [product index, set, row, version]
+  if (joined.length < least) throw new Error("Bulbapedia's lists came back nearly empty");
+  const refs = {};
   joined.forEach((p, i) => {
     for (const c of p.cards) {
-      const hit = index.find(c.set, c.number);
-      if (!hit) {
-        missing.set(c.set, (missing.get(c.set) || 0) + 1);
+      const list = (refs[refKey(c.set, c.number)] ||= []);
+      if (!list.some((e) => e[0] === i && e[1] === c.version)) list.push(c.version ? [i, c.version] : [i]);
+    }
+  });
+  tick();
+  return { built: Date.now(), products: joined.map((p) => [p.name, p.kind, p.date || "", p.page || "", p.order || 0]), refs };
+}
+// The kept list at once (even when a week old: a new one is read in the background then); read and waited for only
+// the first time
+export const loadWhere = (progress) => getKept(INDEX, () => readBulbapedia(progress), WEEK);
+
+// Every print with the same name (TCGdex), kept for a week: [{ id, localId, name }]
+const printsOf = (name) =>
+  getKept(`where/prints/${name}`, async () => {
+    const r = await fetch(`${TCGDEX}cards?name=${encodeURIComponent(`eq:${name}`)}`);
+    if (!r.ok) throw new Error(`TCGdex ${r.status}`);
+    const list = await r.json();
+    return (Array.isArray(list) ? list : []).map((c) => ({ id: c.id, localId: String(c.localId) }));
+  }, WEEK);
+const setIdOfPrint = (p) => p.id.slice(0, -(p.localId.length + 1));
+const attacksOf = (c) => [...(c?.abilities || []).map((a) => `A:${a.name}`), ...(c?.attacks || []).map((a) => a.name)].join(";");
+
+// A card's products: [{ name, kind, date, page, order, version, via: { set, number } | null }], newest first in each
+// kind. card: { name, cardId, setId, set (its set's name), number }; raw: its TCGdex details (for Pokémon: attacks)
+export async function whereFor(card, raw, where) {
+  const own = String(card.cardId || "").startsWith(`${card.setId}-`) ? card.cardId.slice(card.setId.length + 1) : String(card.number || "");
+  const hits = new Map(); // product index → entry
+  const add = (keys, via) => {
+    for (const k of keys)
+      for (const [i, version = ""] of where.refs[k] || []) {
+        const id = `${i}|${version}|${via ? `${via.set}|${via.number}` : ""}`;
+        if (!hits.has(id)) hits.set(id, { i, version, via });
+      }
+  };
+  add(keysOf(card.set, own), null);
+  // other prints of the same card
+  let names = {};
+  try {
+    names = (await loadLists("en")).setNames || {};
+  } catch {
+    /* offline without the set list: this print only */
+  }
+  let prints = [];
+  try {
+    prints = await printsOf(card.name);
+  } catch {
+    /* offline the first time for this name: this print only */
+  }
+  const pokemon = raw ? raw.category === "Pokemon" : !/energy$/i.test(card.name);
+  const mine = pokemon && raw ? attacksOf(raw) : "";
+  for (const p of prints) {
+    const setId = setIdOfPrint(p);
+    if (p.id === card.cardId || !names[setId]) continue;
+    const keys = keysOf(names[setId], p.localId);
+    if (!keys.some((k) => where.refs[k])) continue;
+    if (pokemon) {
+      if (!raw) continue; // can't tell which prints share its attacks yet
+      try {
+        if (attacksOf(await getCard(p.id, "en")) !== mine) continue;
+      } catch {
         continue;
       }
-      held.push([i, hit.set, hit.row, c.version]);
     }
-  });
-  console.log(`products: ${joined.length}, cards matched: ${held.length}, not matched: ${[...missing.values()].reduce((a, b) => a + b, 0)}`);
-  console.log("not matched by set:", [...missing].sort((a, b) => b[1] - a[1]).slice(0, 25));
-  if (before && joined.length < before.products.length * 0.7) throw new Error(`only ${joined.length} products (last time ${before.products.length}): keeping the last lists`);
-  if (joined.length < (+process.env.WHERE_MIN || 200)) throw new Error(`only ${joined.length} products: keeping the last lists`);
-
-  // Same card, any version: Trainers and Energy by name; Pokémon by name, HP, types, stage and attacks
-  const cache = await readJson(CACHE, {});
-  const all = index.sets.flatMap((s) => s.rows.map((r) => ({ set: s, row: r })));
-  const near = new Map(); // name, HP, types, stage → prints
-  for (const x of all) {
-    const r = x.row;
-    const k = r[4] === 0 ? `P|${r[2]}|${r[7]}|${r[5]}|${r[6]}` : `T|${r[2]}`;
-    if (!near.has(k)) near.set(k, []);
-    near.get(k).push(x);
+    add(keys, { set: names[setId], number: p.localId });
   }
-  const keyOf = (x) => (x.row[4] === 0 ? `P|${x.row[2]}|${x.row[7]}|${x.row[5]}|${x.row[6]}` : `T|${x.row[2]}`);
-  const idOf = (x) => `${x.set.id}-${x.row[1]}`;
-  // attacks are only needed where a Pokémon has prints that look alike
-  const ask = new Set();
-  for (const [, s, r] of held) {
-    const group = near.get(keyOf({ set: s, row: r }));
-    if (r[4] === 0 && group.length > 1) for (const x of group) if (!(idOf(x) in cache)) ask.add(idOf(x));
-  }
-  console.log(`attacks to ask TCGdex: ${ask.size}`);
-  await pool([...ask], 8, async (id) => {
-    const c = await tcgdex(`cards/${encodeURIComponent(id)}`);
-    cache[id] = c ? [...(c.abilities || []).map((a) => `A:${a.name}`), ...(c.attacks || []).map((a) => a.name)].join(";") : "";
-  });
-  const sameCard = (x) => {
-    const group = near.get(keyOf(x));
-    if (x.row[4] !== 0 || group.length === 1) return group;
-    const mine = cache[idOf(x)];
-    return group.filter((y) => cache[idOf(y)] === mine || y === x);
-  };
-
-  // Each print's list
-  const files = new Map(); // setId → { localId: [[product, version, viaSet, viaNumber]] }
-  for (const [i, s, r, version] of held) {
-    for (const y of sameCard({ set: s, row: r })) {
-      if (!files.has(y.set.id)) files.set(y.set.id, {});
-      const f = files.get(y.set.id);
-      const list = (f[y.row[1]] ||= []);
-      const via = y.set === s && y.row === r ? [] : [s.id, r[1]];
-      if (!list.some((e) => e[0] === i && e[1] === version && e[2] === via[0] && e[3] === via[1])) list.push([i, version, ...via]);
-    }
-  }
-
-  // Write
-  await mkdir(`${OUT}/en`, { recursive: true });
-  const built = new Date().toISOString().slice(0, 10);
-  const rows = joined.map((p) => [p.name, p.kind, p.date || "", p.page || "", p.order || 0]);
-  await writeFile(`${OUT}/products.json`, JSON.stringify({ v: 1, built, products: rows }));
-  const keep = new Set();
-  for (const [id, cards] of files) {
-    keep.add(`${id}.json`);
-    await writeFile(`${OUT}/en/${id}.json`, JSON.stringify({ v: 1, cards }));
-  }
-  for (const f of await readdir(`${OUT}/en`)) if (!keep.has(f)) await rm(`${OUT}/en/${f}`);
-  await writeFile(CACHE, JSON.stringify(cache));
-  console.log(`wrote ${files.size} set files`);
-}
-
-if (import.meta.url === `file://${process.argv[1]}`) {
-  build().catch((e) => {
-    console.error(e);
-    process.exit(1);
-  });
+  return [...hits.values()]
+    .map(({ i, version, via }) => {
+      const [name, kind, date, page, order] = where.products[i];
+      return { name, kind, date, page, order, version, via };
+    })
+    .sort((a, b) => a.kind - b.kind || (b.date || "").localeCompare(a.date || "") || b.order - a.order || a.name.localeCompare(b.name));
 }

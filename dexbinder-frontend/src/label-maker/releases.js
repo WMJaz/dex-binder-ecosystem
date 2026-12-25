@@ -2,6 +2,16 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.10.0",
+    date: "2026-12-26",
+    title: "Where to find",
+    notes: ["A new “Where to find” tab in the card window, right after Details: the card's booster packs, then every deck, box or collection, promo and Prize Pack it came in, newest first",
+      "It shows products for the same card in any version (a reprint in a league deck, a holo in a Prize Pack), with the version each one has",
+      "Tap a product to open its Bulbapedia page. The lists come from Bulbapedia: the first time takes a few seconds, then they work offline and update once a week",
+      "Also in Find card's card details and for missing cards in My Dex. On a computer, Details and Where to find are two tabs on the left",
+      "Japanese cards show their booster packs for now; their decks, boxes and promos are coming later"],
+  },
+  {
     version: "1.9.5",
     date: "2026-12-25",
     title: "Back buttons stay in reach",

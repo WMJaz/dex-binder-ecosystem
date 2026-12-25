@@ -20,6 +20,7 @@ import { VersionChips } from "./VersionPicker";
 import { commonVersion, versionName, versionsOf } from "./versions";
 import Lightbox from "./Lightbox";
 import { chartingFix, setChartingFix, versionLink } from "./pricecharting";
+import WhereToFind, { TabRow } from "./WhereToFind";
 
 const OFFLINE = "The card search did not answer. Check your internet, or paste the link below.";
 // The name read on a scanned card, as its matches show it ("Milotic" for Milotic ex and Milotic V too), for a search
@@ -112,13 +113,14 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const [message, setMessage] = useState(startScan ? "Scan a card. It works for English and Japanese cards." : "Type a card name, or choose a set or rarity.");
   const searchNo = useRef(0);
   const pickNo = useRef(0);
-  const [view, setView] = useState("details"); // phone: the tab on screen
+  const [view, setView] = useState("details"); // phone: the tab on screen (details | where | a price page)
+  const [side, setSide] = useState("details"); // computer: the left side's tab (details | where)
   const [market, setMarket] = useState("price"); // the price page on screen: price (PriceCharting) | tcg | cm
   const [chosenLang, setChosenLang] = useState("en");
   const [zoom, setZoom] = useState(false);
   const show = (v) => {
     setView(v);
-    if (v !== "details") setMarket(v);
+    if (v === "price" || v === "tcg" || v === "cm") setMarket(v);
   };
 
   const choose = async (card, language = lang) => {
@@ -127,6 +129,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     setChosen(card.id);
     setChosenLang(language);
     setView("details");
+    setSide("details");
     setMarket("price");
     setPick(null);
     setLoadedUrl(null);
@@ -627,22 +630,38 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
 
         {viewing && (
           <div className="flex min-h-0 flex-1 flex-col border-t sm:grid sm:grid-cols-[340px_minmax(0,1fr)]">
-            {/* Phone: Details | PriceCharting | TCGplayer | Cardmarket */}
+            {/* Phone: Details | Where to find | PriceCharting | TCGplayer | Cardmarket (full names; the row slides) */}
             {tabs && (
               <div className="shrink-0 border-b px-3 py-2 sm:hidden">
-                <div role="tablist" aria-label="Show" className="grid grid-cols-[0.8fr_1.25fr_1fr_1.05fr] gap-0.5 rounded-full border bg-card p-1">
-                  {[["details", "Details"], ...MARKETS].map(([v, name]) => (
-                    <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => show(v)} className={tabClass(view === v)}>
-                      {name}
-                    </button>
-                  ))}
+                <TabRow tabs={[["details", "Details"], ["where", "Where to find"], ...MARKETS]} value={view} onChange={show} />
+              </div>
+            )}
+            {/* Details and Where to find: the phone's first two tabs; on a computer the left side, with its two tabs */}
+            {tabs && (
+              <div className={cn("min-h-0 overflow-y-auto sm:border-r", pane === "details" || pane === "where" ? "flex-1" : "max-sm:hidden")}>
+                <div className="hidden p-3 pb-0 sm:block sm:px-4 sm:pt-4">
+                  <div role="tablist" aria-label="Card" className="grid grid-cols-2 gap-1 rounded-full border bg-card p-1">
+                    {[["details", "Details"], ["where", "Where to find"]].map(([v, name]) => (
+                      <button key={v} type="button" role="tab" aria-selected={side === v} onClick={() => setSide(v)} className={tabClass(side === v)}>
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className={cn(pane !== "details" && "max-sm:hidden", side !== "details" && "sm:hidden")}>{detailsPanel}</div>
+                <div className={cn("p-3 sm:p-4", pane !== "where" && "max-sm:hidden", side !== "where" && "sm:hidden")}>
+                  {pick && (pane === "where" || side === "where") && (
+                    <WhereToFind
+                      card={{ name: details.name, cardId: chosen, setId: pick.card.set?.id, set: pick.setName, number: String(pick.card.localId), lang: chosenLang }}
+                      raw={pick.card}
+                      online={navigator.onLine}
+                    />
+                  )}
                 </div>
               </div>
             )}
-            {/* Details: the phone's first tab; on a computer always on the left */}
-            {tabs && <div className={cn("min-h-0 overflow-y-auto sm:border-r", pane === "details" ? "flex-1" : "max-sm:hidden")}>{detailsPanel}</div>}
             {/* The price pages. PriceCharting stays loaded behind the other tabs: the label's QR code is its page */}
-            <div className={cn("flex min-h-0 flex-1 flex-col", pane === "details" && "max-sm:hidden", !tabs && "sm:col-span-2")}>
+            <div className={cn("flex min-h-0 flex-1 flex-col", (pane === "details" || pane === "where") && "max-sm:hidden", !tabs && "sm:col-span-2")}>
               {tabs && (
                 <div className="hidden shrink-0 border-b p-2 sm:block">
                   <div role="tablist" aria-label="Prices" className="grid max-w-md grid-cols-3 gap-1 rounded-full border bg-card p-1">
