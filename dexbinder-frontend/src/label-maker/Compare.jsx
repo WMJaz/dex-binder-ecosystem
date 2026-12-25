@@ -86,20 +86,24 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
     .join("|");
   const showing = comparing && canCompare;
 
-  const addButtons = (
-    <div className="space-y-2">
-      <Button className="h-12 w-full text-base font-bold" disabled={!online || !free} onClick={() => onFind("find")} data-tour="compare-find">
-        <Search /> Find card
-      </Button>
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="secondary" className="h-11 font-bold" disabled={!online || !free} onClick={() => onFind("scan")}>
-          <Camera /> Scan
-        </Button>
-        <Button variant="secondary" className="h-11 font-bold" disabled={!free} onClick={() => setPicking(true)} data-tour="compare-collection">
-          <BookmarkCheck /> My collection
-        </Button>
+  // Find card, Scan and My collection: a bar fixed at the bottom of the screen, like My Binder and My Dex
+  // (gone on the compare screen, and when the list is full)
+  const addBar = free > 0 && !showing && (
+    <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur lg:left-64" data-bar="compare">
+      <div className="mx-auto max-w-6xl p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+        <div className="grid grid-cols-[5fr_2fr_2fr] gap-2 sm:mx-auto sm:max-w-md" data-tour="compare-find">
+          <Button className="h-12 text-base font-bold" disabled={!online} onClick={() => onFind("find")}>
+            <Search /> Find card
+          </Button>
+          <Button className="h-12 flex-col gap-0 px-1 text-[11px] leading-tight font-bold [&_svg:not([class*='size-'])]:size-5" disabled={!online} onClick={() => onFind("scan")}>
+            <Camera /> Scan
+          </Button>
+          <Button variant="secondary" className="h-12 flex-col gap-0 px-1 text-[11px] leading-tight font-bold [&_svg:not([class*='size-'])]:size-5" onClick={() => setPicking(true)} data-tour="compare-collection">
+            <BookmarkCheck /> My collection
+          </Button>
+        </div>
+        {!online && <p className="mt-1 text-center text-xs text-muted-foreground">Find card and Scan need internet. My collection works offline.</p>}
       </div>
-      {!online && free > 0 && <p className="text-center text-xs text-muted-foreground">Find card and Scan need internet. My collection works offline.</p>}
     </div>
   );
 
@@ -120,7 +124,6 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
             <CompareMenuIcon className="size-20" />
             <p className="text-sm text-muted-foreground">No cards yet. Add up to {MAX} cards to compare their prices.</p>
           </div>
-          {addButtons}
         </div>
       ) : (
         <>
@@ -199,7 +202,6 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
             <Scale /> {list.length < 2 ? "Compare" : `Compare ${list.length} cards`}
           </Button>
           {list.length < 2 && <p className="-mt-1 text-center text-xs text-muted-foreground">Add one more card to compare.</p>}
-          {free > 0 && addButtons}
         </>
       )}
 
@@ -227,7 +229,9 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
           <p className="text-sm">The {list.length} cards leave this list. Your collection doesn't change.</p>
         </ConfirmDialog>
       )}
+      {addBar && <div className="h-20" aria-hidden />}
     </div>
+    {addBar}
     {shot && <Lightbox src={shot.img} name={shot.name} caption={sub(shot)} onClose={() => setShot(null)} />}
     </>
   );
