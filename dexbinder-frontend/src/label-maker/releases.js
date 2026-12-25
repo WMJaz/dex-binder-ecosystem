@@ -6,7 +6,8 @@ export const RELEASES = [
     date: "2026-12-25",
     title: "Back buttons stay in reach",
     notes: ["My Dex: on a long set, “All sets” stays just below the search bar as you scroll, so you can go back any time",
-      "My Binder: in any binder, the top row (back, name, total, share, lock and edit) stays just below the search bar as you scroll"],
+      "My Binder: in any binder, the top row (back, name, total, share, lock and edit) stays just below the search bar as you scroll",
+      "Advance Finder on phones: the English / Japanese tabs, the search box and the sort row stay at the top as you scroll the results"],
   },
   {
     version: "1.9.4",

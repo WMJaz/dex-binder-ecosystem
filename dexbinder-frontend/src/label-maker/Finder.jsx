@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import { ScanTip } from "./ScanTip";
 import { codeFirst, withCode } from "./setcodes";
-import { CardTile, GrowingGrid } from "./Collection";
+import { CardTile, GrowingGrid, StickyStrip } from "./Collection";
 import { Binder } from "./LoadingScreen";
 import { FinderMenuIcon } from "./menuIcons";
 import { TYPES as TYPE_COLORS } from "./SortFilter";
@@ -462,11 +462,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
   const keptHere = kept[lang] && here !== null ? kept[lang] : null;
   const filtersBody = <Filters f={f} set={set} db={useDb} lists={listsHere} lang={lang} />;
 
-  return (
-    <div className="space-y-3">
-      {wide && <div data-tour="finder-offline"><DatabaseCard lang={lang} online={online} entry={manifest?.[lang]} kept={keptHere} busy={Boolean(loading)} onAsk={askDownload} onRemove={() => setRemoving(true)} /></div>}
-      {res.note && <p className="text-sm text-destructive" role="alert">{res.note}</p>}
-
+  const tabsEl = (
       <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Language">
         {LANGS.map(([k, n]) => (
           <Button key={k} type="button" variant={lang === k ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={lang === k} onClick={() => (setLang(k), setScanned(null), setF((x) => ({ ...x, set: "", rarity: "", legal: "" })))}>
@@ -474,10 +470,8 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
           </Button>
         ))}
       </div>
-
-      <div className="lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start lg:gap-4">
-        {wide && <aside className="sticky top-24 max-h-[calc(100dvh-8rem)] overflow-y-auto pr-1" aria-label="Filters">{filtersBody}</aside>}
-        <div className="space-y-3">
+  );
+  const searchEl = (
           <div className="flex gap-2" data-tour="finder-search">
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -493,6 +487,58 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
               <Camera className="size-5" />
             </Button>
           </div>
+  );
+  const sortEl = (
+    <>
+          {chips.length > 0 && (
+            <div className="flex flex-wrap gap-1.5" aria-label="Filters on">
+              {chips.map(([n, off]) => (
+                <button key={n} type="button" onClick={() => set(off)} className="inline-flex h-7 items-center gap-1 rounded-full border bg-card pr-1.5 pl-2.5 text-xs font-semibold hover:bg-muted" aria-label={`Remove filter: ${n}`}>
+                  {n} <X className="size-3.5 text-muted-foreground" />
+                </button>
+              ))}
+              <button type="button" onClick={() => set({ ...EMPTY, name: f.name })} className="h-7 px-2 text-xs font-semibold text-primary hover:underline">Clear all</button>
+            </div>
+          )}
+          <div className="flex items-center gap-2 text-sm">
+            {!wide && <DbChip kept={keptHere} entry={manifest?.[lang]} useDb={useDb} open={dbOpen} onClick={() => setDbOpen(!dbOpen)} />}
+            <span className="mr-auto shrink-0 whitespace-nowrap text-muted-foreground" role="status" aria-live="polite">
+              {res.state === "loading" ? (
+                <span className="inline-flex items-center gap-1.5"><Loader2 className="size-4 animate-spin" /> Searching…</span>
+              ) : res.state === "ok" ? (
+                `${res.list.length.toLocaleString()} ${res.list.length === 1 ? "card" : "cards"}`
+              ) : (
+                ""
+              )}
+            </span>
+            <label className="flex items-center gap-1.5 text-sm font-semibold">
+              <span className="sr-only sm:not-sr-only">Sort</span>
+              <select className={cn(selectClass, "max-w-[9.5rem] min-w-0 sm:max-w-none")} value={sorts.some(([k]) => k === sort) ? sort : "new"} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
+                {sorts.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+              </select>
+            </label>
+          </div>
+    </>
+  );
+
+  return (
+    <div className="space-y-3">
+      {wide && <div data-tour="finder-offline"><DatabaseCard lang={lang} online={online} entry={manifest?.[lang]} kept={keptHere} busy={Boolean(loading)} onAsk={askDownload} onRemove={() => setRemoving(true)} /></div>}
+      {res.note && <p className="text-sm text-destructive" role="alert">{res.note}</p>}
+
+      {wide && tabsEl}
+
+      <div className="lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start lg:gap-4">
+        {wide && <aside className="sticky top-24 max-h-[calc(100dvh-8rem)] overflow-y-auto pr-1" aria-label="Filters">{filtersBody}</aside>}
+        <div className="space-y-3">
+          {wide ? searchEl : (
+            // phone: the language tabs, the search box and the sort row stay together under the top bar
+            <StickyStrip className="space-y-3" wrap="pb-2 mb-1!">
+              {tabsEl}
+              {searchEl}
+              {!scanned && sortEl}
+            </StickyStrip>
+          )}
           {scanned && (
             <div className="space-y-2 rounded-xl border border-primary/40 bg-card px-3 py-2.5">
               <div className="flex items-start gap-2">
@@ -525,34 +571,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
             </GrowingGrid>
           )}
           {!scanned && (<>
-          {chips.length > 0 && (
-            <div className="flex flex-wrap gap-1.5" aria-label="Filters on">
-              {chips.map(([n, off]) => (
-                <button key={n} type="button" onClick={() => set(off)} className="inline-flex h-7 items-center gap-1 rounded-full border bg-card pr-1.5 pl-2.5 text-xs font-semibold hover:bg-muted" aria-label={`Remove filter: ${n}`}>
-                  {n} <X className="size-3.5 text-muted-foreground" />
-                </button>
-              ))}
-              <button type="button" onClick={() => set({ ...EMPTY, name: f.name })} className="h-7 px-2 text-xs font-semibold text-primary hover:underline">Clear all</button>
-            </div>
-          )}
-          <div className="flex items-center gap-2 text-sm">
-            {!wide && <DbChip kept={keptHere} entry={manifest?.[lang]} useDb={useDb} open={dbOpen} onClick={() => setDbOpen(!dbOpen)} />}
-            <span className="mr-auto shrink-0 whitespace-nowrap text-muted-foreground" role="status" aria-live="polite">
-              {res.state === "loading" ? (
-                <span className="inline-flex items-center gap-1.5"><Loader2 className="size-4 animate-spin" /> Searching…</span>
-              ) : res.state === "ok" ? (
-                `${res.list.length.toLocaleString()} ${res.list.length === 1 ? "card" : "cards"}`
-              ) : (
-                ""
-              )}
-            </span>
-            <label className="flex items-center gap-1.5 text-sm font-semibold">
-              <span className="sr-only sm:not-sr-only">Sort</span>
-              <select className={cn(selectClass, "max-w-[9.5rem] min-w-0 sm:max-w-none")} value={sorts.some(([k]) => k === sort) ? sort : "new"} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
-                {sorts.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
-              </select>
-            </label>
-          </div>
+          {wide && sortEl}
           {!wide && dbOpen && (keptHere || manifest?.[lang]) && (
             <DbPanel lang={lang} online={online} entry={manifest?.[lang]} kept={keptHere} busy={Boolean(loading)} useDb={useDb} onAsk={askDownload} onRemove={() => setRemoving(true)} onSwitch={() => setForceOnline(!forceOnline)} />
           )}

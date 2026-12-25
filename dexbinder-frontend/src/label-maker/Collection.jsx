@@ -127,7 +127,8 @@ export function CardTile({ card, onClick, missing, selected, price, owned, wish 
 // A page's top row (My Dex's "All sets", a binder's back button, name and buttons): where it always was, and once
 // the page scrolls past it, held below the top bar and the search bar on a solid strip with a line under it, so going
 // back (and a binder's lock, share and edit) is always one tap away on a long page.
-export function StickyStrip({ className, children }) {
+// wrap: classes for the strip itself (e.g. room under its last row that the page's spacing gives back)
+export function StickyStrip({ className, wrap, children }) {
   const bar = useRef(null);
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
@@ -149,7 +150,7 @@ export function StickyStrip({ className, children }) {
   return (
     <div
       ref={bar}
-      className={cn("sticky top-[calc(var(--head,0px)+var(--search,0px))] z-[9] -mx-3 border-b px-3 transition-[background-color,box-shadow]", stuck ? "bg-card shadow-sm" : "border-transparent bg-background")}
+      className={cn("sticky top-[calc(var(--head,0px)+var(--search,0px))] z-[9] -mx-3 border-b px-3 transition-[background-color,box-shadow]", stuck ? "bg-card shadow-sm" : "border-transparent bg-background", wrap)}
       data-stuck={stuck || undefined}
     >
       <div className={className}>{children}</div>
