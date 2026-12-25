@@ -1,0 +1,17 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bulbapedia test</title>
+<pre id="out">Asking Bulbapedia…</pre>
+<script>
+// Temporary: can the app read Bulbapedia's API from a browser? (removed after the test)
+const out = document.getElementById("out");
+const url = "https://bulbapedia.bulbagarden.net/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=revisions&rvprop=content&rvslots=main&titles=" + encodeURIComponent("Miraidon ex League Battle Deck (TCG)");
+const t0 = performance.now();
+fetch(url)
+  .then(async (r) => {
+    const j = await r.json();
+    const text = j.query.pages[0].revisions[0].slots.main.content;
+    out.textContent = "OK " + r.status + " in " + Math.round(performance.now() - t0) + " ms\n" + text.slice(0, 300);
+  })
+  .catch((e) => (out.textContent = "FAILED: " + e));
+</script>
