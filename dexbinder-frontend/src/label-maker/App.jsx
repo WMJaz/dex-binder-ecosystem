@@ -11,12 +11,12 @@ import SortableLabels from "./SortableLabels";
 import MyBinder from "./MyBinder";
 import MyDex from "./MyDex";
 import Preview from "./Preview";
-import { CardSheet, SearchBar, StickyStrip } from "./Collection";
+import { CardSheet, PickOneCard, SearchBar, StickyStrip } from "./Collection";
 import Finder from "./Finder";
 import ComparePage from "./Compare";
 import { MAX as COMPARE_MAX, fromDetails, inList, loadCompare, saveCompare } from "./compare";
 import { FilterChips, SortFilterButton, SortFilterSheet, binderFilters, dexFilters, filterCards, filterSets, rarityOf, useSortFilter } from "./SortFilter";
-import { ALL, FAV, WISH, addCard, cardFromLabel, copiesOf, dexSets, loadCollection, matchCard, mergeCollection, newId as entryId, readSaved, saveCollection, sameCardAnyVersion, setVersion, setWish, wishFor } from "./collection";
+import { ALL, FAV, WISH, addCard, cardFromLabel, copiesOf, labelFromCard, dexSets, loadCollection, matchCard, mergeCollection, newId as entryId, readSaved, saveCollection, sameCardAnyVersion, setVersion, setWish, wishFor } from "./collection";
 import { versionName } from "./versions";
 import { SlabMenuIcon } from "./menuIcons";
 import BackupDialog from "./BackupDialog";
@@ -139,6 +139,7 @@ export default function App() {
   const [items, setItems] = useState(loadItems);
   const [openId, setOpenId] = useState(() => items[0]?.id);
   const [findId, setFindId] = useState(null);
+  const [pickId, setPickId] = useState(null); // the label getting a card from My collection
   const [menuOpen, setMenuOpen] = useState(false); // the phone's slide-out menu
   const [installOpen, setInstallOpen] = useState(false);
   const install = useInstallState(); // "app" | "installed" | "no"
@@ -759,6 +760,7 @@ export default function App() {
           open={openId === it.id}
           owned={owned(it)}
           online={online}
+          onPick={() => setPickId(it.id)}
           onCollect={() => collect(it)}
           onToggle={() => setOpenId(openId === it.id ? null : it.id)}
           onChange={(patch) => change(it.id, patch)}
@@ -1159,6 +1161,16 @@ export default function App() {
         />
       )}
 
+      {pickId && items.some((it) => it.id === pickId) && (
+        <PickOneCard
+          cards={collection.cards}
+          onClose={() => setPickId(null)}
+          onPick={(c) => {
+            change(pickId, labelFromCard(c));
+            setPickId(null);
+          }}
+        />
+      )}
       {finding && (
         <FindCard
           key={finding.id}

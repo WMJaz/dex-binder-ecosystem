@@ -147,7 +147,11 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
         <div className="space-y-4 rounded-xl border bg-card p-4">
           <div className="flex flex-col items-center gap-3 py-5 text-center">
             <CompareMenuIcon className="size-20" />
-            <p className="text-sm text-muted-foreground">No cards yet. Add up to {MAX} cards to compare their prices.</p>
+            <p className="text-sm text-muted-foreground">No cards yet. Add up to {MAX} cards to compare their prices, or</p>
+            {/* the same as the bar's Find card, like the Slab Label Maker's "click here to add" */}
+            <Button variant="link" className="-mt-2 h-11 text-base font-bold" disabled={!online} onClick={() => onFind("find")}>
+              <Plus /> click here to add
+            </Button>
           </div>
         </div>
       ) : (

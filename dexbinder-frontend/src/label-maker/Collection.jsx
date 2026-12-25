@@ -811,3 +811,39 @@ export function Progress({ have, total, gold }) {
     </span>
   );
 }
+
+// Pick one card from your collection (a label's "From My collection" button): tap a card and it is used at once
+export function PickOneCard({ cards, onPick, onClose }) {
+  const [q, setQ] = useState("");
+  const shown = cards.filter((c) => matchCard(c, q));
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        className="inset-0 m-auto flex h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:h-[88vh] sm:max-w-3xl sm:rounded-xl"
+        data-picker="label"
+      >
+        <div className="shrink-0 space-y-2 p-3">
+          <DialogTitle className="pr-10 text-base font-extrabold">Pick from My collection</DialogTitle>
+          <DialogDescription className="text-xs">{cards.length ? "Tap a card to put it on this label." : "Your collection is empty."}</DialogDescription>
+          {cards.length > 6 && (
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input type="search" className="h-11 pl-9 text-base md:text-sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your cards" aria-label="Search your cards" />
+            </div>
+          )}
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+          {!cards.length && <p className="text-sm text-muted-foreground">Add cards to your collection first, or use Find card.</p>}
+          {cards.length > 0 && !shown.length && <p className="text-sm text-muted-foreground">No card matches “{q}”.</p>}
+          <GrowingGrid items={shown} resetKey={q}>
+            {(c) => <CardTile key={c.id} card={c} onClick={() => onPick(c)} />}
+          </GrowingGrid>
+        </div>
+        <div className="shrink-0 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+          <Button variant="outline" className="h-12 w-full" onClick={onClose}>Cancel</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

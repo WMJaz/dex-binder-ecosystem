@@ -161,6 +161,17 @@ export function cardFromLabel(it) {
   };
 }
 
+// The label fields for a card from your collection (the label's "From My collection" button): the reverse of cardFromLabel
+export function labelFromCard(c) {
+  return {
+    name: text(c.name), s1: text(c.set), s2: text(c.s2), img: text(c.img), link: text(c.link),
+    rarity: text(c.rarity) || "none", style: text(c.style) || "classic",
+    cardId: text(c.cardId), setId: text(c.setId), lang: c.lang === "ja" ? "ja" : "en", number: text(c.number),
+    setCount: +c.setCount || 0, rarityName: text(c.rarityName), year: text(c.year), illustrator: text(c.illustrator),
+    category: text(c.category), types: listOf(c.types), version: cleanVersion(c.version),
+  };
+}
+
 // Same card, any version: the database id when both have one, otherwise the name, set and number typed on the label
 export function sameCardAnyVersion(a, b) {
   if (a.cardId && b.cardId) return a.cardId === b.cardId && a.lang === b.lang;

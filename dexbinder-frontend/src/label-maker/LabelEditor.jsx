@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookmarkPlus, ChevronDown, Copy, GripVertical, Search, Trash2 } from "lucide-react";
+import { BookmarkCheck, BookmarkPlus, ChevronDown, Copy, GripVertical, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "cn";
@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 
 // drag (from SortableLabels): ref, style, grip and hold handlers, and how to look:
 // compact = folded while any label is dragged, placeholder = the empty slot, overlay = the lifted copy under the finger
-export default function LabelEditor({ item, index, tour, open: isOpen, owned, online = true, drag = {}, onToggle, onChange, onDuplicate, onRemove, onFind, onCollect }) {
+export default function LabelEditor({ item, index, tour, open: isOpen, owned, online = true, drag = {}, onToggle, onChange, onDuplicate, onRemove, onFind, onPick, onCollect }) {
   const open = isOpen && !drag.compact;
   const style = STYLES[item.style] || STYLES.classic;
   const set = (key) => (e) => onChange({ [key]: e.target.value });
@@ -89,9 +89,15 @@ export default function LabelEditor({ item, index, tour, open: isOpen, owned, on
       {open && (
         <div className="grid grid-cols-2 gap-3 border-t p-3">
           <div className="col-span-2">
-            <Button className="h-11 w-full font-bold" onClick={onFind} disabled={!online}>
-              <Search /> Find card
-            </Button>
+            {/* Find card, and beside it a card from your collection (works offline too) */}
+            <div className="grid grid-cols-[1fr_auto] gap-2">
+              <Button className="h-11 font-bold" onClick={onFind} disabled={!online}>
+                <Search /> Find card
+              </Button>
+              <Button variant="secondary" className="size-11 [&_svg:not([class*='size-'])]:size-5" onClick={onPick} aria-label="From My collection" title="From My collection" data-pick="collection">
+                <BookmarkCheck />
+              </Button>
+            </div>
             {!online && <p className="mt-1 text-center text-xs text-muted-foreground">Find card needs internet. You can still type the card in yourself.</p>}
           </div>
           <div className="col-span-2">

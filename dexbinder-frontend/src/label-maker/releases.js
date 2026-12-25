@@ -10,7 +10,9 @@ export const RELEASES = [
       "Advance Finder on phones: the English / Japanese tabs, the search box and the sort row stay at the top as you scroll the results",
       "Slab Label Maker on phones: the Edit / Preview tabs and Sheet settings stay at the top as you scroll your labels",
       "Price Compare: “5 of 5 cards” and Clear list stay at the top of your list; on the compare screen, Edit list and the shop tabs stay at the top, and the screen now opens at the top",
-      "Price Compare: Compare, Find card, Scan and My collection now sit in a bar fixed at the bottom of the screen, like Find card in My Binder and My Dex. When your list is full (5 of 5), only Compare stays"],
+      "Price Compare: Compare, Find card, Scan and My collection now sit in a bar fixed at the bottom of the screen, like Find card in My Binder and My Dex. When your list is full (5 of 5), only Compare stays",
+      "Price Compare: an empty list now has a “click here to add” link that opens Find card, like the Slab Label Maker's",
+      "Slab Label Maker: a new button beside Find card in each label puts a card from My collection on the label. It works offline too"],
   },
   {
     version: "1.9.4",

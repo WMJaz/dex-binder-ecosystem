@@ -39,9 +39,11 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     once, the first time the app opens on a new version (`dexSeenVersion`); a brand-new user gets the welcome tour
     instead. Side menu › Release notes lists every version from V 1.0.0
   - Versions: W.Y.Z. Z for small updates and fixes, Y for major changes and new modules, W for a big overhaul
+  - Slab Label Maker labels (`LabelEditor.jsx`): Find card fills a label from the card database; the icon button beside it
+    (`PickOneCard` in `Collection.jsx`, `labelFromCard` in `collection.js`) fills it from a card in your collection, offline too.
   - Price Compare (`Compare.jsx`, `compare.js`, side menu › Price Compare): a list of up to 5 cards, saved in this
     browser (not in backups), filled like the Slab Label Maker: Find card or Scan (Add to Compare) or ticked from My
-    collection (a bar fixed at the bottom: Compare on top, then Find card and icon buttons for Scan and My collection, which hide when the list is full). Each entry is one version, so the same card can be in twice. Compare ranks them by price on a phone
+    collection (an empty list has a "click here to add" link to Find card; a bar fixed at the bottom: Compare on top, then Find card and icon buttons for Scan and My collection, which hide when the list is full). Each entry is one version, so the same card can be in twice. Compare ranks them by price on a phone
     (TCGplayer market / Cardmarket trend switch, bars, total; a PriceCharting tab with a chip per card that loads its page at once; a card opens every shop's price, Back and Next
     or a swipe go to the next one) and shows them as columns on a computer (every price as a row, the lowest of a row
     green and the highest red, totals). Prices come from TCGdex (`shopPrices` in `MarketPrices.jsx`) in the picked
