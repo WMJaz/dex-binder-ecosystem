@@ -11,7 +11,7 @@ import SortableLabels from "./SortableLabels";
 import MyBinder from "./MyBinder";
 import MyDex from "./MyDex";
 import Preview from "./Preview";
-import { CardSheet, SearchBar } from "./Collection";
+import { CardSheet, SearchBar, StickyStrip } from "./Collection";
 import Finder from "./Finder";
 import ComparePage from "./Compare";
 import { MAX as COMPARE_MAX, fromDetails, inList, loadCompare, saveCompare } from "./compare";
@@ -711,35 +711,40 @@ export default function App() {
   const count = items.reduce((n, it) => n + copies(it), 0);
   const finding = items.find((it) => it.id === findId);
 
+  // Sheet settings: on a phone, while closed, it stays at the top with the Edit / Preview tabs (sticky)
+  const settingsCard = (
+    <Card className="gap-0 py-0">
+      <button type="button" onClick={() => setSettingsOpen(!settingsOpen)} aria-expanded={settingsOpen} className="flex items-center gap-3 p-3 text-left">
+        <Settings2 className="size-5 text-muted-foreground" />
+        <span className="flex-1">
+          <span className="block font-bold">Sheet settings</span>
+          <span className="block text-xs text-muted-foreground">{width} × {height} mm label · {sheet.paper} paper</span>
+        </span>
+      </button>
+      {settingsOpen && (
+        <div className="grid grid-cols-2 gap-3 border-t p-3">
+          <Field label="Label width (mm)" type="number" inputMode="decimal" step="0.5" {...field("w")} />
+          <Field label="Label height (mm)" type="number" inputMode="decimal" step="0.5" {...field("h")} />
+          <Field label="Margin left & right (mm)" type="number" inputMode="decimal" step="0.1" min="0" {...field("mx")} />
+          <Field label="Margin top & bottom (mm)" type="number" inputMode="decimal" step="0.1" min="0" {...field("my")} />
+          <SelectField className="col-span-2" label="Paper" {...field("paper")}>
+            <option>A4</option>
+            <option>Letter</option>
+          </SelectField>
+          <label className="col-span-2 flex min-h-11 items-center gap-3 text-sm">
+            <Switch checked={sheet.cut} onCheckedChange={(cut) => setSheet({ ...sheet, cut })} /> Show dashed cut lines
+          </label>
+          <p className="col-span-2 text-xs text-muted-foreground">
+            Cut along the dashed line: the piece is about <b>{round(width + 2 * mx + 0.3)} × {round(height + 2 * my + 0.3)} mm</b>. Most of these cases have a label slot about 69–70 × 20–21 mm.
+          </p>
+        </div>
+      )}
+    </Card>
+  );
+  const pinSettings = !wide && !settingsOpen;
   const labels = (
     <div className="space-y-3">
-      <Card className="gap-0 py-0">
-        <button type="button" onClick={() => setSettingsOpen(!settingsOpen)} aria-expanded={settingsOpen} className="flex items-center gap-3 p-3 text-left">
-          <Settings2 className="size-5 text-muted-foreground" />
-          <span className="flex-1">
-            <span className="block font-bold">Sheet settings</span>
-            <span className="block text-xs text-muted-foreground">{width} × {height} mm label · {sheet.paper} paper</span>
-          </span>
-        </button>
-        {settingsOpen && (
-          <div className="grid grid-cols-2 gap-3 border-t p-3">
-            <Field label="Label width (mm)" type="number" inputMode="decimal" step="0.5" {...field("w")} />
-            <Field label="Label height (mm)" type="number" inputMode="decimal" step="0.5" {...field("h")} />
-            <Field label="Margin left & right (mm)" type="number" inputMode="decimal" step="0.1" min="0" {...field("mx")} />
-            <Field label="Margin top & bottom (mm)" type="number" inputMode="decimal" step="0.1" min="0" {...field("my")} />
-            <SelectField className="col-span-2" label="Paper" {...field("paper")}>
-              <option>A4</option>
-              <option>Letter</option>
-            </SelectField>
-            <label className="col-span-2 flex min-h-11 items-center gap-3 text-sm">
-              <Switch checked={sheet.cut} onCheckedChange={(cut) => setSheet({ ...sheet, cut })} /> Show dashed cut lines
-            </label>
-            <p className="col-span-2 text-xs text-muted-foreground">
-              Cut along the dashed line: the piece is about <b>{round(width + 2 * mx + 0.3)} × {round(height + 2 * my + 0.3)} mm</b>. Most of these cases have a label slot about 69–70 × 20–21 mm.
-            </p>
-          </div>
-        )}
-      </Card>
+      {!pinSettings && settingsCard}
 
       <SortableLabels
         items={items}
@@ -871,7 +876,11 @@ export default function App() {
             </div>
           ) : (
             <>
-              <Views label="Slab Label Maker" tour="label-views" value={tab} onChange={setTab} options={[["labels", "Edit"], ["preview", "Preview"]]} />
+              {/* the Edit / Preview tabs (and Sheet settings while closed) stay at the top as the labels scroll */}
+              <StickyStrip wrap={tab === "labels" && pinSettings ? "pb-2 mb-1" : undefined}>
+                <Views label="Slab Label Maker" tour="label-views" value={tab} onChange={setTab} options={[["labels", "Edit"], ["preview", "Preview"]]} />
+                {tab === "labels" && pinSettings && settingsCard}
+              </StickyStrip>
               {tab === "preview" ? preview : labels}
             </>
           )

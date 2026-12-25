@@ -137,14 +137,18 @@ export function StickyStrip({ className, wrap, children }) {
       if (!el) return;
       const css = getComputedStyle(document.documentElement);
       const top = (parseFloat(css.getPropertyValue("--head")) || 0) + (parseFloat(css.getPropertyValue("--search")) || 0);
-      setStuck(window.scrollY > 0 && el.getBoundingClientRect().top <= top + 0.5);
+      // (a hidden page, like Price Compare's compare screen while you edit the list, is never stuck)
+      setStuck(el.offsetParent !== null && window.scrollY > 0 && el.getBoundingClientRect().top <= top + 0.5);
     };
     check();
     addEventListener("scroll", check, { passive: true });
     addEventListener("resize", check);
+    const ro = typeof ResizeObserver !== "undefined" && new ResizeObserver(check); // shown again, or grew
+    if (ro) ro.observe(bar.current);
     return () => {
       removeEventListener("scroll", check);
       removeEventListener("resize", check);
+      if (ro) ro.disconnect();
     };
   }, []);
   return (

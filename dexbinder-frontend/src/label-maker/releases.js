@@ -7,7 +7,9 @@ export const RELEASES = [
     title: "Back buttons stay in reach",
     notes: ["My Dex: on a long set, “All sets” stays just below the search bar as you scroll, so you can go back any time",
       "My Binder: in any binder, the top row (back, name, total, share, lock and edit) stays just below the search bar as you scroll",
-      "Advance Finder on phones: the English / Japanese tabs, the search box and the sort row stay at the top as you scroll the results"],
+      "Advance Finder on phones: the English / Japanese tabs, the search box and the sort row stay at the top as you scroll the results",
+      "Slab Label Maker on phones: the Edit / Preview tabs and Sheet settings stay at the top as you scroll your labels",
+      "Price Compare: “5 of 5 cards” and Clear list stay at the top of your list; on the compare screen, Edit list and the shop tabs stay at the top, and the screen now opens at the top"],
   },
   {
     version: "1.9.4",

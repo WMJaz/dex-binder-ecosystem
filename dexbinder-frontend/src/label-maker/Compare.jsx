@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
-import { CardImage, CardTile, ConfirmDialog, GrowingGrid } from "./Collection";
+import { CardImage, CardTile, ConfirmDialog, GrowingGrid, StickyStrip } from "./Collection";
 import { VersionBadge } from "./VersionPicker";
 import { versionName } from "./versions";
 import { shopPrices } from "./MarketPrices";
@@ -107,7 +107,10 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
     <>
     {started && canCompare && (
       <div hidden={!showing}>
-        <CompareView key={listKey} list={list} online={online} wide={wide} visible={showing} onBack={() => setComparing(false)} onDetails={onDetails} onShot={setShot} />
+        <CompareView key={listKey} list={list} online={online} wide={wide} visible={showing} onBack={() => {
+            setComparing(false);
+            scrollTo({ top: 0 });
+          }} onDetails={onDetails} onShot={setShot} />
       </div>
     )}
     <div className="mx-auto max-w-xl space-y-3" hidden={showing}>
@@ -121,14 +124,15 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
         </div>
       ) : (
         <>
-          <div className="flex items-center justify-between gap-2">
+          {/* stays at the top while the list scrolls */}
+          <StickyStrip className="flex items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">
               {list.length} of {MAX} cards
             </p>
             <Button variant="ghost" size="sm" className="h-9 text-muted-foreground" onClick={() => setClearing(true)}>
               <Trash2 /> Clear list
             </Button>
-          </div>
+          </StickyStrip>
           <div role="list" aria-label="Cards to compare" className="divide-y rounded-xl border bg-card" data-tour="compare-list">
             <SortableLabels
               items={list}
@@ -190,6 +194,7 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
           <Button className="h-14 w-full text-base font-extrabold" disabled={list.length < 2} onClick={() => {
               setComparing(true);
               setStarted(true);
+              scrollTo({ top: 0 }); // the compare screen starts at the top, not where the list was scrolled
             }} data-tour="compare-go">
             <Scale /> {list.length < 2 ? "Compare" : `Compare ${list.length} cards`}
           </Button>
@@ -431,23 +436,21 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
   return (
     <div className={cn("mx-auto space-y-3", wide ? "max-w-5xl" : "max-w-xl")}>
       <div hidden ref={store.keep} />
-      <div className="flex items-center gap-2">
-        <Button variant="ghost" className="-ml-2 h-10 px-2 font-bold" onClick={onBack}>
-          <ChevronLeft /> Edit list
-        </Button>
-        <span className="flex-1" />
-        {loading && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Loading prices" />}
-        {failed && online && (
-          <Button variant="outline" size="sm" className="h-9" onClick={() => setAgain((n) => n + 1)}>
-            <RefreshCw /> Try again
+      {/* Edit list (and, on a phone, the shop tabs) stay at the top while the cards scroll */}
+      <StickyStrip className="space-y-3" wrap={wide ? undefined : "pb-2 mb-1!"}>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" className="-ml-2 h-10 px-2 font-bold" onClick={onBack}>
+            <ChevronLeft /> Edit list
           </Button>
-        )}
-      </div>
-
-      {wide ? (
-        <CompareTable rows={rows} money={money} onOpen={show} onShot={onShot} previewed={previewed} />
-      ) : (
-        <>
+          <span className="flex-1" />
+          {loading && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Loading prices" />}
+          {failed && online && (
+            <Button variant="outline" size="sm" className="h-9" onClick={() => setAgain((n) => n + 1)}>
+              <RefreshCw /> Try again
+            </Button>
+          )}
+        </div>
+        {!wide && (
           <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Prices from" data-tour="compare-shops">
             {SHOPS.map(([id, name]) => (
               <Button key={id} variant={shop === id ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={shop === id} onClick={() => setShop(id)}>
@@ -455,6 +458,13 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
               </Button>
             ))}
           </div>
+        )}
+      </StickyStrip>
+
+      {wide ? (
+        <CompareTable rows={rows} money={money} onOpen={show} onShot={onShot} previewed={previewed} />
+      ) : (
+        <>
           {shop === "pc" ? (
             <PriceChartingTab rows={rows} row={pcRow} store={store} previewed={previewed} online={online} visible={visible} active={!(open && current === pcRow?.e.id)} onPick={setPcCard} />
           ) : (
