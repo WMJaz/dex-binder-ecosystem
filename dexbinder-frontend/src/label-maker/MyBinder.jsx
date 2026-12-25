@@ -9,7 +9,7 @@ import { ALL, ALL_NAME, FAV, FAV_NAME, FIXED_NAMES, WISH, WISH_NAME, formatPrice
 import { SetPrices, isSale, saleTotals } from "./ForSale";
 import { ShareSheet } from "./Share";
 import { OpenBinderIcon } from "./icons";
-import { CardImage, CardTile, ConfirmDialog, GrowingGrid, Marker, NameDialog, SearchCount, SearchResults } from "./Collection";
+import { CardImage, CardTile, ConfirmDialog, GrowingGrid, Marker, NameDialog, SearchCount, SearchResults, StickyStrip } from "./Collection";
 import { binderFilters, filterCards, sortCards } from "./SortFilter";
 
 const norm = (s) => String(s || "").toLowerCase().trim();
@@ -196,7 +196,8 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
   const sums = sale && saleTotals(binder, list.map((c) => c.id));
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-1">
+      {/* back, name and the binder's buttons: they stay in reach on a long binder */}
+      <StickyStrip className="flex items-center gap-1">
         <Button variant="ghost" size="icon" className="size-11 shrink-0" onClick={() => setOpen(null)} aria-label="Back to all binders">
           <ChevronLeft className="size-6" />
         </Button>
@@ -240,7 +241,7 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
             </Button>
           </>
         )}
-      </div>
+      </StickyStrip>
 
       {editable && (
         <div className={cn("grid gap-2", sale && list.length > 0 && "grid-cols-2")} data-tour="binder-add">

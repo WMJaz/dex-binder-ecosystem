@@ -4,8 +4,9 @@ export const RELEASES = [
   {
     version: "1.9.5",
     date: "2026-12-25",
-    title: "All sets stays in reach",
-    notes: ["My Dex: on a long set, “All sets” stays just below the search bar as you scroll, so you can go back any time"],
+    title: "Back buttons stay in reach",
+    notes: ["My Dex: on a long set, “All sets” stays just below the search bar as you scroll, so you can go back any time",
+      "My Binder: in any binder, the top row (back, name, total, share, lock and edit) stays just below the search bar as you scroll"],
   },
   {
     version: "1.9.4",

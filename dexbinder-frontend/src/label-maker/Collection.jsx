@@ -124,6 +124,39 @@ export function CardTile({ card, onClick, missing, selected, price, owned, wish 
   );
 }
 
+// A page's top row (My Dex's "All sets", a binder's back button, name and buttons): where it always was, and once
+// the page scrolls past it, held below the top bar and the search bar on a solid strip with a line under it, so going
+// back (and a binder's lock, share and edit) is always one tap away on a long page.
+export function StickyStrip({ className, children }) {
+  const bar = useRef(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      const el = bar.current;
+      if (!el) return;
+      const css = getComputedStyle(document.documentElement);
+      const top = (parseFloat(css.getPropertyValue("--head")) || 0) + (parseFloat(css.getPropertyValue("--search")) || 0);
+      setStuck(window.scrollY > 0 && el.getBoundingClientRect().top <= top + 0.5);
+    };
+    check();
+    addEventListener("scroll", check, { passive: true });
+    addEventListener("resize", check);
+    return () => {
+      removeEventListener("scroll", check);
+      removeEventListener("resize", check);
+    };
+  }, []);
+  return (
+    <div
+      ref={bar}
+      className={cn("sticky top-[calc(var(--head,0px)+var(--search,0px))] z-[9] -mx-3 border-b px-3 transition-[background-color,box-shadow]", stuck ? "bg-card shadow-sm" : "border-transparent bg-background")}
+      data-stuck={stuck || undefined}
+    >
+      <div className={className}>{children}</div>
+    </div>
+  );
+}
+
 // The search bar of My Collection. It stays pinned under the header while the page scrolls.
 // tools: shown beside the search box (the Sort and filter button); below: under it (the filters that are on)
 // Its height goes in --search, so a bar pinned under it (My Dex's "All sets") stacks below it instead of on it.

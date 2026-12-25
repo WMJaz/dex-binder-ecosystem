@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { DexMenuIcon } from "./menuIcons";
+import { StickyStrip } from "./Collection";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -148,37 +149,14 @@ function ListDate({ state, date }) {
 }
 
 // wished: the cards on your Wishlist ("en:sv08-217"), marked ♡ among the missing ones
-// "‹ All sets": where it always was, and once the page scrolls past it, held under the top bar and the search bar on a solid
-// strip with a line under it, so it's always one tap away on a long set
+// "‹ All sets": stays in reach on a long set (StickyStrip)
 function StickyBack({ onBack }) {
-  const bar = useRef(null);
-  const [stuck, setStuck] = useState(false);
-  useEffect(() => {
-    const check = () => {
-      const el = bar.current;
-      if (!el) return;
-      const css = getComputedStyle(document.documentElement);
-      const head = (parseFloat(css.getPropertyValue("--head")) || 0) + (parseFloat(css.getPropertyValue("--search")) || 0);
-      setStuck(window.scrollY > 0 && el.getBoundingClientRect().top <= head + 0.5);
-    };
-    check();
-    addEventListener("scroll", check, { passive: true });
-    addEventListener("resize", check);
-    return () => {
-      removeEventListener("scroll", check);
-      removeEventListener("resize", check);
-    };
-  }, []);
   return (
-    <div
-      ref={bar}
-      className={cn("sticky top-[calc(var(--head,0px)+var(--search,0px))] z-[9] -mx-3 border-b px-3 transition-[background-color,box-shadow]", stuck ? "bg-card shadow-sm" : "border-transparent bg-background")}
-      data-stuck={stuck || undefined}
-    >
+    <StickyStrip>
       <Button variant="ghost" className="-ml-2.5 h-10 gap-1 px-2.5 font-semibold" onClick={onBack} aria-label="Back to all sets">
         <ChevronLeft className="size-5" /> All sets
       </Button>
-    </div>
+    </StickyStrip>
   );
 }
 
