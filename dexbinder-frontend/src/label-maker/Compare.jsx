@@ -86,23 +86,48 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
     .join("|");
   const showing = comparing && canCompare;
 
-  // Find card, Scan and My collection: a bar fixed at the bottom of the screen, like My Binder and My Dex
-  // (gone on the compare screen, and when the list is full)
-  const addBar = free > 0 && !showing && (
-    <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur lg:left-64" data-bar="compare">
-      <div className="mx-auto max-w-6xl p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
-        <div className="grid grid-cols-[5fr_2fr_2fr] gap-2 sm:mx-auto sm:max-w-md" data-tour="compare-find">
-          <Button className="h-12 text-base font-bold" disabled={!online} onClick={() => onFind("find")}>
-            <Search /> Find card
-          </Button>
-          <Button className="h-12 flex-col gap-0 px-1 text-[11px] leading-tight font-bold [&_svg:not([class*='size-'])]:size-5" disabled={!online} onClick={() => onFind("scan")}>
-            <Camera /> Scan
-          </Button>
-          <Button variant="secondary" className="h-12 flex-col gap-0 px-1 text-[11px] leading-tight font-bold [&_svg:not([class*='size-'])]:size-5" onClick={() => setPicking(true)} data-tour="compare-collection">
-            <BookmarkCheck /> My collection
-          </Button>
-        </div>
-        {!online && <p className="mt-1 text-center text-xs text-muted-foreground">Find card and Scan need internet. My collection works offline.</p>}
+  // The bottom bar, fixed at the bottom of the screen like My Binder's and My Dex's: Compare on top, then
+  // Find card, Scan and My collection (icons only). Gone on the compare screen; when the list is full only Compare stays
+  const hasBar = !showing && (list.length > 0 || free > 0);
+  const barRef = useRef(null);
+  const [barH, setBarH] = useState(0); // the space kept under the list so its end can scroll clear of the bar
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return setBarH(el ? el.offsetHeight : 0);
+    const ro = new ResizeObserver(() => setBarH(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [hasBar]); // the bar comes and goes
+  const iconBtn = "h-12 px-1 [&_svg:not([class*='size-'])]:size-6";
+  const addBar = hasBar && (
+    <div ref={barRef} className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur lg:left-64" data-bar="compare">
+      <div className="mx-auto max-w-xl space-y-2 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+        {list.length > 0 && (
+          <>
+            <Button className="h-12 w-full text-base font-extrabold" disabled={list.length < 2} onClick={() => {
+                setComparing(true);
+                setStarted(true);
+                scrollTo({ top: 0 }); // the compare screen starts at the top, not where the list was scrolled
+              }} data-tour="compare-go">
+              <Scale /> {list.length < 2 ? "Compare" : `Compare ${list.length} cards`}
+            </Button>
+            {list.length < 2 && <p className="-mt-1 text-center text-xs text-muted-foreground">Add one more card to compare.</p>}
+          </>
+        )}
+        {free > 0 && (
+          <div className="grid grid-cols-[6fr_2fr_2fr] gap-2" data-tour="compare-find">
+            <Button className="h-12 text-base font-bold" disabled={!online} onClick={() => onFind("find")}>
+              <Search /> Find card
+            </Button>
+            <Button className={iconBtn} disabled={!online} aria-label="Scan" title="Scan a card" onClick={() => onFind("scan")}>
+              <Camera />
+            </Button>
+            <Button variant="secondary" className={iconBtn} aria-label="My collection" title="Add from My collection" onClick={() => setPicking(true)} data-tour="compare-collection">
+              <BookmarkCheck />
+            </Button>
+          </div>
+        )}
+        {!online && free > 0 && <p className="text-center text-xs text-muted-foreground">Find card and Scan need internet. My collection works offline.</p>}
       </div>
     </div>
   );
@@ -194,14 +219,6 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
               </div>
             ))}
           </div>
-          <Button className="h-14 w-full text-base font-extrabold" disabled={list.length < 2} onClick={() => {
-              setComparing(true);
-              setStarted(true);
-              scrollTo({ top: 0 }); // the compare screen starts at the top, not where the list was scrolled
-            }} data-tour="compare-go">
-            <Scale /> {list.length < 2 ? "Compare" : `Compare ${list.length} cards`}
-          </Button>
-          {list.length < 2 && <p className="-mt-1 text-center text-xs text-muted-foreground">Add one more card to compare.</p>}
         </>
       )}
 
@@ -229,7 +246,7 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
           <p className="text-sm">The {list.length} cards leave this list. Your collection doesn't change.</p>
         </ConfirmDialog>
       )}
-      {addBar && <div className="h-20" aria-hidden />}
+      {addBar && <div style={{ height: barH }} aria-hidden />}
     </div>
     {addBar}
     {shot && <Lightbox src={shot.img} name={shot.name} caption={sub(shot)} onClose={() => setShot(null)} />}
