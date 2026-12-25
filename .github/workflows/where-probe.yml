@@ -1,0 +1,17 @@
+# Temporary: shows how Bulbapedia answers the GitHub server (headers only), to see why the Where to find job got 403
+name: Where to find probe
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/where-probe.yml]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in "https://bulbapedia.bulbagarden.net/w/api.php?action=query&meta=siteinfo&format=json" "https://bulbapedia.bulbagarden.net/wiki/Main_Page"; do
+            echo "== $u"
+            curl -s -o /tmp/body -D - -A "dex-binder where-to-find" "$u" | head -30
+            echo "-- body start:"; head -c 600 /tmp/body; echo
+          done
