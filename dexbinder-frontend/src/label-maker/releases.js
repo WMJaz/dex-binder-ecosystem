@@ -2,6 +2,12 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.9.4",
+    date: "2026-12-25",
+    title: "Dark mode fix",
+    notes: ["In dark mode, the Favorite button shows gold when on, and the On your Wishlist button is easy to read"],
+  },
+  {
     version: "1.9.3",
     date: "2026-12-25",
     title: "Check-up fixes",

@@ -452,8 +452,8 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
       {!online && !missing.ready && <p className="-mt-1 text-center text-xs text-muted-foreground">Adding needs internet.</p>}
       {missing.wish &&
         (missing.wish.version !== null ? (
-          <Button variant="outline" className="h-11 w-full border-[#ed93b1] bg-[#fbeaf0] text-[#72243e] hover:bg-[#f4c0d1] hover:text-[#72243e] dark:bg-[#72243e]/40 dark:text-[#f4c0d1] font-bold" onClick={() => missing.wish.onUnwish()} aria-pressed="true" data-wish="on">
-            <Heart className="fill-current text-[#993556]" /> On your Wishlist{missing.wish.version ? ` (${versionName(missing.wish.version)})` : ""} · Remove
+          <Button variant="outline" className="h-11 w-full border-[#ed93b1] bg-[#fbeaf0] text-[#72243e] hover:bg-[#f4c0d1] hover:text-[#72243e] dark:border-[#ed93b1] dark:bg-[#72243e]/40 dark:text-[#f4c0d1] dark:hover:bg-[#72243e]/60 dark:hover:text-[#f4c0d1] font-bold" onClick={() => missing.wish.onUnwish()} aria-pressed="true" data-wish="on">
+            <Heart className="fill-current text-[#993556] dark:text-[#ed93b1]" /> On your Wishlist{missing.wish.version ? ` (${versionName(missing.wish.version)})` : ""} · Remove
           </Button>
         ) : (
           <Button variant="outline" className="h-11 w-full font-bold" onClick={() => missing.wish.onWish(addVersion)} aria-pressed="false" data-wish="off">
@@ -482,7 +482,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
             <Button
               type="button"
               variant="outline"
-              className={cn("h-9 shrink-0 gap-1.5 rounded-full px-3 font-bold", card.fav && "border-gold bg-gold text-[#3a2a00] hover:bg-gold/85 hover:text-[#3a2a00]")}
+              className={cn("h-9 shrink-0 gap-1.5 rounded-full px-3 font-bold", card.fav && "border-gold bg-gold text-[#3a2a00] hover:bg-gold/85 hover:text-[#3a2a00] dark:border-gold dark:bg-gold dark:hover:bg-gold/85")}
               aria-pressed={Boolean(card.fav)}
               onClick={() => onFav(!card.fav)}
               data-tour="card-fav"

@@ -705,14 +705,14 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
               {collect.wish && pick && wishNow.state !== "own" && (
                 <Button
                   variant="outline"
-                  className={cn("h-11 shrink-0 font-bold", wishNow.state === "on" && "border-[#ed93b1] bg-[#fbeaf0] text-[#72243e] hover:bg-[#f4c0d1] hover:text-[#72243e] dark:bg-[#72243e]/40 dark:text-[#f4c0d1]")}
+                  className={cn("h-11 shrink-0 font-bold", wishNow.state === "on" && "border-[#ed93b1] bg-[#fbeaf0] text-[#72243e] hover:bg-[#f4c0d1] hover:text-[#72243e] dark:border-[#ed93b1] dark:bg-[#72243e]/40 dark:text-[#f4c0d1] dark:hover:bg-[#72243e]/60 dark:hover:text-[#f4c0d1]")}
                   aria-pressed={wishNow.state === "on"}
                   data-wish={wishNow.state}
                   onClick={() => {
                     setMessage(collect.wish.toggle(details, version));
                   }}
                 >
-                  <Heart className={cn(wishNow.state === "on" && "fill-current text-[#993556]")} /> {wishNow.state === "on" ? "On your Wishlist" : "Add to Wishlist"}
+                  <Heart className={cn(wishNow.state === "on" && "fill-current text-[#993556] dark:text-[#ed93b1]")} /> {wishNow.state === "on" ? "On your Wishlist" : "Add to Wishlist"}
                 </Button>
               )}
               {added && <Button variant="secondary" className="h-11 shrink-0 font-bold" onClick={onClose}>Done</Button>}
