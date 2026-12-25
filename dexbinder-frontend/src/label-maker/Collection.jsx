@@ -126,9 +126,22 @@ export function CardTile({ card, onClick, missing, selected, price, owned, wish 
 
 // The search bar of My Collection. It stays pinned under the header while the page scrolls.
 // tools: shown beside the search box (the Sort and filter button); below: under it (the filters that are on)
+// Its height goes in --search, so a bar pinned under it (My Dex's "All sets") stacks below it instead of on it.
 export function SearchBar({ value, onChange, tools, below }) {
+  const bar = useRef(null);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement.style;
+    const ro = new ResizeObserver(() => root.setProperty("--search", `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.removeProperty("--search");
+    };
+  }, []);
   return (
-    <div className="sticky top-[var(--head,0px)] z-10 -mx-3 mb-3 bg-background/95 px-3 py-2 backdrop-blur">
+    <div ref={bar} className="sticky top-[var(--head,0px)] z-10 -mx-3 mb-3 bg-background/95 px-3 py-2 backdrop-blur">
       <div className="flex gap-2">
       <div className="relative min-w-0 flex-1">
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />

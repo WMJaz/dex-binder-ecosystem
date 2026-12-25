@@ -148,7 +148,7 @@ function ListDate({ state, date }) {
 }
 
 // wished: the cards on your Wishlist ("en:sv08-217"), marked ♡ among the missing ones
-// "‹ All sets": where it always was, and once the page scrolls past it, held under the app's top bar on a solid
+// "‹ All sets": where it always was, and once the page scrolls past it, held under the top bar and the search bar on a solid
 // strip with a line under it, so it's always one tap away on a long set
 function StickyBack({ onBack }) {
   const bar = useRef(null);
@@ -157,7 +157,8 @@ function StickyBack({ onBack }) {
     const check = () => {
       const el = bar.current;
       if (!el) return;
-      const head = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--head")) || 0;
+      const css = getComputedStyle(document.documentElement);
+      const head = (parseFloat(css.getPropertyValue("--head")) || 0) + (parseFloat(css.getPropertyValue("--search")) || 0);
       setStuck(window.scrollY > 0 && el.getBoundingClientRect().top <= head + 0.5);
     };
     check();
@@ -171,7 +172,7 @@ function StickyBack({ onBack }) {
   return (
     <div
       ref={bar}
-      className={cn("sticky top-[var(--head,0px)] z-10 -mx-3 border-b px-3 transition-[background-color,box-shadow]", stuck ? "bg-card shadow-sm" : "border-transparent bg-background")}
+      className={cn("sticky top-[calc(var(--head,0px)+var(--search,0px))] z-[9] -mx-3 border-b px-3 transition-[background-color,box-shadow]", stuck ? "bg-card shadow-sm" : "border-transparent bg-background")}
       data-stuck={stuck || undefined}
     >
       <Button variant="ghost" className="-ml-2.5 h-10 gap-1 px-2.5 font-semibold" onClick={onBack} aria-label="Back to all sets">
