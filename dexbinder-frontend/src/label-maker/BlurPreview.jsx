@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { cn } from "cn";
-import { usePreview } from "./previews";
-export { usePreview };
+import { usePreview, useSlow } from "./previews";
+export { usePreview, useSlow };
 
 // A card's blurry preview (a data: picture from previews.js), filling its card-shaped box with a card's round corners.
 // faded: as the picture of a card you don't own (My Dex)
@@ -23,6 +23,7 @@ export function Preview({ src, faded, className }) {
 export function PreviewBehind({ src, onError, className }) {
   const preview = usePreview(src);
   const [loaded, setLoaded] = useState(false);
+  const slow = useSlow(loaded);
   return (
     <img
       src={src}
@@ -31,7 +32,7 @@ export function PreviewBehind({ src, onError, className }) {
       onLoad={() => setLoaded(true)}
       onError={onError}
       className={className}
-      style={preview && !loaded ? { backgroundImage: `url("${preview}")`, backgroundSize: "100% 100%" } : undefined}
+      style={preview && slow && !loaded ? { backgroundImage: `url("${preview}")`, backgroundSize: "100% 100%" } : undefined}
     />
   );
 }

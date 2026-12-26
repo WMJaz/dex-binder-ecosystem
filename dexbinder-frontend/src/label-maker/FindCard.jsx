@@ -18,7 +18,7 @@ import { MarketPrices } from "./MarketPrices";
 import { CardText, LegalTags, useCardText } from "./CardText";
 import { VersionChips } from "./VersionPicker";
 import { commonVersion, versionName, versionsOf } from "./versions";
-import { Preview, usePreview } from "./BlurPreview";
+import { Preview, usePreview, useSlow } from "./BlurPreview";
 import Lightbox from "./Lightbox";
 import { chartingFix, setChartingFix, versionLink } from "./pricecharting";
 import WhereToFind, { TabRow } from "./WhereToFind";
@@ -51,6 +51,7 @@ function CardPicture({ src }) {
   const [loaded, setLoaded] = useState(false);
   const [under, setUnder] = useState(true); // the preview stays under the picture until it has faded in
   const preview = usePreview(src);
+  const slow = useSlow(loaded || broken);
   const img = useRef(null);
   // a picture already saved by the browser is complete before React can listen for it
   useEffect(() => {
@@ -68,7 +69,7 @@ function CardPicture({ src }) {
   return (
     <span className="relative block aspect-[63/88] w-full">
       {preview
-        ? under && (
+        ? under && slow && (
             <span className="absolute inset-0" role={loaded ? undefined : "status"} aria-label={loaded ? undefined : "Loading the card picture"}>
               <Preview src={preview} />
             </span>
@@ -85,7 +86,7 @@ function CardPicture({ src }) {
         src={`${src}/low.webp`}
         onLoad={() => setLoaded(true)}
         onError={() => setBroken(true)}
-        className={cn("relative size-full object-contain transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0")}
+        className={cn("relative size-full object-contain", (slow || !preview) && "transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0")}
       />
     </span>
   );

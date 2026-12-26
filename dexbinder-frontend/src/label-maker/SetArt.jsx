@@ -2,7 +2,7 @@
 // sets only: TCGdex has no Japanese logos) and are shown as they are, only to say which set a card is from.
 import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
-import { useLogoArt, usePreview } from "./previews";
+import { useLogoArt, usePreview, usePreviewsReady, useSlow } from "./previews";
 import { loadSetLogos, seriesOf } from "./cards";
 import { withCode } from "./setcodes";
 
@@ -55,6 +55,8 @@ export function LogoImage({ src, className, wrap, onError }) {
   const preview = usePreview(src);
   const [loaded, setLoaded] = useState(false);
   const [under, setUnder] = useState(true);
+  const slow = useSlow(loaded);
+  const blur = preview && slow; // a logo saved on the phone shows at once, with no blur and no fade
   const img = useRef(null);
   useEffect(() => {
     if (img.current?.complete && img.current.naturalWidth) setLoaded(true);
@@ -67,7 +69,7 @@ export function LogoImage({ src, className, wrap, onError }) {
   const cell = "[grid-area:1/1]";
   return (
     <span className={cn("grid", wrap)}>
-      {preview && under && <img src={preview} alt="" aria-hidden="true" draggable={false} data-preview className={cn(cell, className)} />}
+      {blur && under && <img src={preview} alt="" aria-hidden="true" draggable={false} data-preview className={cn(cell, className)} />}
       <img
         ref={img}
         src={src}
@@ -77,7 +79,7 @@ export function LogoImage({ src, className, wrap, onError }) {
         draggable={false}
         onLoad={() => setLoaded(true)}
         onError={onError}
-        className={cn(cell, className, "transition-opacity duration-300", !loaded && preview && "opacity-0")}
+        className={cn(cell, className, blur && "transition-opacity duration-300", !loaded && blur && "opacity-0")}
       />
     </span>
   );
@@ -89,8 +91,11 @@ export function LogoImage({ src, className, wrap, onError }) {
 // previews know is used, so the logo and its blurry preview show at once instead of the badge
 export function SetArt({ art, name, setId, big, lang }) {
   const known = useLogoArt(lang === "ja" ? "" : setId);
+  const ready = usePreviewsReady();
   if (!art.logo && !art.symbol) art = known;
   const [bad, setBad] = useState({});
+  // the first moment after opening, before the kept logos are read: an empty space, not the letters
+  if (!art.logo && !art.symbol && !ready && lang !== "ja" && setId) return <span className={big ? "mx-auto block h-20 w-full max-w-60" : "block h-10 w-16"} />;
   const fail = (src) => () => setBad((b) => ({ ...b, [src]: true }));
   const img = (src, className, wrap) => <LogoImage key={src} src={src} onError={fail(src)} className={cn("object-contain", className)} wrap={wrap} />;
   if (art.logo && !bad[art.logo]) return img(art.logo, big ? "mx-auto h-20 w-full max-w-60" : "h-10 w-16", big ? "w-full" : "shrink-0");

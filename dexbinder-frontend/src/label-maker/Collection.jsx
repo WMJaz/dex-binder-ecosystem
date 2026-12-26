@@ -21,7 +21,7 @@ import WhereToFind, { TabRow } from "./WhereToFind";
 import { cardLink } from "./label";
 import { chartingFix, chartingSearch, chartingSure, chartingURL, setChartingFix, versionLink } from "./pricecharting";
 import { useSetInfo } from "./cardstore";
-import { Preview, usePreview } from "./BlurPreview";
+import { Preview, usePreview, useSlow } from "./BlurPreview";
 
 // A card's picture with a loading shimmer, or its blurry preview when this device has it (previews.js), which the
 // picture fades in over. No picture (or a broken one) shows the name instead, or the preview when there is one
@@ -31,6 +31,7 @@ export function CardImage({ src, name, number, plain, faded }) {
   const [state, setState] = useState(src ? "loading" : "none");
   const [under, setUnder] = useState(true); // the preview stays under the picture until it has faded in
   const preview = usePreview(src);
+  const slow = useSlow(state !== "loading");
   const img = useRef(null);
   useEffect(() => {
     if (img.current?.complete && img.current.naturalWidth) setState("ok");
@@ -54,7 +55,7 @@ export function CardImage({ src, name, number, plain, faded }) {
     <>
       {/* Loading: the blurry preview, or the same spinner as in Find card. The tiny pictures on binder covers only get the shimmer */}
       {preview
-        ? under && (
+        ? under && slow && (
             <span className="absolute inset-0" role={plain || state === "ok" ? undefined : "status"} aria-label={plain || state === "ok" ? undefined : "Loading the card picture"}>
               <Preview src={preview} faded={faded} />
             </span>
@@ -71,7 +72,7 @@ export function CardImage({ src, name, number, plain, faded }) {
         loading="lazy"
         onLoad={() => setState("ok")}
         onError={() => setState("none")}
-        className={cn("relative size-full object-contain transition-opacity duration-300", state !== "ok" ? "opacity-0" : faded ? "opacity-35 grayscale" : "opacity-100")}
+        className={cn("relative size-full object-contain", (slow || !preview) && "transition-opacity duration-300", state !== "ok" ? "opacity-0" : faded ? "opacity-35 grayscale" : "opacity-100")}
       />
     </>
   );

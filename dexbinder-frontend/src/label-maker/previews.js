@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { thumbHashToDataURL } from "thumbhash";
 
 // Blurry previews: a soft little picture of a card shown while its real picture loads (and offline, when the real
@@ -101,30 +101,31 @@ async function update() {
 }
 
 let started = false;
+let ready = false; // the kept previews have been read (or there are none)
 function start() {
   if (started) return;
   started = true;
-  // after the page's first pictures have had their turn
-  setTimeout(async () => {
-    const kept = await ask("readonly", (s) => s.get("all"));
-    if (good(kept) && !data) {
-      data = kept;
-      changed();
-    }
-    let last = 0;
-    try {
-      last = +localStorage.getItem(CHECKED) || 0;
-    } catch {
-      /* no storage: check each visit */
-    }
-    if (!navigator.onLine || (data && data.logos && Date.now() - last < DAY)) return;
-    try {
-      await update();
-      localStorage.setItem(CHECKED, String(Date.now()));
-    } catch {
-      /* offline or not published yet: next visit */
-    }
-  }, 800);
+  // the kept previews at once, so nothing waits for them; the internet only after the page's first pictures
+  ask("readonly", (s) => s.get("all")).then((kept) => {
+    if (good(kept) && !data) data = kept;
+    ready = true;
+    changed();
+    setTimeout(async () => {
+      let last = 0;
+      try {
+        last = +localStorage.getItem(CHECKED) || 0;
+      } catch {
+        /* no storage: check each visit */
+      }
+      if (!navigator.onLine || (data && data.logos && Date.now() - last < DAY)) return;
+      try {
+        await update();
+        localStorage.setItem(CHECKED, String(Date.now()));
+      } catch {
+        /* offline or not published yet: next visit */
+      }
+    }, 800);
+  });
 }
 
 // ---- a card picture's preview
@@ -202,4 +203,23 @@ export function useLogoArt(setId) {
   start();
   useSyncExternalStore(subscribe, snapshot, snapshot);
   return logoArtOf(setId);
+}
+// Whether the kept previews have been read yet (a moment after the app opens)
+export function usePreviewsReady() {
+  start();
+  useSyncExternalStore(subscribe, snapshot, snapshot);
+  return ready;
+}
+
+// A picture saved on the phone usually arrives within a moment: it then shows at once, with no blur and no fade.
+// Only a picture still loading after this long gets its preview.
+export const SLOW = 150;
+export function useSlow(loaded) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (loaded) return;
+    const t = setTimeout(() => setSlow(true), SLOW);
+    return () => clearTimeout(t);
+  }, [loaded]);
+  return slow;
 }
