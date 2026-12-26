@@ -37,8 +37,8 @@ function Cover({ cards }) {
   );
 }
 
-// Pick cards from your collection to put in a binder
-function AddCards({ binder, cards, onAdd, onClose }) {
+// Pick cards from your collection to put in a binder (opened by the My collection button in the bottom bar, App.jsx)
+export function AddCards({ binder, cards, onAdd, onClose }) {
   const [chosen, setChosen] = useState([]);
   const [q, setQ] = useState("");
   const left = cards.filter((c) => !binder.cards.includes(c.id));
@@ -243,17 +243,11 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
         )}
       </StickyStrip>
 
-      {editable && (
-        <div className={cn("grid gap-2", sale && list.length > 0 && "grid-cols-2")} data-tour="binder-add">
-          <Button className="h-11 font-bold" onClick={() => setDialog("add")}>
-            <Plus /> Add cards
-          </Button>
-          {sale && list.length > 0 && (
-            <Button variant="secondary" className="h-11 font-bold" onClick={() => setDialog("prices")}>
-              <Tag /> Set prices
-            </Button>
-          )}
-        </div>
+      {/* Cards from your collection are added with the My collection button in the bottom bar */}
+      {editable && sale && list.length > 0 && (
+        <Button variant="secondary" className="h-11 w-full font-bold" onClick={() => setDialog("prices")} data-tour="binder-prices">
+          <Tag /> Set prices
+        </Button>
       )}
       {query.trim() && list.length + wishedHere.length > 0 && (
         <SearchCount shown={shown.length + wishedHere.length} total={list.length + (binder.id === ALL ? wishes.length : 0)} query={query} onAll={() => setOpen(null)} />
@@ -270,7 +264,7 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
             <p>Your Wishlist is empty. Open a card you don't have (in Find card, Advance Finder, or a missing card in My Dex) and tap “Add to Wishlist”.</p>
           ) : binder.id === FAV ? (
             <p>No favorites yet. Open a card you have and tap “Favorite”: it shows here, and first in every binder it's in.</p>
-          ) : locked ? <p>This binder is empty and locked. Unlock it to add cards.</p> : own ? <p>This binder is empty. Press “Add cards” to fill it from your collection, or “Find card” below to add a new one.</p> : <p>No cards yet. Tap “Find card” below to add your first one.</p>}
+          ) : locked ? <p>This binder is empty and locked. Unlock it to add cards.</p> : own ? <p>This binder is empty. Tap the My collection button below to fill it with cards you own, or “Find card” to add a new one.</p> : <p>No cards yet. Tap “Find card” below to add your first one.</p>}
         </Card>
       )}
       <GrowingGrid items={tiles} resetKey={`${binder.id}|${query}|${JSON.stringify(filters || "")}`}>
@@ -328,17 +322,6 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
         >
           Only the binder goes. Its cards stay in {ALL_NAME} and My Dex.
         </ConfirmDialog>
-      )}
-      {dialog === "add" && (
-        <AddCards
-          binder={binder}
-          cards={newest}
-          onClose={() => setDialog(null)}
-          onAdd={(ids) => {
-            onAddCards(binder.id, ids);
-            setDialog(null);
-          }}
-        />
       )}
     </div>
   );

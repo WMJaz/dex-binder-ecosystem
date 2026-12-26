@@ -56,7 +56,8 @@ export const PAGE_TIPS = {
   ],
   // My Binder with a binder open
   binderOpen: [
-    { at: "binder-add", title: "Fill this binder", body: "Add cards picks them from your collection. In a For Sale binder, Set prices puts a price on each card." },
+    { at: "binder-add", title: "Fill this binder", body: "The My collection button picks cards you already own and puts them in this binder." },
+    { at: "binder-prices", title: "Set prices", body: "In a For Sale binder, Set prices puts a price on each card." },
     { at: "binder-share", title: "Share it", body: "Send friends or buyers a view-only link or QR code." },
     { at: "binder-lock", title: "Lock it", body: "A locked binder can't be changed by accident. Tap it again to unlock." },
     { at: "add", title: "Add new cards", body: "Find card and the camera add new cards to your collection, and to this binder when it's one of yours." },

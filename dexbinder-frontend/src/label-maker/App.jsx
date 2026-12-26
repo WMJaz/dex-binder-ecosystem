@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Camera, CircleHelp, Menu, Plus, Printer, Scale, Search, Settings2 } from "lucide-react";
+import { BookmarkCheck, Camera, CircleHelp, Menu, Plus, Printer, Scale, Search, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -8,7 +8,7 @@ import { cn } from "cn";
 import FindCard from "./FindCard";
 import LabelEditor from "./LabelEditor";
 import SortableLabels from "./SortableLabels";
-import MyBinder from "./MyBinder";
+import MyBinder, { AddCards } from "./MyBinder";
 import MyDex from "./MyDex";
 import Preview from "./Preview";
 import { CardSheet, PickOneCard, SearchBar, StickyStrip } from "./Collection";
@@ -157,6 +157,7 @@ export default function App() {
   const toastTimer = useRef(null);
   const [collection, setCollection] = useState(loadCollection);
   const [binderOpen, setBinderOpen] = useState(null); // the binder open in My Binder
+  const [picking, setPicking] = useState(false); // Add from My collection, into the open binder
   const [dexOpen, setDexOpen] = useState(null); // the set open in My Dex
   const [cardOpen, setCardOpen] = useState(null); // { id, binder }: the card whose details are showing
   const [busy, setBusy] = useState(null); // the loading screen's message while something big happens
@@ -1128,19 +1129,36 @@ export default function App() {
           // My Collection: the same Find card window (Scan is inside it), ending with "Add to My Collection".
           // Beside it, a smaller Scan button (camera only) that opens the window on its Scan tab
           <div className="mx-auto max-w-6xl p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
-            <div className="grid grid-cols-[7fr_3fr] gap-3 sm:mx-auto sm:max-w-md" data-tour="add">
+            {/* In a binder of yours (unlocked), a third button: add cards you already own, like Price Compare's */}
+            <div className={cn("grid gap-3 sm:mx-auto sm:max-w-md", intoBinder ? "grid-cols-[6fr_2fr_2fr] gap-2" : "grid-cols-[7fr_3fr]")} data-tour="add">
               <Button className="h-12 text-base font-bold" disabled={!online} onClick={() => setFinding2("find")}>
                 <Search /> Find card
               </Button>
               <Button className="h-12 [&_svg:not([class*='size-'])]:size-6" disabled={!online} aria-label="Scan a card" title="Scan a card" onClick={() => setFinding2("scan")}>
                 <Camera />
               </Button>
+              {intoBinder && (
+                <Button variant="secondary" className="h-12 px-1 [&_svg:not([class*='size-'])]:size-6" aria-label="My collection" title="Add from My collection" onClick={() => setPicking(true)} data-tour="binder-add">
+                  <BookmarkCheck />
+                </Button>
+              )}
             </div>
-            {!online && <p className="mt-1 text-center text-xs text-muted-foreground">Find card needs internet.</p>}
+            {!online && <p className="mt-1 text-center text-xs text-muted-foreground">{intoBinder ? "Find card and Scan need internet. My collection works offline." : "Find card needs internet."}</p>}
           </div>
         )}
       </div>}
 
+      {picking && intoBinder && (
+        <AddCards
+          binder={intoBinder}
+          cards={[...collection.cards].sort((a, b) => b.added - a.added)}
+          onClose={() => setPicking(false)}
+          onAdd={(ids) => {
+            putInBinder(intoBinder.id, ids);
+            setPicking(false);
+          }}
+        />
+      )}
       {finding2 && (
         <FindCard
           startScan={finding2 === "scan"}

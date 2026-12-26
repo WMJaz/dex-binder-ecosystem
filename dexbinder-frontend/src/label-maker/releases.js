@@ -2,6 +2,13 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.11.4",
+    date: "2026-12-26",
+    title: "Add from My collection in the bottom bar",
+    notes: ["In a binder of yours, the Add cards button is now a My collection icon in the bottom bar, beside Find card and Scan, like in Price Compare",
+      "It isn't shown in All collection, Favorites, the Wishlist or a locked binder"],
+  },
+  {
     version: "1.11.3",
     date: "2026-12-26",
     title: "Shared binders: search, sort and filter",
