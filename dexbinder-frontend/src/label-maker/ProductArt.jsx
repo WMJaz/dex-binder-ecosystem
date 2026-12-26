@@ -117,6 +117,7 @@ export function ProductThumb({ entry }) {
   const kind = artKind(entry.name, entry.kind);
   const [src, setSrc] = useState("");
   const [bad, setBad] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const f = entry.feature;
   const fkey = f ? f.join("|") : "";
   useEffect(() => {
@@ -124,6 +125,7 @@ export function ProductThumb({ entry }) {
     let live = true;
     setSrc("");
     setBad(false);
+    setLoaded(false);
     featureImage(f).then(
       (s) => live && setSrc(s),
       () => {}
@@ -133,11 +135,11 @@ export function ProductThumb({ entry }) {
     };
   }, [fkey]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <span className="flex h-14 w-11 shrink-0 items-center justify-center" data-thumb={src && !bad ? "card" : kind}>
-      {src && !bad ? (
-        <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBad(true)} className="h-14 w-10 rounded-[3px] border object-cover" />
-      ) : (
-        <ProductDrawing kind={kind} className="h-14 w-11" />
+    <span className="relative flex h-14 w-11 shrink-0 items-center justify-center" data-thumb={src && !bad && loaded ? "card" : kind}>
+      {/* the drawing stays until the card's picture has come in, so the row never shows an empty frame */}
+      {!(src && !bad && loaded) && <ProductDrawing kind={kind} className="h-14 w-11" />}
+      {src && !bad && (
+        <img src={src} alt="" decoding="async" draggable={false} onLoad={() => setLoaded(true)} onError={() => setBad(true)} className={cn("h-14 w-10 rounded-[3px] border object-cover", !loaded && "absolute opacity-0")} />
       )}
     </span>
   );
