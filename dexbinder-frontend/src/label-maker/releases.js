@@ -2,6 +2,15 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.11.0",
+    date: "2026-12-26",
+    title: "Debug mode window and the update page",
+    notes: ["Debug mode (tap the version number in the side menu five times) now adds a Debug mode item under Install",
+      "It shows what debug mode does, how fresh the app's data lists are, and a way to the update page",
+      "The update page keeps the app's data up to date: Where to find, the card database and the scanner list in one tap, and English names for new Japanese sets and PriceCharting fixes by typing. Saving needs the app owner's GitHub key",
+      "The version line now says Debug when debug mode is on"],
+  },
+  {
     version: "1.10.1",
     date: "2026-12-26",
     title: "Product pictures in Where to find",

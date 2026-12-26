@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "dev:labels": "vite --config vite.labels.config.js",
-    "build:labels": "vite build --config vite.labels.config.js"
+    "build:labels": "vite build --config vite.labels.config.js && vite build --config vite.update.config.js"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

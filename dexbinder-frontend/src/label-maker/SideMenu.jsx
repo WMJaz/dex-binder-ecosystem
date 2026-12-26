@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, CircleCheck } from "lucide-react";
+import { Bug, ChevronLeft, CircleCheck } from "lucide-react";
 import { currencySign } from "./Currency";
 import { useCurrency } from "./rates";
 import { version } from "./version.json";
@@ -10,8 +10,9 @@ import { useBackLayer } from "./back";
 import { BackupMenuIcon, BinderMenuIcon, CoinsMenuIcon, CompareMenuIcon, DexMenuIcon, FinderMenuIcon, InstallMenuIcon, MoonMenuIcon, NotesMenuIcon, OfflineMenuIcon, SlabMenuIcon, SunMenuIcon } from "./menuIcons";
 
 // The app's pages and settings. The same list is the sidebar on a computer and the slide-out menu on a phone.
-export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, onCurrency, onOffline, onReleases, onInstall, installed, trainer, onTrainer }) {
+export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, onCurrency, onOffline, onReleases, onInstall, installed, trainer, onTrainer, onDebug }) {
   const { code } = useCurrency();
+  const debug = useScanDebug();
   const item = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold transition-colors hover:bg-muted";
   const pages = [
     ["binder", "My Binder", BinderMenuIcon, counts.binder],
@@ -64,7 +65,7 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
           <span className="flex-1">Release notes</span>
           <span className="text-xs text-muted-foreground tabular-nums">V {version}</span>
         </button>
-        {/* Always the last item: install it, or (once installed) say so */}
+        {/* Install it, or (once installed) say so; Debug mode under it while debug mode is on */}
         {installed ? (
           <button type="button" onClick={onInstall} className={cn(item, "text-muted-foreground")}>
             <CircleCheck className="size-5 shrink-0 text-primary" />
@@ -74,6 +75,12 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
           <button type="button" onClick={onInstall} className={cn(item, "text-primary")}>
             <InstallMenuIcon className="size-6 shrink-0" />
             <span className="flex-1">Install Dex-Binder</span>
+          </button>
+        )}
+        {debug && (
+          <button type="button" onClick={onDebug} className={cn(item, "bg-amber-100 text-amber-900 hover:bg-amber-200 dark:bg-amber-900/40 dark:text-amber-100 dark:hover:bg-amber-900/60")} data-menu-debug>
+            <Bug className="size-6 shrink-0 p-0.5" />
+            <span className="flex-1">Debug mode</span>
           </button>
         )}
       </div>
@@ -141,7 +148,8 @@ export function SideMenu({ open, onClose, children }) {
   );
 }
 
-// "V 1.0.0" under the app name. Tapping it five times (within a few seconds) turns the scanner debug report on or off.
+// "V 1.0.0" under the app name. Tapping it five times (within a few seconds) turns debug mode on or off: the scanner's
+// report, and the Debug mode item in this menu (DebugWindow.jsx: data dates, the update page).
 function VersionLine() {
   const debug = useScanDebug();
   const taps = useRef({ n: 0, at: 0 });
@@ -154,9 +162,9 @@ function VersionLine() {
     }
   };
   return (
-    <button type="button" onClick={tap} className="block text-left text-[11px] font-semibold text-muted-foreground tabular-nums" aria-label={`Version ${version}${debug ? ", scanner debug on" : ""}`}>
+    <button type="button" onClick={tap} className="block text-left text-[11px] font-semibold text-muted-foreground tabular-nums" aria-label={`Version ${version}${debug ? ", debug mode on" : ""}`}>
       V {version}
-      {debug && <span className="ml-1 rounded bg-amber-200 px-1 text-amber-900 dark:bg-amber-800 dark:text-amber-50">Scanner debug on</span>}
+      {debug && <span className="ml-1 rounded bg-amber-200 px-1 text-amber-900 dark:bg-amber-800 dark:text-amber-50">Debug</span>}
     </button>
   );
 }

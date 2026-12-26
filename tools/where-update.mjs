@@ -5,16 +5,8 @@
 // products than the file they replace. Otherwise nothing is written, so the app keeps its last lists.
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-
-export function checkLists(lists, before) {
-  const products = Array.isArray(lists?.products) ? lists.products : [];
-  const cards = lists?.refs && typeof lists.refs === "object" ? Object.keys(lists.refs).length : 0;
-  if (lists?.v !== 1) return "unknown lists version";
-  if (products.length < 1000 || cards < 3000) return `too few: ${products.length} products, ${cards} cards`;
-  if (!products.every((p) => Array.isArray(p) && typeof p[0] === "string" && p[0].length <= 200 && Number.isInteger(p[1]) && p[1] >= 0 && p[1] <= 3)) return "a product row isn't right";
-  if (before?.products && products.length < before.products.length * 0.7) return `only ${products.length} products (last time ${before.products.length})`;
-  return null;
-}
+import { checkLists, listsText } from "../dexbinder-frontend/src/label-maker/wherecheck.js";
+export { checkLists };
 
 export async function saveLists(lists, out = process.env.WHERE_OUT || "docs/where") {
   let before = null;
@@ -26,7 +18,7 @@ export async function saveLists(lists, out = process.env.WHERE_OUT || "docs/wher
   const problem = checkLists(lists, before);
   if (problem) throw new Error(problem);
   await mkdir(out, { recursive: true });
-  await writeFile(`${out}/index.json`, JSON.stringify({ v: 1, built: lists.built, products: lists.products, refs: lists.refs }));
+  await writeFile(`${out}/index.json`, listsText(lists));
   return `${lists.products.length} products, ${Object.keys(lists.refs).length} cards`;
 }
 

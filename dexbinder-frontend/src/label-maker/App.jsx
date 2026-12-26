@@ -21,6 +21,7 @@ import { versionName } from "./versions";
 import { SlabMenuIcon } from "./menuIcons";
 import BackupDialog from "./BackupDialog";
 import { OfflineInfo, StatusBar, useOnline, useUpdate } from "./OfflineInfo";
+import { DebugWindow } from "./DebugWindow";
 import { CurrencyPicker } from "./Currency";
 import { refreshRates } from "./rates";
 import { NavList, SideMenu } from "./SideMenu";
@@ -184,6 +185,7 @@ export default function App() {
   const [typesTry, setTypesTry] = useState(0); // the card-type fill-in (below) goes on after a round that found nothing
   const update = useUpdate(online); // a newer version of the app is ready
   const [offlineInfo, setOfflineInfo] = useState(false);
+  const [debugOpen, setDebugOpen] = useState(false);
   const [currencyOpen, setCurrencyOpen] = useState(false);
   // Side menu › Currency: new rates at most twice a day, only when a currency is picked (rates.js)
   useEffect(() => {
@@ -842,6 +844,7 @@ export default function App() {
       installed={install !== "no"}
       trainer={trainer}
       onTrainer={() => setTrainerOpen(true)}
+      onDebug={() => setDebugOpen(true)}
     />
   );
 
@@ -984,6 +987,7 @@ export default function App() {
       <LoadingScreen show={Boolean(busy)} message={busy || ""} delay={0} />
 
       {offlineInfo && <OfflineInfo online={online} onClose={() => setOfflineInfo(false)} />}
+      {debugOpen && <DebugWindow online={online} onClose={() => setDebugOpen(false)} />}
       {whatsNew && newShown && !tour && (
         <WhatsNew
           seen={lastSeen}
@@ -1230,6 +1234,10 @@ export default function App() {
           onTrainer={() => {
             setMenuOpen(false);
             setTrainerOpen(true);
+          }}
+          onDebug={() => {
+            setMenuOpen(false);
+            setDebugOpen(true);
           }}
         />
       </SideMenu>
