@@ -27,23 +27,38 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- Bulbapedia's API, from the browser (origin=* lets an app on another site read it). One request at a time,
 // a short pause between them
+// a short pause between them, a time limit on each, and a few tries with longer waits. Errors say what went wrong
+// (shown under the tab's message as "Details")
 let last = 0;
 async function wiki(params) {
-  const url = `${WIKI}?${new URLSearchParams({ format: "json", formatversion: "2", origin: "*", maxlag: "5", ...params })}`;
+  const url = `${WIKI}?${new URLSearchParams({ format: "json", formatversion: "2", origin: "*", ...params })}`;
   for (let i = 0; ; i++) {
-    const wait = last + 300 - Date.now();
+    const wait = last + 600 - Date.now();
     if (wait > 0) await sleep(wait);
     last = Date.now();
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 45000);
     try {
-      const r = await fetch(url);
-      if (!r.ok) throw new Error(`Bulbapedia ${r.status}`);
-      const j = await r.json();
-      if (j.error?.code === "maxlag") throw new Error("maxlag");
-      if (j.error) throw new Error(`${j.error.code}: ${j.error.info}`);
+      let r;
+      try {
+        r = await fetch(url, { signal: stop.signal });
+      } catch (e) {
+        throw new Error(e?.name === "AbortError" ? "Bulbapedia took too long to answer" : "Bulbapedia couldn't be reached (the connection dropped or the request was blocked)");
+      }
+      if (!r.ok) throw new Error(`Bulbapedia answered with error ${r.status}`);
+      let j;
+      try {
+        j = await r.json();
+      } catch {
+        throw new Error("Bulbapedia's answer was cut off or wasn't readable");
+      }
+      if (j.error) throw new Error(`Bulbapedia: ${j.error.info || j.error.code}`);
       return j;
     } catch (e) {
-      if (i >= 2) throw e;
-      await sleep(1500 * 2 ** i);
+      if (i >= 3) throw e;
+      await sleep(2000 * 2 ** i);
+    } finally {
+      clearTimeout(timer);
     }
   }
 }
@@ -394,16 +409,26 @@ export function joinProducts(list) {
 // ---- The list: read from Bulbapedia, put together, kept on this device
 // { built, products: [[name, kind, date, page, order]], refs: { "set|number": [[product, version], …] } }
 export async function readBulbapedia(progress = () => {}, least = 100) {
+  try {
+    return await readAll(progress, least);
+  } catch (e) {
+    throw new Error(`${e?.message || e} (while reading ${STEPS[readStep] || "the lists"})`);
+  }
+}
+const STEPS = ["the merchandise pages", "the deck pages", "the Prize Pack pages", "the promo pages", "the lists"];
+let readStep = 0;
+async function readAll(progress, least) {
   const steps = 5;
   let step = 0;
-  const tick = () => progress(++step, steps);
+  readStep = 0;
+  const tick = () => progress((readStep = ++step), steps);
   const languages = /Portuguese|French|Italian|German|Spanish|Russian|Chinese|Korean|Japanese|Dutch|Polish|Thai|Indonesian|Traditional|Simplified/i;
   const merchTitles = (await search('intitle:"TCG Series merchandise"')).filter((t) => /^.+ TCG Series merchandise$/.test(t) && !languages.test(t));
   const products = [];
-  for (const [title, text] of await texts(merchTitles, 4)) products.push(...merchProducts(title, text));
+  for (const [title, text] of await texts(merchTitles, 2)) products.push(...merchProducts(title, text));
   tick();
   const decks = (await categoryPages("Theme Decks")).filter((t) => /\(TCG\)$/.test(t));
-  for (const [title, text] of await texts(decks)) {
+  for (const [title, text] of await texts(decks, 20)) {
     const p = deckProduct(title, text);
     if (p) products.push(p);
   }

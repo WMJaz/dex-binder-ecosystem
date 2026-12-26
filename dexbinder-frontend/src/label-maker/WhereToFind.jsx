@@ -70,11 +70,17 @@ export default function WhereToFind({ card, raw, online = true }) {
     let live = true;
     setState({ status: "loading" });
     loadWhere((step, of) => live && setState({ status: "loading", step, of }))
-      .then(async (where) => {
-        const list = await whereFor(card, raw, where);
-        if (live) setState({ status: "done", list, built: where.built });
-      })
-      .catch((e) => live && setState({ status: "error", message: String(e?.message || e) }));
+      .then(
+        async (where) => {
+          try {
+            const list = await whereFor(card, raw, where);
+            if (live) setState({ status: "done", list, built: where.built });
+          } catch (e) {
+            if (live) setState({ status: "error", match: true, message: String(e?.message || e) });
+          }
+        },
+        (e) => live && setState({ status: "error", message: String(e?.message || e) })
+      );
     return () => {
       live = false;
     };
@@ -129,7 +135,14 @@ export default function WhereToFind({ card, raw, online = true }) {
         </div>
       ) : state.status === "error" ? (
         <div className="space-y-2 rounded-lg border p-3 text-sm" role="alert">
-          <p>{online ? "Bulbapedia didn't answer, so the decks, boxes and promos can't be shown right now." : "Where to find needs internet the first time. Open it again once you're online."}</p>
+          <p>
+            {state.match
+              ? "The lists are here, but this card couldn't be looked up in them."
+              : online
+                ? "Bulbapedia's lists couldn't be read, so the decks, boxes and promos can't be shown right now."
+                : "Where to find needs internet the first time. Open it again once you're online."}
+          </p>
+          {online && state.message && <p className="text-xs break-words text-muted-foreground" data-details>Details: {state.message}</p>}
           {online && (
             <Button variant="outline" className="h-10" onClick={() => setAgain((n) => n + 1)}>
               <RefreshCw /> Try again
