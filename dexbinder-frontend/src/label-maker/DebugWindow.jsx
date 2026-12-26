@@ -45,15 +45,19 @@ export function DebugWindow({ online, onClose }) {
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[92dvh] gap-4 overflow-y-auto p-4 sm:p-6" data-debug-window>
-        <div className="space-y-1.5 pr-6">
+        <div className="pr-6">
           <DialogTitle className="flex items-center gap-2 text-lg font-extrabold">
             <Bug className="size-5 text-primary" /> Debug mode
             <span className="rounded-full bg-amber-200 px-2 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-800 dark:text-amber-50">On</span>
           </DialogTitle>
-          <DialogDescription>
+        </div>
+
+        <section className="space-y-1 rounded-lg border p-3" aria-label="Scanner report" data-debug-scanner>
+          <h3 className="text-sm font-bold">Scanner report</h3>
+          <DialogDescription className="text-sm">
             The scanner shows a report above its results in Find card and Advance Finder: what it saw, read and matched. Share it when a card scans wrong.
           </DialogDescription>
-        </div>
+        </section>
 
         <section className="space-y-1 rounded-lg border p-3" aria-label="Data lists">
           <h3 className="pb-1 text-sm font-bold">The app's data lists</h3>
