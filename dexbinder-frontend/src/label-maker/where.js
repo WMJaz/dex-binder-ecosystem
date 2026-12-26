@@ -1,5 +1,5 @@
 // Where to find (the app's side): which decks, boxes and collections, promos and Prize Packs held a card. The lists
-// are built from Bulbapedia outside the app (bulbapedia.js, the helper page and the where-import GitHub job) and
+// are built from Bulbapedia outside the app (bulbapedia.js, run by tools/where-update.mjs) and
 // saved on the app's own site as where/index.json: { v, built, products: [[name, kind, date, page, order]],
 // refs: { "set|number": [[product, version], …] } }. The app reads that file (never Bulbapedia), keeps it on this
 // device (IndexedDB, cardstore.js) so the tab works offline, and looks for a newer one once a day when online.

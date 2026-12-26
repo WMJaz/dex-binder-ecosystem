@@ -47,13 +47,11 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     name for Trainers and Energy, the same name and attacks for Pokémon (TCGdex). Bulbapedia is credited under the
     list (CC BY-NC-SA); product names, kinds and dates only, no product photos.
   - Making the Where to find lists: Bulbapedia shows a human check to servers (GitHub's) and refuses the app on some
-    phone networks, so the lists are made in a browser. Open `docs/where-build.html` (the helper page, built by
-    `node tools/where-page.mjs` from `tools/where-page-src.js` and `bulbapedia.js`), press Build the lists: it reads
-    Bulbapedia's English merchandise, deck, Prize Pack and Black Star Promos pages (about 15 requests), packs the
-    lists and posts them to jsonblob.com, then shows an address and a checksum. Run the "Where to find import" GitHub
-    job with those two (`gh workflow run where-import.yml -f address=... -f checksum=...`): `tools/where-import.mjs`
-    checks the checksum and that the lists look complete, then saves `docs/where/index.json`. Refresh when new
-    products come out.
+    phone networks, so the lists aren't made by a GitHub job or in the app. On a computer Bulbapedia lets in, run
+    `node tools/where-update.mjs` from the repo root (behind a proxy, with `NODE_USE_ENV_PROXY=1`). It reads Bulbapedia's
+    English merchandise, deck, Prize Pack and Black Star Promos pages with `bulbapedia.js` (about 15 seconds), checks
+    the lists look complete (enough products and cards, not far fewer than last time) and saves
+    `docs/where/index.json`; commit and push it. Refresh when new products come out.
   - Slab Label Maker labels (`LabelEditor.jsx`): Find card fills a label from the card database; the icon button beside it
     (`PickOneCard` in `Collection.jsx`, `labelFromCard` in `collection.js`) fills it from a card in your collection, offline too.
   - Price Compare (`Compare.jsx`, `compare.js`, side menu › Price Compare): a list of up to 5 cards, saved in this

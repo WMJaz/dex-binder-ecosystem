@@ -1,7 +1,7 @@
 // Where to find: reading Bulbapedia (https://bulbapedia.bulbagarden.net, CC BY-NC-SA) into the product lists.
 // Bulbapedia shows a human check to servers (GitHub's) and refuses the app on some phone networks, so this does not
-// run in the app: the helper page docs/where-build.html (tools/where-page.mjs) runs it in a browser Bulbapedia lets
-// in, then a GitHub job (where-import.yml) saves the result as docs/where/index.json, which the app reads (where.js).
+// run in the app: tools/where-update.mjs runs it on a computer Bulbapedia lets in and saves the result as
+// docs/where/index.json, which the app reads (where.js).
 // Only product names, kinds, dates and card lists are kept; the app credits Bulbapedia.
 //
 // Sources (English products):
@@ -10,7 +10,7 @@
 //  - the deck pages (Category:Theme Decks): each deck's full list
 //  - the Play! Pokémon Prize Pack pages: every card, foil or standard
 //  - the Black Star Promos pages: each promo and the product it came in
-import { KIND, numberKey, refKey } from "./wherekeys";
+import { KIND, numberKey, refKey } from "./wherekeys.js";
 
 const WIKI = "https://bulbapedia.bulbagarden.net/w/api.php";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
