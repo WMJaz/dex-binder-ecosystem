@@ -51,7 +51,7 @@ function CardPicture({ src }) {
   const [loaded, setLoaded] = useState(false);
   const [under, setUnder] = useState(true); // the preview stays under the picture until it has faded in
   const preview = usePreview(src);
-  const slow = useSlow(loaded || broken);
+  const slow = useSlow(loaded, src && `${src}/low.webp`);
   const img = useRef(null);
   // a picture already saved by the browser is complete before React can listen for it
   useEffect(() => {

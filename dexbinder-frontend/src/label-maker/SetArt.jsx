@@ -55,7 +55,7 @@ export function LogoImage({ src, className, wrap, onError }) {
   const preview = usePreview(src);
   const [loaded, setLoaded] = useState(false);
   const [under, setUnder] = useState(true);
-  const slow = useSlow(loaded);
+  const slow = useSlow(loaded, src);
   const blur = preview && slow; // a logo saved on the phone shows at once, with no blur and no fade
   const img = useRef(null);
   useEffect(() => {

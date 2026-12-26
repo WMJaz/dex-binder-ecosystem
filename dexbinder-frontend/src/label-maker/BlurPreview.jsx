@@ -23,7 +23,7 @@ export function Preview({ src, faded, className }) {
 export function PreviewBehind({ src, onError, className }) {
   const preview = usePreview(src);
   const [loaded, setLoaded] = useState(false);
-  const slow = useSlow(loaded);
+  const slow = useSlow(loaded, src);
   return (
     <img
       src={src}

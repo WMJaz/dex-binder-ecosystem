@@ -212,14 +212,49 @@ export function usePreviewsReady() {
 }
 
 // A picture saved on the phone usually arrives within a moment: it then shows at once, with no blur and no fade.
-// Only a picture still loading after this long gets its preview.
+// Only a picture still loading after this long gets its preview. One that has loaded on this device before (remembered
+// here: the last 2,000 addresses, in this browser only) waits longer still: it gets the preview only if it was
+// dropped from the phone's saved pictures and has to download again.
 export const SLOW = 150;
-export function useSlow(loaded) {
+const SLOW_SEEN = 1000;
+const SEEN = "dexSeenPictures";
+const MAX_SEEN = 2000;
+let seen = null;
+const seenList = () => {
+  if (!seen) {
+    try {
+      seen = new Set(JSON.parse(localStorage.getItem(SEEN) || "[]"));
+    } catch {
+      seen = new Set();
+    }
+  }
+  return seen;
+};
+let saving = 0;
+export function markSeen(src) {
+  const list = seenList();
+  if (!src || src.startsWith("data:") || list.has(src)) return;
+  list.add(src);
+  if (list.size > MAX_SEEN) list.delete(list.values().next().value);
+  clearTimeout(saving);
+  saving = setTimeout(() => {
+    try {
+      localStorage.setItem(SEEN, JSON.stringify([...list]));
+    } catch {
+      /* full or private window: remembered for this visit only */
+    }
+  }, 1000);
+}
+export function useSlow(loaded, src) {
+  const known = !!src && seenList().has(src);
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     if (loaded) return;
-    const t = setTimeout(() => setSlow(true), SLOW);
+    const t = setTimeout(() => setSlow(true), known ? SLOW_SEEN : SLOW);
     return () => clearTimeout(t);
-  }, [loaded]);
+  }, [loaded, known]);
+  useEffect(() => {
+    if (loaded) markSeen(src);
+  }, [loaded, src]);
   return slow;
 }

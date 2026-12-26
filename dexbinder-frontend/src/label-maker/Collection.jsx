@@ -31,7 +31,7 @@ export function CardImage({ src, name, number, plain, faded }) {
   const [state, setState] = useState(src ? "loading" : "none");
   const [under, setUnder] = useState(true); // the preview stays under the picture until it has faded in
   const preview = usePreview(src);
-  const slow = useSlow(state !== "loading");
+  const slow = useSlow(state === "ok", src);
   const img = useRef(null);
   useEffect(() => {
     if (img.current?.complete && img.current.naturalWidth) setState("ok");
