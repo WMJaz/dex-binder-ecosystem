@@ -6,7 +6,9 @@
 //   Each version of a card is its own entry, with its own copies: one Holo and two Reverse holo are two entries.
 //   binders: [{ id, name, cards: [card entry ids], created,
 //              type: "collection" | "sale" (For Sale), currency: "$", prices: { card entry id: price },
-//              locked (true: its cards, prices and name can't be changed until it is unlocked) }],
+//              locked (true: its cards, prices and name can't be changed until it is unlocked),
+//              wants: [wish ids] (V 1.11.5: Wishlist cards put in the binder as wanted cards; kept apart from cards so
+//              everything that reads a binder's cards is unchanged. See settleWants) }],
 //   wish:    [{ id, cardId, setId, lang, name, set, number, setCount, img, link, rarity…, version ("" any version),
 //              added }] } the Wishlist: cards you want and don't have. A wish leaves by itself once you add that card
 //              (that version, or any version when the wish is for any).
@@ -65,10 +67,47 @@ const openWishes = (wish, cards) => (wish || []).filter((w) => !cards.some((c) =
 export const wishFor = (collection, card, version) =>
   (collection.wish || []).find((w) => sameCardAnyVersion(w, card) && (version === undefined || (w.version || "") === (version || "")));
 // Adds a card to the Wishlist (one wish per card: a new version replaces the old wish), or takes it off
+// (a new version keeps the wish's id, so a binder it is wanted in keeps it)
 export function setWish(collection, card, on, version = "") {
+  const was = (collection.wish || []).find((w) => sameCardAnyVersion(w, card));
   const rest = (collection.wish || []).filter((w) => !sameCardAnyVersion(w, card));
   if (!on) return { ...collection, wish: rest };
-  return { ...collection, wish: [...rest, cleanWish({ ...card, id: newId(), version, added: Date.now() })] };
+  return { ...collection, wish: [...rest, cleanWish({ ...card, id: was?.id || newId(), version, added: was?.added || Date.now() })] };
+}
+
+// Wanted cards in binders (binder.wants: wish ids). A want whose wish has left the Wishlist is settled: when a card
+// you have answered it (you got the card), that card takes its place in the binder; when the wish was simply taken
+// off, it leaves the binder too. before: the wishes as they were, to know which card a gone wish was for.
+export function settleWants(collection, before = collection.wish) {
+  const open = new Set((collection.wish || []).map((w) => w.id));
+  const old = new Map((before || []).map((w) => [w.id, w]));
+  let changed = false;
+  const binders = (collection.binders || []).map((b) => {
+    const wants = b.wants || [];
+    if (wants.every((id) => open.has(id))) return b;
+    changed = true;
+    const got = [];
+    for (const id of wants) {
+      if (open.has(id)) continue;
+      const w = old.get(id);
+      const card = w && collection.cards.find((c) => answers(c, w));
+      if (card && !b.cards.includes(card.id) && !got.includes(card.id)) got.push(card.id);
+    }
+    return { ...b, wants: wants.filter((id) => open.has(id)), cards: [...b.cards, ...got] };
+  });
+  return changed ? { ...collection, binders } : collection;
+}
+// Puts Wishlist cards in a binder as wanted cards, or takes one out
+export function setWants(collection, binderId, wishIds, on = true) {
+  const open = new Set((collection.wish || []).map((w) => w.id));
+  return {
+    ...collection,
+    binders: collection.binders.map((b) => {
+      if (b.id !== binderId || b.locked) return b;
+      const wants = b.wants || [];
+      return { ...b, wants: on ? [...new Set([...wants, ...wishIds.filter((id) => open.has(id))])] : wants.filter((id) => !wishIds.includes(id)) };
+    }),
+  };
 }
 
 // Damaged or missing data starts an empty collection instead of breaking the page
@@ -110,9 +149,13 @@ export function cleanCollection(saved) {
     currency: CURRENCIES.includes(b.currency) ? b.currency : "$",
     prices: cleanPrices(b.prices),
     locked: b.locked === true,
+    wants: [...new Set((Array.isArray(b.wants) ? b.wants : []).map(text))].filter(Boolean),
   })).map((b) => ({ ...b, prices: Object.fromEntries(Object.entries(b.prices).filter(([id]) => b.cards.includes(id))) }));
-  const wish = (Array.isArray(obj.wish) ? obj.wish : []).filter(isObj).map(cleanWish).filter((w) => w.cardId || w.name);
-  return { cards, binders, wish: openWishes(wish.filter((w, i) => wish.findIndex((x) => sameCardAnyVersion(x, w)) === i), cards) };
+  const wishSeen = new Set();
+  const wish = (Array.isArray(obj.wish) ? obj.wish : []).filter(isObj).map(cleanWish).filter((w) => (w.cardId || w.name) && !wishSeen.has(w.id) && wishSeen.add(w.id));
+  const once = wish.filter((w, i) => wish.findIndex((x) => sameCardAnyVersion(x, w)) === i);
+  // wanted cards whose wish is gone (answered by a card, or not there) are settled as settleWants does
+  return settleWants({ cards, binders, wish: openWishes(once, cards) }, once);
 }
 
 // ---- For Sale binders
@@ -307,10 +350,26 @@ export function mergeCollection(mine, theirs) {
       // joined: this device's type, currency and prices win; the backup fills in prices this one doesn't have
       same.cards = [...new Set([...same.cards, ...list])];
       same.prices = { ...prices, ...(same.prices || {}) };
-    } else binders.push({ ...b, id: binders.some((x) => x.id === b.id) ? newId() : b.id, cards: list, prices });
+    } else binders.push({ ...b, id: binders.some((x) => x.id === b.id) ? newId() : b.id, cards: list, prices, wants: [] }); // wants: below
   }
   // wishes from both (this device's wins for the same card), less those the cards now answer
   const wish = [...(mine.wish || [])];
-  for (const w of theirs.wish || []) if (!wish.some((x) => sameCardAnyVersion(x, w))) wish.push(w);
-  return { cards, binders, wish: openWishes(wish, cards) };
+  const wishIds = new Map(); // backup wish id -> id on this device
+  for (const w of theirs.wish || []) {
+    const same = wish.find((x) => sameCardAnyVersion(x, w));
+    if (same) wishIds.set(w.id, same.id);
+    else {
+      const id = wish.some((x) => x.id === w.id) ? newId() : w.id;
+      wish.push({ ...w, id });
+      wishIds.set(w.id, id);
+    }
+  }
+  // the backup's wanted cards follow their binders
+  for (const b of theirs.binders) {
+    const wants = (b.wants || []).map((id) => wishIds.get(id)).filter(Boolean);
+    if (!wants.length) continue;
+    const same = binders.find((x) => norm(x.name) === norm(b.name));
+    if (same) same.wants = [...new Set([...(same.wants || []), ...wants])];
+  }
+  return settleWants({ cards, binders, wish: openWishes(wish, cards) }, wish);
 }

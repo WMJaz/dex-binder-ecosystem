@@ -2,6 +2,15 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.11.5",
+    date: "2026-12-27",
+    title: "Wanted cards in binders, and one Pick from My collection",
+    notes: ["Your Wishlist cards can now go in a binder as wanted cards: greyed at the bottom, not counted, like the Wishlist in All collection",
+      "When you get a wanted card, it becomes your card in that binder. Taken off your Wishlist, it leaves the binder too. A wanted card's window has Remove from this binder",
+      "Shared binder links show the wanted cards in their own Wanted section",
+      "Pick from My collection is now the same window in a binder, Price Compare and the Slab Label Maker: Favorites first, then your cards newest first, then your Wishlist. Cards already there show dimmed with a tag"],
+  },
+  {
     version: "1.11.4",
     date: "2026-12-26",
     title: "Add from My collection in the bottom bar",

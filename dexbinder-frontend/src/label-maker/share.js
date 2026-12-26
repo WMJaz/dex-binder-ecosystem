@@ -4,6 +4,8 @@
 // their name, set and number. Japanese cards carry the name you gave them (Trainer cards have no English one).
 // A card's version (versions.js) rides on its id: "sv07-111|reverse"; links made before versions have none.
 // f: the places of your Favorites in the list (they show the ★ marker); w: 1 for your Wishlist (cards you want).
+// a: the binder's wanted cards (Wishlist cards put in it, V 1.11.5), like x without copies or prices; older viewers
+// skip it.
 import { CURRENCIES } from "./collection";
 import { cleanVersion } from "./versions";
 
@@ -25,8 +27,15 @@ function fromB64(s) {
 const squeeze = async (bytes, how) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(how)).arrayBuffer());
 
 // The link for a binder. opts: { prices, copies, contact, trainer }. "z" + packed (most browsers), "j" + plain.
-export async function shareLink(binder, cards, { prices, copies, contact, trainer }) {
+const entry = (c) => {
+  const v = c.version ? `|${c.version}` : "";
+  if (!c.cardId) return [v, 1, null, c.name, c.set, c.number];
+  if (c.lang === "ja") return [`ja:${c.cardId}${v}`, 1, null, c.name];
+  return [`${c.cardId}${v}`];
+};
+export async function shareLink(binder, cards, { prices, copies, contact, trainer }, wanted = []) {
   const sale = binder.type === "sale" && prices;
+  const a = wanted.slice(0, Math.max(0, MAX_CARDS - cards.length)).map(entry);
   const x = cards.slice(0, MAX_CARDS).map((c) => {
     const price = sale && typeof binder.prices?.[c.id] === "number" ? binder.prices[c.id] : null;
     const qty = copies ? c.qty : 1;
@@ -37,7 +46,7 @@ export async function shareLink(binder, cards, { prices, copies, contact, traine
     return price !== null ? [id, qty, price] : qty > 1 ? [id, qty] : [id];
   });
   const favs = cards.slice(0, MAX_CARDS).flatMap((c, i) => (c.fav ? [i] : []));
-  const data = { v: 1, n: binder.name, t: trainer || "", s: sale ? 1 : 0, c: binder.currency || "$", d: Date.now(), m: contact || "", q: copies ? 1 : 0, x, ...(favs.length && { f: favs }), ...(binder.wish && { w: 1 }) };
+  const data = { v: 1, n: binder.name, t: trainer || "", s: sale ? 1 : 0, c: binder.currency || "$", d: Date.now(), m: contact || "", q: copies ? 1 : 0, x, ...(favs.length && { f: favs }), ...(binder.wish && { w: 1 }), ...(a.length && { a }) };
   const bytes = new TextEncoder().encode(JSON.stringify(data));
   const base = `${location.origin}${location.pathname}${VIEW}`;
   if (typeof CompressionStream === "function") return `${base}z${toB64(await squeeze(bytes, new CompressionStream("deflate-raw")))}`;
@@ -55,14 +64,14 @@ export async function readShare(hash = location.hash) {
   const d = JSON.parse(new TextDecoder().decode(bytes));
   if (!d || d.v !== 1 || !Array.isArray(d.x)) throw new Error("not a share link");
   const favs = new Set(Array.isArray(d.f) ? d.f.filter(Number.isInteger) : []);
-  const cards = d.x.slice(0, MAX_CARDS).filter(Array.isArray).map((e, i) => {
+  const read = (list, tag) => list.slice(0, MAX_CARDS).filter(Array.isArray).map((e, i) => {
     const [full, qty, price, name, set, number] = e;
     const [id, version = ""] = typeof full === "string" ? [full.slice(0, (full + "|").indexOf("|")), full.slice((full + "|").indexOf("|") + 1)] : [""];
     const ja = id.startsWith("ja:");
     const cardId = id.replace(/^ja:/, "");
     return {
       version: cleanVersion(version),
-      key: `v${i}`,
+      key: `${tag}${i}`,
       cardId: /^[\w.+-]{1,40}$/.test(cardId) ? cardId : "",
       lang: ja ? "ja" : "en",
       qty: Number.isInteger(qty) && qty >= 1 && qty <= 999 ? qty : 1,
@@ -70,9 +79,11 @@ export async function readShare(hash = location.hash) {
       name: text(name, 80),
       set: text(set, 80),
       number: text(number, 12),
-      ...(favs.has(i) && { fav: true }),
+      ...(tag === "v" && favs.has(i) && { fav: true }),
     };
   }).filter((c) => c.cardId || c.name);
+  const cards = read(d.x, "v");
+  const wanted = Array.isArray(d.a) ? read(d.a, "a").map((c) => ({ ...c, qty: 1, price: null })) : [];
   return {
     name: text(d.n, 60) || "Binder",
     trainer: text(d.t, 20),
@@ -83,5 +94,6 @@ export async function readShare(hash = location.hash) {
     copies: d.q === 1,
     wish: d.w === 1,
     cards,
+    wanted,
   };
 }

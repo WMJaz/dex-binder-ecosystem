@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BookmarkCheck, Camera, CircleHelp, Menu, Plus, Printer, Scale, Search, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,12 +11,13 @@ import SortableLabels from "./SortableLabels";
 import MyBinder, { AddCards } from "./MyBinder";
 import MyDex from "./MyDex";
 import Preview from "./Preview";
-import { CardSheet, PickOneCard, SearchBar, StickyStrip } from "./Collection";
+import { CardSheet, SearchBar, StickyStrip } from "./Collection";
+import { CollectionPicker } from "./Picker";
 import Finder from "./Finder";
 import ComparePage from "./Compare";
 import { MAX as COMPARE_MAX, fromDetails, inList, loadCompare, saveCompare } from "./compare";
 import { FilterChips, SortFilterButton, SortFilterSheet, binderFilters, dexFilters, filterCards, filterSets, rarityOf, useSortFilter } from "./SortFilter";
-import { ALL, FAV, WISH, addCard, cardFromLabel, copiesOf, labelFromCard, dexSets, loadCollection, matchCard, mergeCollection, newId as entryId, readSaved, saveCollection, sameCardAnyVersion, setVersion, setWish, wishFor } from "./collection";
+import { ALL, FAV, WISH, addCard, cardFromLabel, copiesOf, labelFromCard, dexSets, loadCollection, matchCard, mergeCollection, newId as entryId, readSaved, saveCollection, sameCardAnyVersion, setVersion, setWants, setWish, settleWants, wishFor } from "./collection";
 import { versionName } from "./versions";
 import { SlabMenuIcon } from "./menuIcons";
 import BackupDialog from "./BackupDialog";
@@ -155,7 +156,17 @@ export default function App() {
   const [sheet, setSheet] = useState(loadSheet);
   const [toast, setToast] = useState(null); // { text, label, run }: a short message, often with Undo
   const toastTimer = useRef(null);
-  const [collection, setCollection] = useState(loadCollection);
+  const [collection, setCollectionRaw] = useState(loadCollection);
+  // Every change goes through here: wanted cards in binders whose wish has left the Wishlist are settled (the card you
+  // got takes their place, or they leave with the wish), wherever the change came from (collection.js settleWants)
+  const setCollection = useCallback(
+    (next) =>
+      setCollectionRaw((prev) => {
+        const n = typeof next === "function" ? next(prev) : next;
+        return n === prev ? prev : settleWants(n, [...(prev.wish || []), ...(n.wish || [])]);
+      }),
+    []
+  );
   const [binderOpen, setBinderOpen] = useState(null); // the binder open in My Binder
   const [picking, setPicking] = useState(false); // Add from My collection, into the open binder
   const [dexOpen, setDexOpen] = useState(null); // the set open in My Dex
@@ -269,7 +280,7 @@ export default function App() {
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, []);
+  }, [setCollection]);
 
   useEffect(() => {
     if (tab === "labels" || tab === "preview") lastLabels.current = tab;
@@ -418,7 +429,7 @@ export default function App() {
       });
     }, 1500);
     return () => clearTimeout(wait);
-  }, [collection.cards, online, typesTry]);
+  }, [collection.cards, online, typesTry, setCollection]);
 
   // Sort and filter (My Binder, and My Dex's list of sets; inside a set its own Have / All / Missing switch is used)
   const [sorting, changeSort, resetSort] = useSortFilter();
@@ -563,6 +574,12 @@ export default function App() {
           onWish: (version) => wishCard({ ...base, ...(d && cardFromLabel(d)), cardId: base.cardId, lang: base.lang, setId: base.setId || d?.setId || "", number: base.number, setCount: base.setCount || 0 }, version),
           onUnwish: () => unwishCard(base),
         },
+        // opened as a wanted card in one of your binders (unlocked): it can leave that binder
+        inBinder: (() => {
+          const b = missingOpen.binder && collection.binders.find((x) => x.id === missingOpen.binder && !x.locked);
+          const w = b && wishFor(collection, base);
+          return w && (b.wants || []).includes(w.id) && { name: b.name, onRemove: () => (setCollection((c) => setWants(c, b.id, [w.id], false)), setMissingOpen(null), showToast({ text: `Took “${base.name}” out of “${b.name}”. It stays on your Wishlist` })) };
+        })(),
       },
     };
   })();
@@ -581,7 +598,16 @@ export default function App() {
     const next = setWish(before, card, false);
     colRef.current = next;
     setCollection(next);
-    showToast({ text: `Took “${card.name}” off your Wishlist`, label: "Undo", run: () => was && setCollection((c) => (wishFor(c, was) ? c : { ...c, wish: [...(c.wish || []), was] })) });
+    const inBinders = was ? before.binders.filter((b) => (b.wants || []).includes(was.id)).map((b) => b.id) : []; // Undo puts it back there too
+    showToast({
+      text: `Took “${card.name}” off your Wishlist`,
+      label: "Undo",
+      run: () =>
+        was &&
+        setCollection((c) =>
+          wishFor(c, was) ? c : { ...c, wish: [...(c.wish || []), was], binders: c.binders.map((b) => (inBinders.includes(b.id) ? { ...b, wants: [...new Set([...(b.wants || []), was.id])] } : b)) }
+        ),
+    });
   };
   const addFound = (details) => {
     const { collection: next, entry, wished } = addCard(colRef.current, cardFromLabel(details));
@@ -957,7 +983,7 @@ export default function App() {
                 open={binderOpen}
                 setOpen={setBinderOpen}
                 onOpenCard={(id, binder) => setCardOpen({ id, binder })}
-                onOpenWish={(w) => setMissingOpen({ base: { cardId: w.cardId, lang: w.lang, setId: w.setId, name: w.name, set: w.set, number: w.number, setCount: w.setCount, img: w.img } })}
+                onOpenWish={(w, binder) => setMissingOpen({ binder, base: { cardId: w.cardId, lang: w.lang, setId: w.setId, name: w.name, set: w.set, number: w.number, setCount: w.setCount, img: w.img } })}
                 onCreate={createBinder}
                 onEdit={editBinder}
                 onPrices={setPrices}
@@ -1151,10 +1177,12 @@ export default function App() {
       {picking && intoBinder && (
         <AddCards
           binder={intoBinder}
-          cards={[...collection.cards].sort((a, b) => b.added - a.added)}
+          cards={collection.cards}
+          wishes={collection.wish || []}
           onClose={() => setPicking(false)}
-          onAdd={(ids) => {
-            putInBinder(intoBinder.id, ids);
+          onAdd={(ids, wishIds) => {
+            if (ids.length) putInBinder(intoBinder.id, ids);
+            if (wishIds.length) setCollection((c) => setWants(c, intoBinder.id, wishIds));
             setPicking(false);
           }}
         />
@@ -1184,11 +1212,16 @@ export default function App() {
       )}
 
       {pickId && items.some((it) => it.id === pickId) && (
-        <PickOneCard
+        <CollectionPicker
+          kind="label"
+          one
+          title="Pick from My collection"
+          note="Tap a card to put it on this label."
           cards={collection.cards}
+          wishes={collection.wish || []}
           onClose={() => setPickId(null)}
           onPick={(c) => {
-            change(pickId, labelFromCard(c));
+            change(pickId, labelFromCard({ qty: 1, ...c }));
             setPickId(null);
           }}
         />

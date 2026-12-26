@@ -36,7 +36,8 @@ function loadOpts() {
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // ---- Your side: the share sheet of one binder
-export function ShareSheet({ binder, cards, onLock, onClose }) {
+// wanted: the binder's wanted cards (Wishlist cards put in it): in the link as "Wanted"
+export function ShareSheet({ binder, cards, wanted = [], onLock, onClose }) {
   const [opts, setOpts] = useState(loadOpts);
   const [link, setLink] = useState("");
   const [copied, setCopied] = useState(false);
@@ -52,10 +53,10 @@ export function ShareSheet({ binder, cards, onLock, onClose }) {
     }
   };
   // made again only when something in it changes
-  const sig = JSON.stringify([binder.name, binder.type, binder.currency, binder.prices, cards.map((c) => [c.id, c.cardId, c.lang, c.qty, c.name, c.set, c.number, c.version, c.fav]), opts]);
+  const sig = JSON.stringify([binder.name, binder.type, binder.currency, binder.prices, cards.map((c) => [c.id, c.cardId, c.lang, c.qty, c.name, c.set, c.number, c.version, c.fav]), wanted.map((c) => [c.id, c.cardId, c.lang, c.version]), opts]);
   useEffect(() => {
     let live = true;
-    shareLink(binder, cards, { ...opts, trainer: loadTrainer() }).then((l) => live && setLink(l));
+    shareLink(binder, cards, { ...opts, trainer: loadTrainer() }, wanted).then((l) => live && setLink(l));
     return () => {
       live = false;
     };
@@ -281,7 +282,7 @@ export function SharedView() {
   useEffect(() => {
     if (!shared || !online) return;
     let live = true;
-    const todo = shared.cards.filter((c) => c.cardId && !found[c.key]);
+    const todo = [...shared.cards, ...shared.wanted].filter((c) => c.cardId && !found[c.key]);
     (async () => {
       for (let i = 0; i < todo.length && live; i += 6) {
         const got = await Promise.all(
@@ -310,11 +311,13 @@ export function SharedView() {
     );
   }
   // Each card as shown: what was looked up, with the name you gave Japanese cards, your copies and price
-  const cards = shared.cards.map((c) => {
+  const shownCard = (c) => {
     const f = found[c.key];
     const base = f && !f.failed ? f : { cardId: c.cardId, lang: c.lang, name: c.name || (f?.failed ? c.cardId : "Loading…"), set: c.set, number: c.number || "", img: "", link: "", s2: "" };
     return { ...base, id: c.key, name: c.lang === "ja" && c.name ? c.name : base.name, qty: shared.copies ? c.qty : 1, price: c.price, added: 0, version: c.version, fav: c.fav };
-  });
+  };
+  const cards = shared.cards.map(shownCard);
+  const wantedCards = shared.wanted.map((c) => ({ ...shownCard(c), qty: 1, price: null })); // cards the trainer is looking for
   const priced = cards.filter((c) => c.price !== null);
   const total = priced.reduce((n, c) => n + c.price, 0);
   const copies = cards.reduce((n, c) => n + c.qty, 0);
@@ -330,9 +333,10 @@ export function SharedView() {
         ? [...matching].sort((a, b) => (price(a) === null) - (price(b) === null) || (filters.sort === "priceHigh" ? price(b) - price(a) : price(a) - price(b)) || byName(a, b))
         : sortCards(matching, filters.sort, (c) => -order.get(c.id));
   const narrowed = query.trim() || binderFilters(filters) > 0;
+  const wantedShown = filterCards(wantedCards.filter((c) => matchCard(c, query)), filters);
   const sorts = [["binder", "Binder order"], ["name", "Name A–Z"], ["set", "Set"], ["rarity", "Rarity"], ...(shared.sale ? [["priceHigh", "Price: high to low"], ["priceLow", "Price: low to high"]] : [])];
   const rarities = [...new Set(cards.map(rarityOf).filter(Boolean))].sort();
-  const openCard = cards.find((c) => c.id === open);
+  const openCard = cards.find((c) => c.id === open) || wantedCards.find((c) => c.id === open);
   const viewBinder = { shared: true, name: shared.name, currency: shared.currency, prices: Object.fromEntries(priced.map((c) => [c.id, c.price])) };
   return (
     <main className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-3 p-3 pt-0 pb-0">
@@ -356,6 +360,7 @@ export function SharedView() {
             {narrowed && `${shown.length} of `}
             {shared.wish ? `${plural(cards.length, "card")} wanted` : shared.copies && !narrowed ? plural(copies, "card") : plural(cards.length, "card")}
             {shared.sale && priced.length > 0 && <span className="font-bold text-foreground"> · total {formatPrice(Math.round(total * 100) / 100, shared.currency)}</span>}
+            {wantedCards.length > 0 && ` · ${narrowed ? `${wantedShown.length} of ` : ""}${wantedCards.length} wanted`}
           </p>
           {shared.wish && <p className="text-sm">Cards {shared.trainer || "this trainer"} is looking for.</p>}
           {shared.contact && (
@@ -383,7 +388,7 @@ export function SharedView() {
         <FilterChips page="binder" f={filters} onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))} />
       </div>
       {!online && <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">You're offline. The card pictures and details need internet.</p>}
-      {narrowed && !shown.length && <p className="py-8 text-center text-sm text-muted-foreground">No cards match{query.trim() ? ` “${query.trim()}”` : ""}.</p>}
+      {narrowed && !shown.length && !wantedShown.length && <p className="py-8 text-center text-sm text-muted-foreground">No cards match{query.trim() ? ` “${query.trim()}”` : ""}.</p>}
       <GrowingGrid items={shown} resetKey={`shared:${query}:${JSON.stringify(filters)}`}>
         {(c) => (
           <CardTile
@@ -394,6 +399,17 @@ export function SharedView() {
           />
         )}
       </GrowingGrid>
+      {/* The cards the trainer is looking for (Wishlist cards put in the binder), greyed like a Wishlist */}
+      {wantedShown.length > 0 && (
+        <section className="space-y-2" aria-label="Wanted" data-shared-wanted>
+          <h2 className="flex items-center gap-2 pt-1 text-xs font-extrabold tracking-wide text-primary after:h-px after:flex-1 after:bg-border">
+            WANTED · {shared.trainer || "this trainer"} is looking for these
+          </h2>
+          <GrowingGrid items={wantedShown} resetKey={`wanted:${query}:${JSON.stringify(filters)}`}>
+            {(c) => <CardTile key={c.id} card={c} missing wish onClick={() => setOpen(c.id)} />}
+          </GrowingGrid>
+        </section>
+      )}
       {/* The footer stays at the bottom while you scroll */}
       <p className="sticky bottom-0 z-10 -mx-3 mt-auto border-t bg-background/95 px-3 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] text-center text-xs text-muted-foreground backdrop-blur" data-shared-footer>
         {shared.at ? `Shared ${new Date(shared.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}. ` : ""}
@@ -419,7 +435,7 @@ export function SharedView() {
         <CardSheet
           key={openCard.id}
           card={openCard}
-          viewOnly={{ copies: shared.copies }}
+          viewOnly={{ copies: shared.copies && !openCard.id.startsWith("a") }}
           online={online}
           sale={shared.sale && { binder: viewBinder }}
           lockedHere

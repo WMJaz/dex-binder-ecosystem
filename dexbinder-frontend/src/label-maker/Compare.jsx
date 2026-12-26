@@ -2,16 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BookmarkCheck, Camera, ChevronLeft, ChevronRight, Eye, GripVertical, Info, Loader2, Plus, RefreshCw, Scale, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { cn } from "cn";
-import { CardImage, CardTile, ConfirmDialog, GrowingGrid, StickyStrip } from "./Collection";
+import { CardImage, ConfirmDialog, StickyStrip } from "./Collection";
+import { CollectionPicker } from "./Picker";
 import { VersionBadge } from "./VersionPicker";
 import { versionName } from "./versions";
 import { shopPrices } from "./MarketPrices";
 import { getCard } from "./cardstore";
 import { formatMoney, rateDay, refreshRates, useCurrency } from "./rates";
-import { matchCard } from "./collection";
 import { MAX, fromCollection, inList } from "./compare";
 import Lightbox from "./Lightbox";
 import SortableLabels from "./SortableLabels";
@@ -229,6 +227,7 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
       {picking && (
         <PickCards
           cards={collection.cards}
+          wishes={collection.wish || []}
           list={list}
           onClose={() => setPicking(false)}
           onAdd={(entries) => {
@@ -267,61 +266,22 @@ function Thumb({ e, onShot, className = "h-14 w-10" }) {
   );
 }
 
-// ---- Cards from your collection, ticked like adding cards to a binder (up to the free spaces)
-function PickCards({ cards, list, onAdd, onClose }) {
-  const [chosen, setChosen] = useState([]);
-  const [q, setQ] = useState("");
+// ---- Cards from your collection (and your Wishlist), ticked like adding cards to a binder (up to the free spaces):
+// the shared window of Picker.jsx
+function PickCards({ cards, wishes, list, onAdd, onClose }) {
   const free = MAX - list.length;
-  const shown = cards.filter((c) => matchCard(c, q));
-  const toggle = (c) =>
-    setChosen((ids) => (ids.includes(c.id) ? ids.filter((x) => x !== c.id) : ids.length < free ? [...ids, c.id] : ids));
-  const already = (c) => inList(list, fromCollection(c));
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        onOpenAutoFocus={(e) => e.preventDefault()}
-        className="inset-0 m-auto flex h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:h-[88vh] sm:max-w-3xl sm:rounded-xl"
-      >
-        <div className="shrink-0 space-y-2 p-3">
-          <DialogTitle className="pr-10 text-base font-extrabold">Pick from My collection</DialogTitle>
-          <DialogDescription className="text-xs">
-            {!cards.length
-              ? "Your collection is empty."
-              : chosen.length >= free
-                ? `That's ${free === 1 ? "the last space" : `all ${free} spaces`} in the compare list.`
-                : `Tap the cards to compare. ${free - chosen.length} more can be added.`}
-          </DialogDescription>
-          {cards.length > 6 && (
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input type="search" className="h-11 pl-9 text-base md:text-sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your cards" aria-label="Search your cards" />
-            </div>
-          )}
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-          {!cards.length && <p className="text-sm text-muted-foreground">Add cards to your collection first, or use Find card.</p>}
-          {cards.length > 0 && !shown.length && <p className="text-sm text-muted-foreground">No card matches “{q}”.</p>}
-          <GrowingGrid items={shown} resetKey={q}>
-            {(c) =>
-              already(c) ? (
-                <div key={c.id} className="relative opacity-50" title="Already in the compare list">
-                  <CardTile card={c} />
-                  <span className="absolute inset-x-1 top-1 rounded bg-foreground/80 px-1 text-center text-[10px] font-bold text-background">In the list</span>
-                </div>
-              ) : (
-                <CardTile key={c.id} card={c} selected={chosen.includes(c.id)} onClick={() => toggle(c)} />
-              )
-            }
-          </GrowingGrid>
-        </div>
-        <div className="grid shrink-0 grid-cols-2 gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
-          <Button variant="outline" className="h-12" onClick={onClose}>Cancel</Button>
-          <Button className="h-12 font-bold" disabled={!chosen.length} onClick={() => onAdd(chosen.map((id) => fromCollection(cards.find((c) => c.id === id))))}>
-            <Plus /> Add {chosen.length || ""}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+    <CollectionPicker
+      kind="compare"
+      title="Pick from My collection"
+      note={(n, full) => (full ? `That's ${free === 1 ? "the last space" : `all ${free} spaces`} in the compare list.` : `Tap the cards to compare. ${free - n} more can be added.`)}
+      cards={cards}
+      wishes={wishes}
+      max={free}
+      already={(c) => (inList(list, fromCollection(c)) ? "In the list" : "")}
+      onAdd={({ cards: got, wishes: wanted }) => onAdd([...got, ...wanted].map(fromCollection))}
+      onClose={onClose}
+    />
   );
 }
 
