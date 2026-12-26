@@ -112,7 +112,7 @@ export default function WhereToFind({ card, raw, online = true, footerClass = ""
           <span className="relative flex h-[76px] w-[60px] shrink-0 items-center justify-center" data-thumb="pack">
             <ProductDrawing kind="pack" className="absolute inset-0 size-full" />
             <span className="relative flex w-[46px] items-center justify-center [&_img]:h-auto [&_img]:max-h-9 [&_img]:w-full [&>*]:w-full [&>*]:max-w-full">
-              <SetArt art={artOf(logos, { setId: card.setId, lang: card.lang })} name={card.set || "Set"} setId={card.setId} />
+              <SetArt art={artOf(logos, { setId: card.setId, lang: card.lang })} name={card.set || "Set"} setId={card.setId} lang={card.lang} />
             </span>
           </span>
           <div className="min-w-0 flex-1 text-sm">

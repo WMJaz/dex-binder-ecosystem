@@ -232,7 +232,7 @@ function SetPage({ group, art, query, wished, onBack, onOpenCard, onOpenMissing 
           logo, name, count and progress */}
       <StickyBack onBack={onBack} />
       <Card className="gap-3 px-4 py-4 sm:mx-auto sm:w-full sm:max-w-xl">
-        <SetArt key={group.key} art={art} name={group.name} setId={group.setId} big />
+        <SetArt key={group.key} art={art} name={group.name} setId={group.setId} lang={group.lang} big />
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="min-w-0 truncate text-lg leading-tight font-extrabold">
             {group.name} {group.lang === "ja" && <span className="align-middle text-xs font-bold text-muted-foreground">JP</span>}
@@ -360,7 +360,7 @@ export default function MyDex({ collection, query = "", filters, open, setOpen, 
                 <button type="button" className="flex items-center gap-3 p-3 text-left" onClick={() => ((listY.current = window.scrollY), setOpen(g.key))}>
                   {/* The set's logo; else its symbol; else the app's badge with its initials */}
                   <span className="flex h-10 w-16 shrink-0 items-center justify-center" aria-hidden="true">
-                    <SetArt art={artOf(logos, g)} name={g.name} setId={g.setId} />
+                    <SetArt art={artOf(logos, g)} name={g.name} setId={g.setId} lang={g.lang} />
                   </span>
                   <span className="min-w-0 flex-1 space-y-1.5">
                     <span className="flex items-baseline gap-2">

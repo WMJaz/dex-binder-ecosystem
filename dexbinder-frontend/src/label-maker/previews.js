@@ -21,6 +21,7 @@ const changed = () => {
   version++;
   index.clear();
   urls.clear();
+  logoArt = null;
   listeners.forEach((f) => f());
 };
 
@@ -181,4 +182,24 @@ export function usePreview(src) {
   start();
   useSyncExternalStore(subscribe, snapshot, snapshot);
   return previewOf(src);
+}
+
+// A set's logo and symbol addresses as the previews know them ({} when none): so My Dex and the card windows can show
+// the logo (and its preview) before TCGdex's set list has arrived, and offline when it can't be asked
+let logoArt = null; // setId → { logo, symbol }
+export function logoArtOf(setId) {
+  if (!data?.logos || !setId) return {};
+  if (!logoArt) {
+    logoArt = {};
+    for (const key of Object.keys(data.logos)) {
+      const m = /^(?:en|univ)\/[^/]+\/([^/]+)\/(logo|symbol)$/.exec(key);
+      if (m) (logoArt[m[1]] ||= {})[m[2]] = `https://assets.tcgdex.net/${key}.webp`;
+    }
+  }
+  return logoArt[setId] || {};
+}
+export function useLogoArt(setId) {
+  start();
+  useSyncExternalStore(subscribe, snapshot, snapshot);
+  return logoArtOf(setId);
 }

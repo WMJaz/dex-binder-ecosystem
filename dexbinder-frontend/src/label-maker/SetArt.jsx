@@ -2,7 +2,7 @@
 // sets only: TCGdex has no Japanese logos) and are shown as they are, only to say which set a card is from.
 import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
-import { usePreview } from "./previews";
+import { useLogoArt, usePreview } from "./previews";
 import { loadSetLogos, seriesOf } from "./cards";
 import { withCode } from "./setcodes";
 
@@ -85,7 +85,11 @@ export function LogoImage({ src, className, wrap, onError }) {
 
 // A set's picture: its logo; else its symbol (list only); else the app's badge. A picture that fails to load
 // moves on to the next one.
-export function SetArt({ art, name, setId, big }) {
+// lang: a Japanese set has no TCGdex logo. Until TCGdex's set list is here (or offline without it), the logo the
+// previews know is used, so the logo and its blurry preview show at once instead of the badge
+export function SetArt({ art, name, setId, big, lang }) {
+  const known = useLogoArt(lang === "ja" ? "" : setId);
+  if (!art.logo && !art.symbol) art = known;
   const [bad, setBad] = useState({});
   const fail = (src) => () => setBad((b) => ({ ...b, [src]: true }));
   const img = (src, className, wrap) => <LogoImage key={src} src={src} onError={fail(src)} className={cn("object-contain", className)} wrap={wrap} />;
@@ -98,11 +102,12 @@ export function SetArt({ art, name, setId, big }) {
 // Japanese sets and sets with no logo get the app's badge; a card typed by hand (no set id) keeps the plain name.
 export function SetLine({ setId, lang, name }) {
   const logos = useSetLogos();
+  const known = useLogoArt(lang === "ja" ? "" : setId);
   const [bad, setBad] = useState(false);
   if (!setId) return name;
   const shown = withCode(name, lang, setId); // "Stellar Crown (SCR)"
-  const logo = !bad && artOf(logos, { setId, lang }).logo;
-  if (logos === null && lang !== "ja") return shown; // the logo list is on its way: the name until then, no flicker
+  const logo = !bad && (artOf(logos, { setId, lang }).logo || known.logo);
+  if (logos === null && lang !== "ja" && !logo) return shown; // the logo list is on its way: the name until then, no flicker
   return (
     <span className="flex flex-col items-start gap-1.5">
       <span>{shown}</span>
