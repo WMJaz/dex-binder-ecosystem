@@ -19,12 +19,12 @@ export function ThemeSwitch({ dark }) {
     <span className={cn("dn-switch", dark && "dn-on")} aria-hidden="true" data-theme-switch={dark ? "dark" : "light"}>
       <span className="dn-day" />
       <span className="dn-night" />
-      <span className="dn-cloud" style={{ width: 15, height: 7, left: 44, top: 8 }} />
-      <span className="dn-cloud" style={{ width: 10, height: 5, left: 55, top: 23 }} />
-      <span className="dn-spark dn-spark-day" style={{ left: 37, top: 20, fontSize: 8 }}>✦</span>
-      <span className="dn-spark dn-spark-night" style={{ left: 9, top: 6, fontSize: 9 }}>✦</span>
-      <span className="dn-spark dn-spark-night" style={{ left: 24, top: 20, fontSize: 7 }}>✦</span>
-      <span className="dn-spark dn-spark-night" style={{ left: 7, top: 22, fontSize: 5 }}>✦</span>
+      <span className="dn-cloud" style={{ width: 11, height: 5, left: 33, top: 6 }} />
+      <span className="dn-cloud" style={{ width: 8, height: 4, left: 41, top: 17 }} />
+      <span className="dn-spark dn-spark-day" style={{ left: 28, top: 14, fontSize: 6 }}>✦</span>
+      <span className="dn-spark dn-spark-night" style={{ left: 7, top: 4, fontSize: 7 }}>✦</span>
+      <span className="dn-spark dn-spark-night" style={{ left: 18, top: 15, fontSize: 6 }}>✦</span>
+      <span className="dn-spark dn-spark-night" style={{ left: 5, top: 16, fontSize: 4 }}>✦</span>
       <span className={cn("dn-knob", stretch && "dn-go")}>
         <span className="dn-cover" />
       </span>

@@ -49,7 +49,7 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
           {remind && <span className="size-2.5 rounded-full bg-destructive" aria-label="Not backed up" />}
         </button>
         {/* the whole row is the switch: tap anywhere on it */}
-        <button type="button" role="switch" aria-checked={Boolean(dark)} aria-label="Dark mode" onClick={onTheme} className={cn(item, "py-1")} data-menu-theme>
+        <button type="button" role="switch" aria-checked={Boolean(dark)} aria-label="Dark mode" onClick={onTheme} className={cn(item, "py-1.5")} data-menu-theme>
           <MoonMenuIcon className="size-6 shrink-0" />
           <span className="flex-1">
             Dark mode
