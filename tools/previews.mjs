@@ -11,6 +11,9 @@
 //                  downloaded once by the app and kept on the device
 //   manifest.json  { v, built, size, sets: { "en/sv10": check } }: the app compares the checks and downloads
 //   sets/en/sv10.json  [check, "1,2,3", base64] only for the sets that changed
+//   logos.json     { v, built, logos: { "en/sv/sv10/logo": base64 } }: set logos and symbols (English: TCGdex has
+//                  no Japanese logos), see-through parts kept, made at the logo's own shape; the manifest's "logos"
+//                  is its check
 //   build.json     what the last run added and couldn't add
 //
 //   node tools/previews.mjs           add what is missing
@@ -107,6 +110,48 @@ async function worker() {
 await Promise.all(Array.from({ length: AT_ONCE }, worker));
 report.left = todo.length - next;
 
+// ---- set logos and symbols (TCGdex's set list names them); only those without a preview yet ----
+const LOGOS = path.join(DIR, "logos.json");
+const keptLogos = read(LOGOS, { logos: {} }).logos || {};
+const logos = {};
+try {
+  const list = await fetch("https://api.tcgdex.net/v2/en/sets").then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`))));
+  const urls = list.flatMap((x) => [x.logo, x.symbol]).filter((u) => typeof u === "string" && u.startsWith(ASSETS));
+  let at = 0;
+  report.logos = { added: 0, failed: [] };
+  await Promise.all(
+    Array.from({ length: 6 }, async () => {
+      while (at < urls.length) {
+        const url = urls[at++];
+        const key = url.slice(ASSETS.length);
+        if (keptLogos[key]) {
+          logos[key] = keptLogos[key];
+          continue;
+        }
+        try {
+          const buf = await picture(`${url}.webp`);
+          if (!buf) throw new Error("no picture");
+          const meta = await sharp(buf).metadata();
+          const k = 100 / Math.max(meta.width, meta.height);
+          const w = Math.max(1, Math.round(meta.width * k));
+          const h = Math.max(1, Math.round(meta.height * k));
+          const { data } = await sharp(buf).resize(w, h, { fit: "fill" }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+          logos[key] = Buffer.from(rgbaToThumbHash(w, h, data)).toString("base64");
+          report.logos.added++;
+        } catch (e) {
+          report.logos.failed.push(`${key} ${e.message}`);
+        }
+      }
+    })
+  );
+} catch (e) {
+  Object.assign(logos, keptLogos); // TCGdex's set list didn't answer: the kept ones stay
+  report.logos = { error: e.message };
+}
+const sortedLogos = Object.fromEntries(Object.keys(logos).sort().map((k) => [k, logos[k]]));
+const logosChanged = JSON.stringify(sortedLogos) !== JSON.stringify(Object.fromEntries(Object.keys(keptLogos).sort().map((k) => [k, keptLogos[k]])));
+const logosCheck = check("logos", JSON.stringify(sortedLogos));
+
 // ---- write the files (sets in the databases' order; a set's file only when it changed) ----
 const sets = {};
 const manifest = {};
@@ -132,14 +177,16 @@ for (const lang of ["en", "ja"]) {
   const d = path.join(DIR, "sets", lang);
   if (fs.existsSync(d)) for (const f of fs.readdirSync(d)) if (!had.has(path.join(d, f))) fs.rmSync(path.join(d, f));
 }
-const changed = JSON.stringify(all.sets || {}) !== JSON.stringify(sets);
+const oldManifest = read(path.join(DIR, "manifest.json"), {});
+const changed = JSON.stringify(all.sets || {}) !== JSON.stringify(sets) || logosChanged || oldManifest.logos !== logosCheck;
 const built = changed ? new Date().toISOString() : all.built;
 if (changed) {
   fs.writeFileSync(path.join(DIR, "all.json"), JSON.stringify({ v: 1, built, size, sets }) + "\n");
-  fs.writeFileSync(path.join(DIR, "manifest.json"), JSON.stringify({ v: 1, built, size, cards: kept.size, sets: manifest }) + "\n");
+  if (logosChanged || !fs.existsSync(LOGOS)) fs.writeFileSync(LOGOS, JSON.stringify({ v: 1, built, logos: sortedLogos }) + "\n");
+  fs.writeFileSync(path.join(DIR, "manifest.json"), JSON.stringify({ v: 1, built, size, cards: kept.size, logos: logosCheck, sets: manifest }) + "\n");
 }
 // the report is written only when something happened, so a quiet week makes no commit
 report.cards = Object.values(sets).reduce((n, s) => n + s[1].split(",").length, 0);
 report.finished = new Date().toISOString();
-if (changed || report.failed.length) fs.writeFileSync(path.join(DIR, "build.json"), JSON.stringify(report, null, 1) + "\n");
+if (changed || report.failed.length || report.logos?.failed?.length) fs.writeFileSync(path.join(DIR, "build.json"), JSON.stringify(report, null, 1) + "\n");
 console.log(JSON.stringify({ ...report, failed: report.failed.length, firstFailed: report.failed.slice(0, 10) }, null, 1));
