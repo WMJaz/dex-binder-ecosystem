@@ -23,7 +23,7 @@ export function WhatsNew({ seen, onClose, onAll }) {
   const one = list.length === 1;
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[92dvh] gap-4 overflow-y-auto p-4 sm:max-w-md sm:p-6">
+      <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto p-4 sm:max-w-md sm:p-6">
         <div className="space-y-1.5 pr-6">
           <span className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">
             <Sparkles className="size-3.5" /> V {list[0].version}
@@ -61,7 +61,7 @@ export function WhatsNew({ seen, onClose, onAll }) {
 export function ReleaseNotes({ onClose }) {
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[92dvh] gap-3 overflow-y-auto p-4 sm:max-w-lg sm:p-6">
+      <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] gap-3 overflow-x-hidden overflow-y-auto p-4 sm:max-w-lg sm:p-6">
         <div className="space-y-1 pr-6">
           <DialogTitle className="text-lg font-extrabold">Release notes</DialogTitle>
           <DialogDescription>What each version of Dex-Binder brought. You have V {version}.</DialogDescription>
