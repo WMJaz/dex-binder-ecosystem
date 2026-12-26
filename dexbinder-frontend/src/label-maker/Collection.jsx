@@ -548,7 +548,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
 
         <div className="flex min-h-0 flex-1 flex-col sm:grid sm:grid-cols-[300px_minmax(0,1fr)] sm:border-t">
           {/* Left: the card and what you do with it */}
-          <div className={cn("flex min-h-0 flex-col gap-3 px-4 pb-3 sm:overflow-y-auto sm:border-r sm:pt-4", isPrice ? "shrink-0" : "flex-1 overflow-y-auto")}>
+          <div className={cn("flex min-h-0 flex-col gap-3 px-4 pb-3 sm:overflow-y-auto sm:border-r sm:pt-4", isPrice ? "shrink-0" : "flex-1 overflow-y-auto", view === "where" && "max-sm:pb-0", side === "where" && "sm:pb-0")}>
             <div className="flex items-center gap-3 sm:flex-col sm:items-stretch">
               {card.img ? (
                 <button
@@ -598,8 +598,8 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
             </div>
 
             {/* Where to find: the phone's second tab; on a computer the left side's second tab */}
-            <div className={cn(view !== "where" && "max-sm:hidden", side !== "where" && "sm:hidden")}>
-              {(view === "where" || side === "where") && <WhereToFind card={card} raw={cardInfo.raw} online={online} />}
+            <div className={cn("flex flex-1 flex-col", view !== "where" && "max-sm:hidden", side !== "where" && "sm:hidden")}>
+              {(view === "where" || side === "where") && <WhereToFind card={card} raw={cardInfo.raw} online={online} footerClass="-mx-5 -mb-1 px-5" />}
             </div>
 
             <div className={cn("space-y-4", view !== "details" && "max-sm:hidden", side !== "details" && "sm:hidden")}>

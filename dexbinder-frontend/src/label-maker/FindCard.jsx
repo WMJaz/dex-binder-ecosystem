@@ -638,7 +638,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             )}
             {/* Details and Where to find: the phone's first two tabs; on a computer the left side, with its two tabs */}
             {tabs && (
-              <div className={cn("min-h-0 overflow-y-auto sm:border-r", pane === "details" || pane === "where" ? "flex-1" : "max-sm:hidden")}>
+              <div className={cn("flex min-h-0 flex-col overflow-y-auto sm:border-r", pane === "details" || pane === "where" ? "flex-1" : "max-sm:hidden")}>
                 <div className="hidden p-3 pb-0 sm:block sm:px-4 sm:pt-4">
                   <div role="tablist" aria-label="Card" className="grid grid-cols-2 gap-1 rounded-full border bg-card p-1">
                     {[["details", "Details"], ["where", "Where to find"]].map(([v, name]) => (
@@ -649,12 +649,13 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
                   </div>
                 </div>
                 <div className={cn(pane !== "details" && "max-sm:hidden", side !== "details" && "sm:hidden")}>{detailsPanel}</div>
-                <div className={cn("p-3 sm:p-4", pane !== "where" && "max-sm:hidden", side !== "where" && "sm:hidden")}>
+                <div className={cn("flex flex-1 flex-col p-3 sm:p-4", pane !== "where" && "max-sm:hidden", side !== "where" && "sm:hidden")}>
                   {pick && (pane === "where" || side === "where") && (
                     <WhereToFind
                       card={{ name: details.name, cardId: chosen, setId: pick.card.set?.id, set: pick.setName, number: String(pick.card.localId), lang: chosenLang }}
                       raw={pick.card}
                       online={navigator.onLine}
+                      footerClass="-mx-4 -mb-4 px-4 sm:-mx-5 sm:-mb-5 sm:px-5"
                     />
                   )}
                 </div>

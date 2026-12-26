@@ -58,7 +58,7 @@ export function TabRow({ tabs, value, onChange, label = "Show" }) {
 }
 
 // card: { name, cardId, setId, set (its set's name), number, lang }; raw: its TCGdex details (versions, attacks)
-export default function WhereToFind({ card, raw, online = true }) {
+export default function WhereToFind({ card, raw, online = true, footerClass = "" }) {
   const logos = useSetLogos();
   const ja = card.lang === "ja";
   const [state, setState] = useState({ status: "loading" }); // loading | done (list, built) | error (message)
@@ -93,7 +93,7 @@ export default function WhereToFind({ card, raw, online = true }) {
   const kinds = state.status === "done" ? [0, 1, 2, 3].map((k) => [k, state.list.filter((e) => e.kind === k)]).filter(([, l]) => l.length) : [];
 
   return (
-    <div className="space-y-4 p-1" data-where>
+    <div className="flex flex-1 flex-col gap-4 p-1" data-where>
       {/* Booster packs (TCGdex): the set's logo, the versions in packs, or why it isn't in packs */}
       <section className="space-y-2">
         <h3 className="text-xs font-semibold text-muted-foreground">Booster packs</h3>
@@ -190,9 +190,10 @@ export default function WhereToFind({ card, raw, online = true }) {
         </>
       )}
 
-      {/* The same footer as the price tabs: a bar at the bottom, the credit on the left and the site's link on the right.
-          It stays at the bottom of the screen while the list scrolls. */}
-      <div className="sticky bottom-0 -mx-1 flex min-h-10 items-center justify-between gap-3 border-t bg-background px-1 shadow-[0_1.5rem_0_0_var(--color-background)]" data-where-footer>
+      {/* The same footer as the price tabs: a bar at the bottom of the tab, edge to edge, the credit on the left and the
+          site's link on the right. Short lists push it down (mt-auto), long ones scroll under it (sticky). footerClass
+          (from the window) stretches it over the window's padding. */}
+      <div className={cn("sticky bottom-0 mt-auto flex min-h-10 shrink-0 items-center justify-between gap-3 border-t bg-background", footerClass)} data-where-footer>
         <p className="min-w-0 py-2 text-[11px] text-muted-foreground">
           From{" "}
           <a href={CREDIT} target="_blank" rel="noreferrer" className="underline underline-offset-2">
