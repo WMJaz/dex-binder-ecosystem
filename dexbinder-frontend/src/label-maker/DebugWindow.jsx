@@ -15,10 +15,6 @@ const day = (iso) => {
   const t = Date.parse(iso || "");
   return Number.isFinite(t) ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
 };
-const stamp = (iso) => {
-  const t = Date.parse(iso || "");
-  return Number.isFinite(t) ? new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
-};
 const getJSON = (file) => fetch(file, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const HOW = { auto: "Automatic", claude: "Ask Claude", live: "Live in the app" };
 const BADGE = {
@@ -104,12 +100,9 @@ export function DebugWindow({ online, onClose }) {
                   </div>
                 );
               })}
-              <p className="border-t pt-1.5 text-xs text-muted-foreground" data-checked>
-                Last checked by Claude: {stamp(data.checked) || "—"}
-              </p>
             </>
           )}
-          <p className="pt-1 text-xs text-muted-foreground tabular-nums">
+          <p className="border-t pt-1.5 text-xs text-muted-foreground tabular-nums">
             App V {version}
             {build ? ` · build ${build}` : ""}
           </p>
