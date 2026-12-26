@@ -1,9 +1,9 @@
 // Pick from My collection: one window for a binder (Add cards), Price Compare and the Slab Label Maker, so they look
-// and work the same. Your Favorites first, then your other cards (newest added first), then your Wishlist at the
-// bottom, greyed like in the Wishlist. Cards already there show dimmed with a tag (In this binder, In the list).
+// and work the same. One list, no headings: your Favorites first, then your other cards (newest added first), then
+// your Wishlist at the end, greyed like in the Wishlist. Cards already there show dimmed with a tag (In this binder, In the list).
 // Several cards are ticked and added together, or (one) a single tap picks one card (a label).
 import { useState } from "react";
-import { Heart, Plus, Search, Star } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -38,39 +38,25 @@ export function CollectionPicker({ kind, title, note, cards, wishes = [], alread
     const tag = already(c, wish);
     if (tag)
       return (
-        <div key={key} className="relative opacity-50 [&>button]:w-full" title={tag} data-picker-already>
+        <div key={key} className="relative opacity-50 [&>button]:w-full" title={tag} data-picker-already data-kind={wish ? "wish" : c.fav ? "fav" : "card"}>
           <CardTile card={c} missing={wish} wish={wish} />
           <span className="absolute inset-x-1 top-1 rounded bg-foreground/80 px-1 text-center text-[10px] font-bold text-background">{tag}</span>
         </div>
       );
     return (
+      <div key={key} className="contents" data-kind={wish ? "wish" : c.fav ? "fav" : "card"}>
       <CardTile
-        key={key}
         card={c}
         missing={wish}
         wish={wish}
         selected={!one && chosen.includes(key)}
         onClick={() => (one ? onPick(c, wish) : toggle(key))}
       />
+      </div>
     );
   };
-  // headings only when there is more than one kind of card to tell apart
-  const kinds = [favs.length || cards.some((c) => c.fav), rest.length, wished.length || wishes.length].filter(Boolean).length;
-  const section = (name, icon, list, wish, hint) =>
-    list.length > 0 && (
-      <section key={name} className="space-y-2" aria-label={name} data-picker-section={name}>
-        {kinds > 1 && (
-          <h3 className="flex items-center gap-1.5 pt-1 text-xs font-extrabold tracking-wide text-muted-foreground">
-            {icon}
-            {name.toUpperCase()}
-            {hint && <span className="font-semibold normal-case">· {hint}</span>}
-          </h3>
-        )}
-        <GrowingGrid items={list} resetKey={`${name}|${q}`}>
-          {(c) => tile(c, wish)}
-        </GrowingGrid>
-      </section>
-    );
+  // one list, no headings: Favorites first, then your other cards, then your Wishlist (greyed, with ♡)
+  const items = [...favs.map((c) => ({ c })), ...rest.map((c) => ({ c })), ...wished.map((c) => ({ c, wish: true }))];
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -90,12 +76,12 @@ export function CollectionPicker({ kind, title, note, cards, wishes = [], alread
             </div>
           )}
         </div>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 pb-3">
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
           {!total && <p className="text-sm text-muted-foreground">Add cards to your collection first, or use Find card.</p>}
           {total > 0 && !found && <p className="text-sm text-muted-foreground">No card matches “{q}”.</p>}
-          {section("Favorites", <Star className="size-3.5 fill-gold text-gold" />, favs, false)}
-          {section("Your cards", null, rest, false, "newest first")}
-          {section("Wishlist", <Heart className="size-3.5 text-[#993556] dark:text-[#ed93b1]" />, wished, true, "cards you don't have")}
+          <GrowingGrid items={items} resetKey={q}>
+            {({ c, wish }) => tile(c, wish)}
+          </GrowingGrid>
         </div>
         <div className={one ? "shrink-0 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]" : "grid shrink-0 grid-cols-2 gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]"}>
           <Button variant="outline" className="h-12 w-full" onClick={onClose}>Cancel</Button>

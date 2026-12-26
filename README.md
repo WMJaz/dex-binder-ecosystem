@@ -77,8 +77,8 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     Japanese logos), shown by `LogoImage` in `SetArt.jsx` (My Dex, a set's page, a card's Set line, Where to find);
     the logo itself is shown unchanged once loaded
   - Pick from My collection (`Picker.jsx`, `CollectionPicker`): one window for a binder's My collection button,
-    Price Compare and a label's From My collection button. Favorites first, then your cards newest first, then your
-    Wishlist; cards already there dimmed with a tag. A binder takes Wishlist cards as wanted cards
+    Price Compare and a label's From My collection button. One list, no headings: Favorites first, then your cards
+    newest first, then your Wishlist; cards already there dimmed with a tag. A binder takes Wishlist cards as wanted cards
     (`binder.wants`: wish ids, kept apart from `binder.cards`; `settleWants` in `collection.js`, run on every change
     in `App.jsx`: a want answered by a card becomes that card in the binder, a wish taken off leaves the binder).
     Wanted cards show greyed at the end of the binder, uncounted, and in a shared link's Wanted section (`a`)
