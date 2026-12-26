@@ -2,14 +2,15 @@ import { useState } from "react";
 import { Bug, ChevronDown, Share2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
-import { clearReport, shareReport, useScanDebug, useScanReport } from "./scandebug";
+import { clearReport, shareReport, showReport, useScanDebug, useScanReports } from "./scandebug";
 import { version } from "./version.json";
 
 // The scanner debug report (scandebug.js), shown above the scan results in Find card and Advance Finder when debug
 // mode is on (tap the version in the side menu five times).
 export function ScanReport({ className }) {
   const on = useScanDebug();
-  const tr = useScanReport();
+  const { list, at } = useScanReports();
+  const tr = list[at] || null;
   const [saved, setSaved] = useState("");
   if (!on || !tr) return null;
   const share = async () => setSaved(await shareReport(tr, version).catch(() => "failed"));
@@ -26,7 +27,25 @@ export function ScanReport({ className }) {
         </button>
       </div>
 
-      {tr.boxes ? <ManyCards tr={tr} /> : <CardParts t={tr} />}
+      {/* several photos chosen at once: one report per photo */}
+      {list.length > 1 && (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Which photo" data-report-photos>
+          {list.map((r, i) => (
+            <button
+              key={r.part ?? i}
+              type="button"
+              aria-pressed={i === at}
+              onClick={() => (setSaved(""), showReport(i))}
+              className={cn("h-8 rounded-full border px-3 text-xs font-bold", i === at ? "border-amber-600 bg-amber-200 text-amber-950 dark:border-amber-500 dark:bg-amber-800 dark:text-amber-50" : "border-amber-300 hover:bg-amber-100 dark:border-amber-800 dark:hover:bg-amber-900")}
+            >
+              Photo {(r.part ?? i) + 1}
+            </button>
+          ))}
+          {list.length < (tr.parts || 0) && <span className="self-center text-muted-foreground">of {tr.parts}</span>}
+        </div>
+      )}
+
+      {tr.boxes ? <ManyCards key={`${tr.group}-${tr.part}`} tr={tr} /> : <CardParts t={tr} />}
 
       {tr.frames?.length > 0 && (
         <Part title={`Live frames (last ${tr.frames.length})`}>

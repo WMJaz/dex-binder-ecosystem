@@ -12,7 +12,9 @@ let on = (() => {
     return false;
   }
 })();
-let report = null; // the last scan's trace
+// The last scan's reports: one, or one per photo when several photos were chosen at once (traces with the same group,
+// in photo order: trace.part). at: the one shown.
+let state = { list: [], at: 0 };
 const listeners = new Set();
 const notify = () => listeners.forEach((f) => f());
 const subscribe = (f) => {
@@ -28,22 +30,33 @@ export function setScanDebug(value) {
   } catch {
     /* for this visit only */
   }
-  if (!on) report = null;
+  if (!on) state = { list: [], at: 0 };
   notify();
 }
 export const useScanDebug = () => useSyncExternalStore(subscribe, () => on);
-export const useScanReport = () => useSyncExternalStore(subscribe, () => report);
+export const useScanReports = () => useSyncExternalStore(subscribe, () => state);
+// the report shown (the newest, or the photo picked)
+export const useScanReport = () => useSyncExternalStore(subscribe, () => state.list[state.at] || null);
 export function publishReport(trace) {
   if (!on || !trace) return;
   trace.total = Math.round(performance.now() - trace.t0);
-  report = { ...trace };
+  const t = { ...trace };
+  const same = t.group && state.list[0]?.group === t.group;
+  const list = same ? state.list.filter((x) => x.part !== t.part).concat(t).sort((a, b) => a.part - b.part) : [t];
+  state = { list, at: list.indexOf(t) };
+  notify();
+}
+// shows another photo's report (several photos chosen at once)
+export function showReport(at) {
+  if (at < 0 || at >= state.list.length || at === state.at) return;
+  state = { ...state, at };
   notify();
 }
 // for automated tests: show a made-up report (it only shows when debug mode is on)
 if (typeof window !== "undefined") window.__dexScanDebugPublish = (t) => publishReport({ ...newTrace("test"), ...t });
 
 export function clearReport() {
-  report = null;
+  state = { list: [], at: 0 };
   notify();
 }
 

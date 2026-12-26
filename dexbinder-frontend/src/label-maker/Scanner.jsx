@@ -709,7 +709,7 @@ export default function Scanner({ onResult, onCards }) {
     const files = [...(e.target.files || [])];
     e.target.value = "";
     if (!files.length || working) return;
-    queue.current = { files: onCards ? files : files.slice(0, 1), results: [] };
+    queue.current = { files: onCards ? files : files.slice(0, 1), results: [], batch: `photos-${Date.now()}` };
     openPhoto(0);
   };
 
@@ -723,6 +723,8 @@ export default function Scanner({ onResult, onCards }) {
     setCameraOn(false);
     try {
       const tr = newTrace("chosen photo");
+      // several photos at once: each photo's report is kept (the debug report switches between them)
+      if (tr && files.length > 1) Object.assign(tr, { group: queue.current.batch, part: at, parts: files.length });
       const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
       step(tr, "photo opened");
       let cards = [];
@@ -782,9 +784,10 @@ export default function Scanner({ onResult, onCards }) {
   };
 
   // the debug report of several cards: the picture with every box, then each card's own report
-  const reportMany = (kind, source, sw, sh, boxes) => {
+  const reportMany = (kind, source, sw, sh, boxes, at) => {
     const tr = newTrace(kind);
     if (!tr) return;
+    if (queue.current?.files?.length > 1) Object.assign(tr, { group: queue.current.batch, part: at ?? 0, parts: queue.current.files.length });
     tr.images.seen = manyPicture(source, sw, sh, boxes);
     const added = boxes.filter((b) => b.origin === "added by hand").length;
     const moved = boxes.filter((b) => b.moved).length;
@@ -974,7 +977,7 @@ export default function Scanner({ onResult, onCards }) {
           extraBox={Boolean(multi.extra)}
           read={(quad, info) => readBox(multi.photo, multi.photo.width, multi.photo.height, quad, info)}
           origins={multi.origins}
-          onReport={(boxes) => reportMany(multi.kind || "several cards", multi.photo, multi.photo.width, multi.photo.height, boxes)}
+          onReport={(boxes) => reportMany(multi.kind || "several cards", multi.photo, multi.photo.width, multi.photo.height, boxes, multi.at)}
           onDone={multiDone}
           onCamera={multiBack}
         />
