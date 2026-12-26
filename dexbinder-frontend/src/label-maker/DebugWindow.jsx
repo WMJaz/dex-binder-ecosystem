@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { cn } from "cn";
 import { version } from "./version.json";
 import { setScanDebug } from "./scandebug";
+import { TabLoading } from "./LoadingScreen";
 
 const day = (iso) => {
   const t = Date.parse(iso || "");
@@ -73,12 +74,13 @@ export function DebugWindow({ online, onClose }) {
           </DialogDescription>
         </section>
 
-        <section className="rounded-lg border p-3" aria-label="Updates" data-debug-updates>
+        <section className={cn("relative rounded-lg border p-3", online && !data && "min-h-[26rem] overflow-hidden")} aria-label="Updates" data-debug-updates>
           <h3 className="pb-1 text-sm font-bold">Updates</h3>
           {!online ? (
             <p className="text-sm text-muted-foreground">Needs internet to check.</p>
           ) : !data ? (
-            <p className="text-sm text-muted-foreground">Checking…</p>
+            // Loading: the binder over a skeleton of the rows, like the tabs
+            <TabLoading kind="updates" label="Fetching updates" />
           ) : data === "none" ? (
             <p className="text-sm text-muted-foreground">No update status yet.</p>
           ) : (

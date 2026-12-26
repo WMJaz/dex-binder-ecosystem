@@ -177,6 +177,25 @@ function WhereBones() {
     </div>
   );
 }
+// Debug mode's Updates card: a row per item (name, how it updates, a status badge and a date)
+function UpdatesBones() {
+  return (
+    <div className="space-y-0 px-3 pt-9">
+      {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+        <div key={n} className="flex items-start gap-2 border-t py-2 first:border-t-0">
+          <div className="flex-1 space-y-1.5">
+            <Bar className="h-3.5 w-28" />
+            <Bar className="h-3 w-40" />
+          </div>
+          <div className="flex flex-col items-end gap-1.5">
+            <Bar className="h-4 w-16 rounded-full" />
+            <Bar className="h-3 w-10" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 // A card being read (Scan): a card-shaped bar with a few lines under it
 function CardBones() {
   return (
@@ -187,11 +206,11 @@ function CardBones() {
     </div>
   );
 }
-// kind: "page", "prices", "where" or "card". label: the words under the binder. note: a smaller line under them.
+// kind: "page", "prices", "where", "updates" or "card". label: the words under the binder. note: a smaller line under them.
 export function TabLoading({ kind = "page", label = "Fetching data", note }) {
   return (
     <div role="status" aria-label={`${label}…`} className="absolute inset-0 z-10 overflow-hidden bg-card">
-      {kind === "prices" ? <PriceBones /> : kind === "where" ? <WhereBones /> : kind === "card" ? <CardBones /> : <PageBones />}
+      {kind === "prices" ? <PriceBones /> : kind === "where" ? <WhereBones /> : kind === "updates" ? <UpdatesBones /> : kind === "card" ? <CardBones /> : <PageBones />}
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/60 px-6 text-center">
         <Binder />
         <div className="space-y-1" aria-hidden="true">
