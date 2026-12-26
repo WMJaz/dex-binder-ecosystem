@@ -190,19 +190,25 @@ export default function WhereToFind({ card, raw, online = true }) {
         </>
       )}
 
-      <div className="space-y-2 border-t pt-3">
-        <Button variant="outline" className="h-10 w-full font-semibold" asChild>
-          <a href={search} target="_blank" rel="noreferrer">
-            <ExternalLink /> See every product on Bulbapedia
-          </a>
-        </Button>
-        <p className="text-center text-[11px] text-muted-foreground">
-          Decks, boxes and promos from{" "}
+      {/* The same footer as the price tabs: a bar at the bottom, the credit on the left and the site's link on the right.
+          It stays at the bottom of the screen while the list scrolls. */}
+      <div className="sticky bottom-0 -mx-1 flex min-h-10 items-center justify-between gap-3 border-t bg-background px-1 shadow-[0_1.5rem_0_0_var(--color-background)]" data-where-footer>
+        <p className="min-w-0 py-2 text-[11px] text-muted-foreground">
+          From{" "}
           <a href={CREDIT} target="_blank" rel="noreferrer" className="underline underline-offset-2">
             Bulbapedia (CC BY-NC-SA)
           </a>
           {state.status === "done" && state.built ? `, updated ${new Date(state.built).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : ""}
         </p>
+        <a
+          href={search}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="See every product on Bulbapedia"
+          className="flex shrink-0 items-center gap-1 py-2 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+        >
+          Open in browser <ExternalLink className="size-3.5" />
+        </a>
       </div>
     </div>
   );
