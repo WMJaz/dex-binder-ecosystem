@@ -2,6 +2,14 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.11.6",
+    date: "2026-12-27",
+    title: "A day and night switch for Dark mode",
+    notes: ["Dark mode in the side menu is now a switch: a violet sun on a lilac sky slides across and becomes a red moon on a night sky with yellow stars",
+      "Tap anywhere on the row to switch. The whole app fades smoothly between light and dark",
+      "Phones set to reduce motion switch at once, with no movement"],
+  },
+  {
     version: "1.11.5",
     date: "2026-12-27",
     title: "Wanted cards in binders, and one Pick from My collection",

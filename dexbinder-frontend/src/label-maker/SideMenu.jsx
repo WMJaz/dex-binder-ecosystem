@@ -7,7 +7,8 @@ import { setScanDebug, useScanDebug } from "./scandebug";
 import { cn } from "cn";
 import { TrainerFooter } from "./Trainer";
 import { useBackLayer } from "./back";
-import { BackupMenuIcon, BinderMenuIcon, CoinsMenuIcon, CompareMenuIcon, DexMenuIcon, FinderMenuIcon, InstallMenuIcon, MoonMenuIcon, NotesMenuIcon, OfflineMenuIcon, SlabMenuIcon, SunMenuIcon } from "./menuIcons";
+import { BackupMenuIcon, BinderMenuIcon, CoinsMenuIcon, CompareMenuIcon, DexMenuIcon, FinderMenuIcon, InstallMenuIcon, MoonMenuIcon, NotesMenuIcon, OfflineMenuIcon, SlabMenuIcon } from "./menuIcons";
+import { ThemeSwitch } from "./ThemeSwitch";
 
 // The app's pages and settings. The same list is the sidebar on a computer and the slide-out menu on a phone.
 export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, onCurrency, onOffline, onReleases, onInstall, installed, trainer, onTrainer, onDebug }) {
@@ -47,9 +48,14 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
           <span className="flex-1">Backup</span>
           {remind && <span className="size-2.5 rounded-full bg-destructive" aria-label="Not backed up" />}
         </button>
-        <button type="button" onClick={onTheme} className={item}>
-          {dark ? <SunMenuIcon className="size-6 shrink-0" /> : <MoonMenuIcon className="size-6 shrink-0" />}
-          <span className="flex-1">{dark ? "Light mode" : "Dark mode"}</span>
+        {/* the whole row is the switch: tap anywhere on it */}
+        <button type="button" role="switch" aria-checked={Boolean(dark)} aria-label="Dark mode" onClick={onTheme} className={cn(item, "py-1")} data-menu-theme>
+          <MoonMenuIcon className="size-6 shrink-0" />
+          <span className="flex-1">
+            Dark mode
+            <span className="block text-xs font-normal text-muted-foreground">{dark ? "On" : "Off"}</span>
+          </span>
+          <ThemeSwitch dark={dark} />
         </button>
         <button type="button" onClick={onCurrency} className={item} aria-label={`Currency: ${code || "Default"}`}>
           <CoinsMenuIcon className="size-6 shrink-0" />
