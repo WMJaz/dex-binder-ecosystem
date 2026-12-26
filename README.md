@@ -18,7 +18,9 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     All collection and on My Dex's missing cards, and count in no totals. Advance Finder's results carry both markers too. Both markers are a small icon in the card
     picture's bottom-right corner (price top-left, copies top-right, version bottom-left). Kept in backups; shared
     links carry your Favorite markers (`f`), and the Wishlist can be shared too (`w`)
-  - Sharing a binder: a view-only link (the binder travels inside the link after `#view=`, a snapshot; no server),
+  - Sharing a binder: a view-only link (the binder travels inside the link after `#view=`, a snapshot; no server;
+    the page, `SharedView` in `Share.jsx`, keeps the binder's card, a search and Sort and filter in a panel fixed at
+    the top and the Shared/Made with line at the bottom, with a light/dark button; the choices last for the visit),
     a QR code for it, and pictures to post (`pictures.js`, drawn in the browser)
   - My Dex: sets newest first under era headings, with sort and filter, and All / Have / Missing inside a set,
     and an optional master set count (versions); the set list and each set's page show its full release date (kept on the device

@@ -1,6 +1,6 @@
 // Share a binder as a view-only link (share.js), and the page that link opens: the binder, read-only.
 import { useEffect, useMemo, useState } from "react";
-import { Check, Copy, Download, Eye, Images, Loader2, Lock, MessageCircle, Share2 } from "lucide-react";
+import { Check, Copy, Download, Eye, Images, Loader2, Lock, MessageCircle, Moon, Search, Share2, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -8,13 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
 import { cardDetails, loadCard } from "./cards";
-import { cardFromLabel, formatPrice } from "./collection";
+import { byNumber, cardFromLabel, formatPrice, matchCard } from "./collection";
 import { CardSheet, CardTile, GrowingGrid } from "./Collection";
 import { qrSVG } from "./label";
 import { hideSplash } from "./LoadingScreen";
 import { loadTrainer } from "./Trainer";
 import { readShare, shareLink } from "./share";
 import { makePictures, pageCount } from "./pictures";
+import { BINDER, FilterChips, SortFilterButton, SortFilterSheet, binderFilters, filterCards, rarityOf, sortCards } from "./SortFilter";
 
 const QR_MAX = 1200; // longer links make a QR code too dense to scan off a phone screen
 const OPTS = "dexShare"; // the share choices, remembered: { prices, copies, contact }
@@ -233,12 +234,39 @@ function Pictures({ binder, cards, opts, set }) {
 }
 
 // ---- Their side: the page a share link opens. Nothing here is saved or changed.
+// Whether the page has scrolled (the panel then gets its shadow)
+function useStuck() {
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const check = () => setStuck(window.scrollY > 4);
+    check();
+    addEventListener("scroll", check, { passive: true });
+    return () => removeEventListener("scroll", check);
+  }, []);
+  return stuck;
+}
+
 export function SharedView() {
   const [shared, setShared] = useState(null);
   const [error, setError] = useState("");
   const [found, setFound] = useState({}); // key -> the card as looked up (or { failed })
   const [open, setOpen] = useState(null);
   const [online, setOnline] = useState(navigator.onLine);
+  const [query, setQuery] = useState("");
+  const [filters, setFilters] = useState({ ...BINDER, sort: "binder" }); // this visit only
+  const [sortOpen, setSortOpen] = useState(false);
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
+  const stuck = useStuck();
+  const toggleTheme = () => {
+    document.documentElement.classList.toggle("dark", !dark);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", !dark ? "#1a1012" : "#fff7f5");
+    try {
+      localStorage.setItem("slabTheme", !dark ? "dark" : "light");
+    } catch {
+      /* not remembered */
+    }
+    setDark(!dark);
+  };
   useEffect(() => {
     hideSplash();
     readShare()
@@ -290,32 +318,73 @@ export function SharedView() {
   const priced = cards.filter((c) => c.price !== null);
   const total = priced.reduce((n, c) => n + c.price, 0);
   const copies = cards.reduce((n, c) => n + c.qty, 0);
+  // Search, filters and order (sortCards for name, set and rarity; the binder's own order and prices here)
+  const order = new Map(cards.map((c, i) => [c.id, i]));
+  const matching = filterCards(cards.filter((c) => matchCard(c, query)), filters);
+  const byName = (a, b) => a.name.localeCompare(b.name) || byNumber(a, b);
+  const price = (c) => (c.price === null || c.price === undefined ? null : c.price);
+  const shown =
+    filters.sort === "binder"
+      ? matching
+      : filters.sort === "priceHigh" || filters.sort === "priceLow"
+        ? [...matching].sort((a, b) => (price(a) === null) - (price(b) === null) || (filters.sort === "priceHigh" ? price(b) - price(a) : price(a) - price(b)) || byName(a, b))
+        : sortCards(matching, filters.sort, (c) => -order.get(c.id));
+  const narrowed = query.trim() || binderFilters(filters) > 0;
+  const sorts = [["binder", "Binder order"], ["name", "Name A–Z"], ["set", "Set"], ["rarity", "Rarity"], ...(shared.sale ? [["priceHigh", "Price: high to low"], ["priceLow", "Price: low to high"]] : [])];
+  const rarities = [...new Set(cards.map(rarityOf).filter(Boolean))].sort();
   const openCard = cards.find((c) => c.id === open);
   const viewBinder = { shared: true, name: shared.name, currency: shared.currency, prices: Object.fromEntries(priced.map((c) => [c.id, c.price])) };
   return (
-    <main className="mx-auto max-w-6xl space-y-3 p-3 pb-10">
-      <Card className="gap-1.5 px-4 py-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full bg-foreground px-2 py-0.5 text-[11px] font-bold text-background">
-            <Eye className="size-3.5" /> View only
-          </span>
-          {shared.sale && <span className="rounded bg-gold px-1.5 py-px text-[10px] font-extrabold tracking-wide text-[#3a2a00]">FOR SALE</span>}
-        </div>
-        <h1 className="text-xl leading-tight font-extrabold">{shared.name}</h1>
-        <p className="text-sm text-muted-foreground">
-          {shared.trainer && `by ${shared.trainer} · `}
-          {shared.wish ? `${plural(cards.length, "card")} wanted` : shared.copies ? plural(copies, "card") : plural(cards.length, "card")}
-          {shared.sale && priced.length > 0 && <span className="font-bold text-foreground"> · total {formatPrice(Math.round(total * 100) / 100, shared.currency)}</span>}
-        </p>
-        {shared.wish && <p className="text-sm">Cards {shared.trainer || "this trainer"} is looking for.</p>}
-        {shared.contact && (
-          <p className="flex items-start gap-2 text-sm font-semibold">
-            <MessageCircle className="mt-0.5 size-4 shrink-0 text-primary" /> {shared.contact}
+    <main className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-3 p-3 pt-0 pb-0">
+      {/* The binder's card, the search and Sort and filter: one panel that stays at the top while you scroll */}
+      <div className={cn("sticky top-0 z-10 -mx-3 px-3 pt-3 pb-2 transition-shadow", stuck ? "bg-background shadow-md" : "bg-background")} data-shared-panel>
+        <Card className="gap-1.5 px-4 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-foreground px-2 py-0.5 text-[11px] font-bold text-background">
+              <Eye className="size-3.5" /> View only
+            </span>
+            <span className="flex items-center gap-2">
+              {shared.sale && <span className="rounded bg-gold px-1.5 py-px text-[10px] font-extrabold tracking-wide text-[#3a2a00]">FOR SALE</span>}
+              <Button variant="ghost" size="icon" className="-my-2 -mr-2 size-9 text-muted-foreground" onClick={toggleTheme} aria-label={dark ? "Light mode" : "Dark mode"} title={dark ? "Light mode" : "Dark mode"}>
+                {dark ? <Sun className="size-5" /> : <Moon className="size-5" />}
+              </Button>
+            </span>
+          </div>
+          <h1 className="text-xl leading-tight font-extrabold">{shared.name}</h1>
+          <p className="text-sm text-muted-foreground">
+            {shared.trainer && `by ${shared.trainer} · `}
+            {narrowed && `${shown.length} of `}
+            {shared.wish ? `${plural(cards.length, "card")} wanted` : shared.copies && !narrowed ? plural(copies, "card") : plural(cards.length, "card")}
+            {shared.sale && priced.length > 0 && <span className="font-bold text-foreground"> · total {formatPrice(Math.round(total * 100) / 100, shared.currency)}</span>}
           </p>
-        )}
-      </Card>
+          {shared.wish && <p className="text-sm">Cards {shared.trainer || "this trainer"} is looking for.</p>}
+          {shared.contact && (
+            <p className="flex items-start gap-2 text-sm font-semibold">
+              <MessageCircle className="mt-0.5 size-4 shrink-0 text-primary" /> {shared.contact}
+            </p>
+          )}
+        </Card>
+        <div className="mt-2 flex gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              enterKeyHint="search"
+              className="h-11 pl-9 text-base md:text-sm [&::-webkit-search-cancel-button]:hidden"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && query && (e.preventDefault(), setQuery(""))}
+              placeholder="Search name, set or number"
+              aria-label="Search this binder"
+            />
+          </div>
+          <SortFilterButton count={binderFilters(filters)} onClick={() => setSortOpen(true)} />
+        </div>
+        <FilterChips page="binder" f={filters} onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))} />
+      </div>
       {!online && <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">You're offline. The card pictures and details need internet.</p>}
-      <GrowingGrid items={cards} resetKey="shared">
+      {narrowed && !shown.length && <p className="py-8 text-center text-sm text-muted-foreground">No cards match{query.trim() ? ` “${query.trim()}”` : ""}.</p>}
+      <GrowingGrid items={shown} resetKey={`shared:${query}:${JSON.stringify(filters)}`}>
         {(c) => (
           <CardTile
             key={c.id}
@@ -325,12 +394,27 @@ export function SharedView() {
           />
         )}
       </GrowingGrid>
-      <p className="pt-2 text-center text-xs text-muted-foreground">
+      {/* The footer stays at the bottom while you scroll */}
+      <p className="sticky bottom-0 z-10 -mx-3 mt-auto border-t bg-background/95 px-3 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] text-center text-xs text-muted-foreground backdrop-blur" data-shared-footer>
         {shared.at ? `Shared ${new Date(shared.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}. ` : ""}
         {shared.sale ? "Prices may have changed since." : ""}
         <br />
         Made with <a href="./" className={cn("font-semibold text-primary underline-offset-4 hover:underline")}>Dex-Binder</a>
       </p>
+      {sortOpen && (
+        <SortFilterSheet
+          page="binder"
+          f={filters}
+          shown={shown.length}
+          rarities={rarities}
+          sorts={sorts}
+          defaultSort="binder"
+          copies={Boolean(shared.copies)}
+          onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))}
+          onReset={() => setFilters({ ...BINDER, sort: "binder" })}
+          onClose={() => setSortOpen(false)}
+        />
+      )}
       {openCard && (
         <CardSheet
           key={openCard.id}

@@ -23,7 +23,7 @@ const PROGRESS = [["progress", "In progress"], ["done", "Completed"]];
 // Version groups (versions.js badge tones): any of them
 const VERSIONS = [["plain", "Normal"], ["holo", "Holo"], ["reverse", "Reverse holo"], ["stamp", "Stamped & others"], ["prize", "Prize Pack"], ["unset", "Version not set"]];
 
-const BINDER = { sort: "new", lang: "", cat: "", types: [], rarity: "", dupes: false, versions: [] };
+export const BINDER = { sort: "new", lang: "", cat: "", types: [], rarity: "", dupes: false, versions: [] };
 const DEX = { sort: "newest", lang: "", progress: "" };
 const KEY = "dexSortFilter";
 const pick = (v, list, fallback) => (list.some(([k]) => k === v) ? v : fallback);
@@ -208,7 +208,8 @@ const one = (list, value, set, allName) => [
 
 // The sheet: a panel from the bottom on a phone, a window on a computer. Changes apply as you tap;
 // the big button shows how many cards (or sets) that leaves, and closes the sheet.
-export function SortFilterSheet({ page, f, onChange, onReset, shown, rarities = [], onClose }) {
+// sorts and defaultSort: another list of orders (a shared binder: binder order, price); copies: false hides 2+ copies
+export function SortFilterSheet({ page, f, onChange, onReset, shown, rarities = [], sorts, defaultSort, copies = true, onClose }) {
   const dex = page === "dex";
   const on = dex ? dexFilters(f) : binderFilters(f);
   const noun = dex ? (shown === 1 ? "set" : "sets") : shown === 1 ? "card" : "cards";
@@ -221,14 +222,14 @@ export function SortFilterSheet({ page, f, onChange, onReset, shown, rarities = 
         <div className="flex items-center gap-3 border-b px-4 py-3 pr-12">
           <DialogTitle className="text-base font-extrabold">Sort and filter</DialogTitle>
           <DialogDescription className="sr-only">Choose the order, and which {dex ? "sets" : "cards"} to show.</DialogDescription>
-          {(on > 0 || f.sort !== (dex ? "newest" : "new")) && (
+          {(on > 0 || f.sort !== (defaultSort || (dex ? "newest" : "new"))) && (
             <Button variant="link" className="ml-auto h-8 px-0 font-semibold" onClick={onReset}>
               Reset
             </Button>
           )}
         </div>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
-          <Group title="SORT BY">{one(dex ? DEX_SORTS : BINDER_SORTS, f.sort, (sort) => onChange({ sort }))}</Group>
+          <Group title="SORT BY">{one(sorts || (dex ? DEX_SORTS : BINDER_SORTS), f.sort, (sort) => onChange({ sort }))}</Group>
           {dex ? (
             <>
               <Group title="LANGUAGE">{one(LANGS, f.lang, (lang) => onChange({ lang }), "All")}</Group>
@@ -260,9 +261,11 @@ export function SortFilterSheet({ page, f, onChange, onReset, shown, rarities = 
                   );
                 })}
               </Group>
-              <Group title="COPIES">
-                <Chip on={f.dupes} onClick={() => onChange({ dupes: !f.dupes })}>2 or more (for trading)</Chip>
-              </Group>
+              {copies && (
+                <Group title="COPIES">
+                  <Chip on={f.dupes} onClick={() => onChange({ dupes: !f.dupes })}>2 or more (for trading)</Chip>
+                </Group>
+              )}
             </>
           )}
         </div>

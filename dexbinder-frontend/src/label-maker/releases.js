@@ -2,6 +2,14 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.11.3",
+    date: "2026-12-26",
+    title: "Shared binders: search, sort and filter",
+    notes: ["A shared binder now has a search bar and Sort and filter, like My Binder: sort by binder order, name, set, rarity or price, and filter by card type, Pokémon type, rarity, version and copies",
+      "The binder's name, details and contact line stay at the top with the search while you scroll, and the Shared date and Made with Dex-Binder stay at the bottom",
+      "A button on the shared binder switches between light and dark mode"],
+  },
+  {
     version: "1.11.2",
     date: "2026-12-26",
     title: "Blurry previews while pictures load",
