@@ -1,6 +1,8 @@
 # The card scanner's list (docs/scan/): new cards added from TCGdex pictures after each weekly Finder database
 # update, and when the builder changes. Cards already in the list keep their numbers. docs/scan/build.json says
 # what each run checked, added and could not add.
+# The same job then makes the blurry previews the app shows while card pictures load (docs/previews/, tools/previews.mjs):
+# only the cards that don't have one yet; docs/previews/build.json says what it added and couldn't.
 name: Scanner card list
 
 on:
@@ -12,6 +14,7 @@ on:
     branches: [main]
     paths:
       - tools/scan-index.mjs
+      - tools/previews.mjs
       - .github/workflows/scan-index.yml
 
 permissions:
@@ -26,7 +29,7 @@ jobs:
   build:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v6
         with:
@@ -39,7 +42,7 @@ jobs:
           ONNXRUNTIME_NODE_INSTALL: skip # graphics-card add-ons from another server: not needed, the model runs on the CPU
         run: |
           for try in 1 2 3; do
-            npm i --no-save --no-audit --no-fund --prefix tools @huggingface/transformers@4.3.2 sharp && exit 0
+            npm i --no-save --no-audit --no-fund --prefix tools @huggingface/transformers@4.3.2 sharp thumbhash@0.1.1 && exit 0
             echo "Install failed, trying again"; sleep 20
           done
           exit 1
@@ -58,5 +61,25 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Scanner card list: new cards"
           git pull --rebase origin main
+          git push origin HEAD:main
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
+      # previews: also when the scanner list failed (its own files are left as they were)
+      - name: Make the missing blurry previews
+        if: ${{ !cancelled() }}
+        run: node tools/previews.mjs
+      - name: Publish the previews
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add docs/previews
+          if git diff --cached --quiet; then
+            echo "No change"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Blurry previews: new cards"
+          git pull --rebase --autostash origin main
           git push origin HEAD:main
           gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
