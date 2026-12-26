@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PreviewBehind } from "./BlurPreview";
 import { BookmarkCheck, BookmarkPlus, ChevronDown, Copy, GripVertical, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -53,7 +54,7 @@ export default function LabelEditor({ item, index, tour, open: isOpen, owned, on
         {picture && (
           <button type="button" onClick={() => setZoom(true)} className="-my-1 ml-1.5 flex shrink-0 items-center gap-2 rounded-md p-1.5 hover:bg-muted" aria-label={`View the picture of ${item.name || "this card"}`}>
             <span className="h-11 w-1.5 rounded-full" style={{ background: style.stripe }} />
-            <img src={item.img} alt="" onError={() => setNoPicture(item.img)} className="h-11 w-8 rounded-sm object-cover" />
+            <PreviewBehind src={item.img} onError={() => setNoPicture(item.img)} className="h-11 w-8 rounded-sm object-cover" />
           </button>
         )}
         {/* On a phone, holding this row for half a second picks the label up; it slowly darkens while held */}

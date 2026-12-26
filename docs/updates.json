@@ -1,6 +1,6 @@
 {
  "v": 1,
- "checked": "2026-12-26T10:21:04.375Z",
+ "checked": "2026-12-26T12:58:35.367Z",
  "items": [
   {
    "id": "finder",
@@ -23,6 +23,16 @@
    "last": "2026-12-24T01:27:24.428Z"
   },
   {
+   "id": "previews",
+   "name": "Blurry previews",
+   "what": "Shown while card pictures load",
+   "how": "auto",
+   "schedule": "With the scanner list, for new cards",
+   "status": "ok",
+   "note": "23,973 cards · 361 waiting for TCGdex pictures",
+   "last": "2026-12-26T12:03:25.875Z"
+  },
+  {
    "id": "where",
    "name": "Where to find",
    "what": "Decks, boxes, promos, Prize Packs",
@@ -31,7 +41,7 @@
    "ask": "update Where to find",
    "status": "ok",
    "note": "1,385 products",
-   "last": "2026-12-26T03:10:52.961Z"
+   "last": "2026-12-26T11:34:08.431Z"
   },
   {
    "id": "ja-names",
@@ -166,6 +176,12 @@
    "item": "where",
    "by": "Claude",
    "text": "lists fixed and remade: theme decks named by their logo picture were merged under names like 120px; now 1,385 products, 6,131 cards"
+  },
+  {
+   "at": "2026-12-26T11:59:44Z",
+   "item": "scan",
+   "by": "GitHub",
+   "text": "after a code change: finished"
   }
  ]
 }

@@ -1,0 +1,169 @@
+import { useSyncExternalStore } from "react";
+import { thumbHashToDataURL } from "thumbhash";
+
+// Blurry previews: a soft little picture of a card shown while its real picture loads (and offline, when the real
+// one isn't kept). Each is a ThumbHash of about 21 bytes, made ahead of time for every card with a TCGdex picture
+// by the weekly scanner job (tools/previews.mjs, docs/previews/). This device downloads them all once (previews/
+// all.json, about 0.7 MB), keeps them (IndexedDB, "dexPreviews") and, once a day when online, compares
+// previews/manifest.json and downloads only the sets that changed. Until they're here, pictures load as before.
+
+const DB = "dexPreviews";
+const STORE = "kept";
+const CHECKED = "dexPreviewsChecked"; // localStorage: when the manifest was last compared
+const DAY = 24 * 60 * 60 * 1000;
+const MANY = 40; // more changed sets than this: the whole file once more instead
+
+let data = null; // { built, size, sets: { "en/sv10": [check, "1,2,3", base64] } }
+let version = 0;
+const listeners = new Set();
+const changed = () => {
+  version++;
+  index.clear();
+  urls.clear();
+  listeners.forEach((f) => f());
+};
+
+// ---- kept on this device
+let dbOpen = null;
+function db() {
+  if (!dbOpen)
+    dbOpen = new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(DB, 1);
+        req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = req.onblocked = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  return dbOpen;
+}
+const ask = (mode, run) =>
+  db().then(
+    (d) =>
+      d &&
+      new Promise((resolve) => {
+        try {
+          const tx = d.transaction(STORE, mode);
+          const req = run(tx.objectStore(STORE));
+          tx.oncomplete = () => resolve(req?.result ?? null);
+          tx.onerror = tx.onabort = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      })
+  );
+const good = (x) => x && x.v === 1 && x.size > 0 && x.sets && typeof x.sets === "object";
+const keep = (x) => {
+  data = x;
+  changed();
+  return ask("readwrite", (s) => s.put(x, "all"));
+};
+
+// ---- downloading (the app's own site; never TCGdex)
+const getJSON = (file) =>
+  fetch(file, { cache: "no-cache" }).then((r) => {
+    if (!r.ok) throw new Error(`${r.status}`);
+    return r.json();
+  });
+async function update() {
+  if (!data) {
+    const all = await getJSON("previews/all.json");
+    if (good(all)) await keep(all);
+    return;
+  }
+  const m = await getJSON("previews/manifest.json");
+  if (!good(m)) return;
+  const want = Object.entries(m.sets).filter(([key, check]) => data.sets[key]?.[0] !== check);
+  const gone = Object.keys(data.sets).filter((key) => !(key in m.sets));
+  if (!want.length && !gone.length && m.size === data.size) return;
+  if (m.size !== data.size || want.length > MANY) {
+    const all = await getJSON("previews/all.json");
+    if (good(all)) await keep(all);
+    return;
+  }
+  const sets = { ...data.sets };
+  gone.forEach((key) => delete sets[key]);
+  for (const [key] of want) {
+    const set = await getJSON(`previews/sets/${key.split("/").map(encodeURIComponent).join("/")}.json`);
+    if (Array.isArray(set) && set.length === 3) sets[key] = set;
+  }
+  await keep({ v: 1, built: m.built, size: m.size, sets });
+}
+
+let started = false;
+function start() {
+  if (started) return;
+  started = true;
+  // after the page's first pictures have had their turn
+  setTimeout(async () => {
+    const kept = await ask("readonly", (s) => s.get("all"));
+    if (good(kept) && !data) {
+      data = kept;
+      changed();
+    }
+    let last = 0;
+    try {
+      last = +localStorage.getItem(CHECKED) || 0;
+    } catch {
+      /* no storage: check each visit */
+    }
+    if (!navigator.onLine || (data && Date.now() - last < DAY)) return;
+    try {
+      await update();
+      localStorage.setItem(CHECKED, String(Date.now()));
+    } catch {
+      /* offline or not published yet: next visit */
+    }
+  }, 800);
+}
+
+// ---- a card picture's preview
+const index = new Map(); // "en/sv10" → { at: Map(localId → place), bytes }
+const urls = new Map(); // picture address → data: address
+const PICTURE = /^https:\/\/assets\.tcgdex\.net\/(en|ja)\/[^/]+\/([^/]+)\/([^/]+)(?:\/(?:low|high)\.(?:webp|png|jpg))?$/;
+function setIndex(key) {
+  if (!index.has(key)) {
+    const s = data?.sets[key];
+    let at = null;
+    let bytes = null;
+    if (s) {
+      at = new Map(s[1].split(",").map((id, i) => [id, i]));
+      bytes = Uint8Array.from(atob(s[2]), (ch) => ch.charCodeAt(0));
+    }
+    index.set(key, { at, bytes });
+  }
+  return index.get(key);
+}
+export function previewOf(src) {
+  if (!data || !src) return "";
+  if (urls.has(src)) return urls.get(src);
+  let url = "";
+  const m = PICTURE.exec(src);
+  if (m) {
+    const { at, bytes } = setIndex(`${m[1]}/${decodeURIComponent(m[2])}`);
+    const i = at?.get(decodeURIComponent(m[3]));
+    if (i !== undefined) {
+      try {
+        url = thumbHashToDataURL(bytes.subarray(i * data.size, (i + 1) * data.size));
+      } catch {
+        url = "";
+      }
+    }
+  }
+  urls.set(src, url);
+  return url;
+}
+
+const subscribe = (f) => {
+  listeners.add(f);
+  return () => listeners.delete(f);
+};
+const snapshot = () => version;
+// The preview of a card picture ("" when there's none, or the previews aren't on this device yet)
+export function usePreview(src) {
+  start();
+  useSyncExternalStore(subscribe, snapshot, snapshot);
+  return previewOf(src);
+}

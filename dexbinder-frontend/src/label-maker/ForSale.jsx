@@ -1,5 +1,6 @@
 // For Sale binders: the type picker (new binder, Edit binder), the price box in the card window, and Set prices
 // (every card of the binder in one list). Prices belong to one binder only (collection.js).
+import { PreviewBehind } from "./BlurPreview";
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -177,7 +178,7 @@ function PriceRow({ card, typed, bad, currency, onType }) {
   return (
     <li ref={ref} className="flex items-center gap-3 border-b py-2 last:border-b-0">
       <span className="block aspect-[63/88] w-10 shrink-0 overflow-hidden rounded border bg-muted">
-        {card.img && <img src={card.img} alt="" loading="lazy" className="size-full object-cover" />}
+        {card.img && <PreviewBehind src={card.img} className="size-full object-cover" />}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-bold">{card.name}</span>

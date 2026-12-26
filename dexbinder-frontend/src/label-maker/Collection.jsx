@@ -21,15 +21,26 @@ import WhereToFind, { TabRow } from "./WhereToFind";
 import { cardLink } from "./label";
 import { chartingFix, chartingSearch, chartingSure, chartingURL, setChartingFix, versionLink } from "./pricecharting";
 import { useSetInfo } from "./cardstore";
+import { Preview, usePreview } from "./BlurPreview";
 
-// A card's picture with a loading shimmer. No picture (or a broken one) shows the name instead.
+// A card's picture with a loading shimmer, or its blurry preview when this device has it (previews.js), which the
+// picture fades in over. No picture (or a broken one) shows the name instead, or the preview when there is one
+// (offline, a picture not kept yet).
 // faded: a card you don't own (My Dex). Only the picture is faded, so its loading spinner still shows clearly
 export function CardImage({ src, name, number, plain, faded }) {
   const [state, setState] = useState(src ? "loading" : "none");
+  const [under, setUnder] = useState(true); // the preview stays under the picture until it has faded in
+  const preview = usePreview(src);
   const img = useRef(null);
   useEffect(() => {
     if (img.current?.complete && img.current.naturalWidth) setState("ok");
   }, []);
+  useEffect(() => {
+    if (state !== "ok") return;
+    const t = setTimeout(() => setUnder(false), 350);
+    return () => clearTimeout(t);
+  }, [state]);
+  if (state === "none" && preview) return <Preview src={preview} faded={faded} />;
   if (state === "none") {
     if (plain) return <span className="block size-full bg-primary/20" />; // too small for a name: a plain card
     return (
@@ -41,12 +52,18 @@ export function CardImage({ src, name, number, plain, faded }) {
   }
   return (
     <>
-      {/* Loading: the same spinner as in Find card. The tiny pictures on binder covers only get the shimmer */}
-      {state === "loading" && (
-        <span className="absolute inset-0 flex animate-pulse items-center justify-center bg-foreground/10" role={plain ? undefined : "status"} aria-label={plain ? undefined : "Loading the card picture"}>
-          {!plain && <Loader2 className="size-6 animate-spin text-muted-foreground" />}
-        </span>
-      )}
+      {/* Loading: the blurry preview, or the same spinner as in Find card. The tiny pictures on binder covers only get the shimmer */}
+      {preview
+        ? under && (
+            <span className="absolute inset-0" role={plain || state === "ok" ? undefined : "status"} aria-label={plain || state === "ok" ? undefined : "Loading the card picture"}>
+              <Preview src={preview} faded={faded} />
+            </span>
+          )
+        : state === "loading" && (
+            <span className="absolute inset-0 flex animate-pulse items-center justify-center bg-foreground/10" role={plain ? undefined : "status"} aria-label={plain ? undefined : "Loading the card picture"}>
+              {!plain && <Loader2 className="size-6 animate-spin text-muted-foreground" />}
+            </span>
+          )}
       <img
         ref={img}
         src={src}
@@ -54,7 +71,7 @@ export function CardImage({ src, name, number, plain, faded }) {
         loading="lazy"
         onLoad={() => setState("ok")}
         onError={() => setState("none")}
-        className={cn("size-full object-contain transition-opacity duration-300", state !== "ok" ? "opacity-0" : faded ? "opacity-35 grayscale" : "opacity-100")}
+        className={cn("relative size-full object-contain transition-opacity duration-300", state !== "ok" ? "opacity-0" : faded ? "opacity-35 grayscale" : "opacity-100")}
       />
     </>
   );

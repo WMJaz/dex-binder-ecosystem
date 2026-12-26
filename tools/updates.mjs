@@ -23,6 +23,7 @@ const LOG_KEEP = 30;
 export const ITEMS = [
   { id: "finder", name: "Card database", what: "Advance Finder, My Dex", how: "auto", schedule: "Every Monday 3:17 am (Manila)" },
   { id: "scan", name: "Scanner list", what: "Cards the scanner knows", how: "auto", schedule: "Mondays, right after the card database" },
+  { id: "previews", name: "Blurry previews", what: "Shown while card pictures load", how: "auto", schedule: "With the scanner list, for new cards" },
   { id: "where", name: "Where to find", what: "Decks, boxes, promos, Prize Packs", how: "claude", schedule: "When new products come out", ask: "update Where to find" },
   { id: "ja-names", name: "Japanese set names", what: "English names for new Japanese sets", how: "claude", schedule: "When a new Japanese set appears", ask: "check updates" },
   { id: "pc-fixes", name: "PriceCharting fixes", what: "When Open in browser goes to the wrong page", how: "claude", schedule: "Only when a wrong page is found", ask: "tell Claude the card or set" },
@@ -122,6 +123,16 @@ export async function check({ readWhere } = {}) {
   const missing = (build?.failed || []).filter((f) => / no picture$/.test(f));
   const sets = new Set(missing.map((f) => f.replace(/-[^-]+ no picture$/, "")));
   items.pictures = { status: missing.length ? "waiting" : "ok", note: missing.length ? `${missing.length} cards in ${sets.size} sets` : "", last: scan?.built || "" };
+  // Blurry previews: made by the scanner job after the scanner list (tools/previews.mjs)
+  const pv = await readJSON("docs/previews/manifest.json");
+  const pvBuild = await readJSON("docs/previews/build.json");
+  const pvNoPic = (pvBuild?.failed || []).filter((f) => / no picture$/.test(f)).length;
+  const pvFailed = (pvBuild?.failed || []).length - pvNoPic;
+  items.previews = !pv
+    ? { status: "waiting", note: "First run not finished yet", last: "" }
+    : pvBuild?.left
+      ? { status: "waiting", note: `${pv.cards.toLocaleString("en-US")} cards · ${pvBuild.left.toLocaleString("en-US")} left for the next run`, last: pv.built }
+      : { status: "ok", note: [`${pv.cards.toLocaleString("en-US")} cards`, pvNoPic && `${pvNoPic} waiting for TCGdex pictures`, pvFailed && `${pvFailed} couldn't be made`].filter(Boolean).join(" · "), last: pv.built };
   items.live = { status: "live", note: "", last: "" };
 
   return write({ checked: new Date().toISOString(), items: ITEMS.map((it) => ({ ...it, ...items[it.id] })), log });
@@ -132,7 +143,7 @@ export async function addLog(item, text) {
   if (!data) throw new Error("run check first");
   const at = new Date().toISOString();
   data.log.push({ at, item, by: "Claude", text });
-  data.items = data.items.map((x) => (x.id === item ? { ...x, last: ["where", "finder", "scan", "pictures"].includes(item) ? x.last : at, status: x.status === "needs" ? "ok" : x.status } : x));
+  data.items = data.items.map((x) => (x.id === item ? { ...x, last: ["where", "finder", "scan", "pictures", "previews"].includes(item) ? x.last : at, status: x.status === "needs" ? "ok" : x.status } : x));
   return write(data);
 }
 

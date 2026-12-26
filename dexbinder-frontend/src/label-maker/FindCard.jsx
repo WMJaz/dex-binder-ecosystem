@@ -18,6 +18,7 @@ import { MarketPrices } from "./MarketPrices";
 import { CardText, LegalTags, useCardText } from "./CardText";
 import { VersionChips } from "./VersionPicker";
 import { commonVersion, versionName, versionsOf } from "./versions";
+import { Preview, usePreview } from "./BlurPreview";
 import Lightbox from "./Lightbox";
 import { chartingFix, setChartingFix, versionLink } from "./pricecharting";
 import WhereToFind, { TabRow } from "./WhereToFind";
@@ -43,25 +44,40 @@ function checkedText(t) {
   return `Checked ${new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
 }
 
-// A card's small picture. It shows a loading spinner until the picture arrives, and says so when it cannot be loaded
+// A card's small picture. It shows its blurry preview (previews.js) or a loading spinner until the picture arrives,
+// and says so when it cannot be loaded (the preview stays instead when there is one: offline, not kept yet)
 function CardPicture({ src }) {
   const [broken, setBroken] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [under, setUnder] = useState(true); // the preview stays under the picture until it has faded in
+  const preview = usePreview(src);
   const img = useRef(null);
   // a picture already saved by the browser is complete before React can listen for it
   useEffect(() => {
     if (img.current?.complete && img.current.naturalWidth) setLoaded(true);
   }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    const t = setTimeout(() => setUnder(false), 350);
+    return () => clearTimeout(t);
+  }, [loaded]);
+  if (src && broken && preview) return <span className="block aspect-[63/88] w-full"><Preview src={preview} /></span>;
   if (!src || broken) {
     return <span className="flex aspect-[63/88] w-full items-center justify-center rounded border border-dashed text-muted-foreground">No picture</span>;
   }
   return (
     <span className="relative block aspect-[63/88] w-full">
-      {!loaded && (
-        <span className="absolute inset-0 flex animate-pulse items-center justify-center rounded bg-foreground/10" role="status" aria-label="Loading the card picture">
-          <Loader2 className="size-6 animate-spin text-muted-foreground" />
-        </span>
-      )}
+      {preview
+        ? under && (
+            <span className="absolute inset-0" role={loaded ? undefined : "status"} aria-label={loaded ? undefined : "Loading the card picture"}>
+              <Preview src={preview} />
+            </span>
+          )
+        : !loaded && (
+            <span className="absolute inset-0 flex animate-pulse items-center justify-center rounded bg-foreground/10" role="status" aria-label="Loading the card picture">
+              <Loader2 className="size-6 animate-spin text-muted-foreground" />
+            </span>
+          )}
       <img
         ref={img}
         loading="lazy"
@@ -69,7 +85,7 @@ function CardPicture({ src }) {
         src={`${src}/low.webp`}
         onLoad={() => setLoaded(true)}
         onError={() => setBroken(true)}
-        className={cn("size-full object-contain transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0")}
+        className={cn("relative size-full object-contain transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0")}
       />
     </span>
   );

@@ -2,6 +2,15 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.11.2",
+    date: "2026-12-26",
+    title: "Blurry previews while pictures load",
+    notes: ["While a card picture loads, a soft blurry version of the card shows in its place, then the real picture fades in. In My Binder, My Dex, Advance Finder, Find card, Price Compare and the lists",
+      "Previews for every card with a picture (English and Japanese, every era) download once in the background (about 0.7 MB) and stay on your device. New cards are added each week",
+      "Offline, cards whose picture isn't saved yet show their preview instead of a blank box",
+      "Where to find: theme decks named by a logo picture no longer show as one “120px” deck"],
+  },
+  {
     version: "1.11.1",
     date: "2026-12-26",
     title: "Updates in Debug mode",

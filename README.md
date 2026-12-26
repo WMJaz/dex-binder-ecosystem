@@ -63,6 +63,14 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   - Debug mode (`DebugWindow.jsx`, `SideMenu.jsx`): tap the version number in the side menu five times. The scanner
     shows its report, the version line says Debug, and a Debug mode item appears under Install: what the scanner report
     is, and the update status from `docs/updates.json`, view only (the weekly jobs' dates from their own files).
+  - Blurry previews (`previews.js`, `BlurPreview.jsx`): while a card picture loads, a soft picture of it shows in its
+    place and the real one fades in over it (offline, a picture not kept yet keeps its preview). Each is a ThumbHash
+    of about 21 bytes, made ahead of time for every card with a TCGdex picture (about 24,300, English and Japanese,
+    every era) by `tools/previews.mjs`, run after the scanner list by `.github/workflows/scan-index.yml` (only cards
+    without one yet; `docs/previews/build.json` says what the last run added and couldn't). The app downloads
+    `docs/previews/all.json` (about 0.7 MB) once and keeps it (IndexedDB, `dexPreviews`); once a day it compares
+    `manifest.json` and downloads only the changed sets (`sets/<lang>/<setId>.json`). Used by every card grid
+    (`CardImage`), Find card (`CardPicture`) and the small pictures in lists (`PreviewBehind`)
   - Slab Label Maker labels (`LabelEditor.jsx`): Find card fills a label from the card database; the icon button beside it
     (`PickOneCard` in `Collection.jsx`, `labelFromCard` in `collection.js`) fills it from a card in your collection, offline too.
   - Price Compare (`Compare.jsx`, `compare.js`, side menu › Price Compare): a list of up to 5 cards, saved in this

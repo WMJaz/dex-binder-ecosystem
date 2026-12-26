@@ -33,10 +33,10 @@ function useUpdates(online) {
   useEffect(() => {
     if (!online) return;
     let live = true;
-    Promise.all([getJSON("updates.json"), getJSON("finder/manifest.json"), getJSON("scan/version.json")]).then(([u, finder, scan]) => {
+    Promise.all([getJSON("updates.json"), getJSON("finder/manifest.json"), getJSON("scan/version.json"), getJSON("previews/manifest.json")]).then(([u, finder, scan, previews]) => {
       if (!live) return;
       if (!u?.items) return setData("none");
-      const fresh = { finder: finder?.en?.built, scan: scan?.built, pictures: scan?.built };
+      const fresh = { finder: finder?.en?.built, scan: scan?.built, pictures: scan?.built, previews: previews?.built };
       setData({ ...u, items: u.items.map((it) => (fresh[it.id] && Date.parse(fresh[it.id]) > Date.parse(it.last || 0) ? { ...it, last: fresh[it.id] } : it)) });
     });
     return () => {
