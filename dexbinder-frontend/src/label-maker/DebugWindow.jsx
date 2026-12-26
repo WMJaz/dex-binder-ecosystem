@@ -1,5 +1,6 @@
 // Debug mode (side menu › Debug mode, shown while debug mode is on: tap the version number five times). What debug
-// mode does (the scanner's report), how fresh the app's data lists are on its site, the way to the update page
+// mode does (the scanner's report), how fresh the app's data lists are on its site, the way to the update page (it
+// opens in the app's own window, not the browser's in-app view, whose bar can't be read on the light theme color)
 // (update.html: updating the lists needs the owner's GitHub key there), and turning it off.
 import { useEffect, useState } from "react";
 import { Bug, ChevronRight, RefreshCw } from "lucide-react";
@@ -85,7 +86,7 @@ export function DebugWindow({ online, onClose }) {
           </p>
         </section>
 
-        <a href="update.html" target="_blank" rel="noopener" className="flex min-h-12 items-center gap-3 rounded-lg bg-muted px-3 text-sm font-bold hover:bg-muted/70" data-open-update>
+        <a href="update.html" className="flex min-h-12 items-center gap-3 rounded-lg bg-muted px-3 text-sm font-bold hover:bg-muted/70" data-open-update>
           <RefreshCw className="size-5 shrink-0 text-primary" />
           <span className="min-w-0 flex-1">
             Open the update page
