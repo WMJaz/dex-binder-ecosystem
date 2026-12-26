@@ -593,7 +593,7 @@ export default function UpdatePage() {
     siteJSON("scan/build.json").then(setBuild);
     Promise.all([getJSON(`${TCGDEX}en/sets`).catch(() => []), getJSON(`${TCGDEX}ja/sets`).catch(() => [])]).then(([en, ja]) => {
       setEnSets(en.filter((x) => !/^(A\d|B\d|P-)/.test(x.id)).reverse());
-      setNames(Object.fromEntries([...en.map((x) => [`en:${x.id}`, x.name]), ...ja.map((x) => [`ja:${x.id}`, x.name])]));
+      setNames(Object.fromEntries([...en.map((x) => [`en:${x.id}`, x.name]), ...ja.map((x) => [`ja:${x.id}`, JA_SETS[x.id]?.[0] || x.name])]));
     });
   }, []);
   const usable = info && ["ok", "soon"].includes(info.state);
