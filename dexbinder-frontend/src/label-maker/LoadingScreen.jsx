@@ -143,6 +143,40 @@ function PriceBones() {
     </div>
   );
 }
+// Where to find: the booster pack box, then a group of product rows, and the footer bar
+function WhereBones() {
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex-1 space-y-4 p-4">
+        <Bar className="h-3 w-24" />
+        <div className="flex items-center gap-3 rounded-lg border p-3">
+          <Bar className="h-10 w-16 shrink-0" />
+          <div className="flex-1 space-y-2">
+            <Bar className="h-4 w-44" />
+            <Bar className="h-4 w-32" />
+            <Bar className="h-3 w-full max-w-60" />
+          </div>
+        </div>
+        <Bar className="h-3 w-36" />
+        <div className="divide-y rounded-lg border">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="flex items-center gap-3 p-3">
+              <Bar className="size-9 shrink-0" />
+              <div className="flex-1 space-y-2">
+                <Bar className="h-4 w-full max-w-52" />
+                <Bar className="h-3 w-28" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="flex min-h-10 items-center justify-between gap-3 border-t px-4">
+        <Bar className="h-3 w-40" />
+        <Bar className="h-4 w-28" />
+      </div>
+    </div>
+  );
+}
 // A card being read (Scan): a card-shaped bar with a few lines under it
 function CardBones() {
   return (
@@ -153,11 +187,11 @@ function CardBones() {
     </div>
   );
 }
-// kind: "page", "prices" or "card". label: the words under the binder. note: a smaller line under them.
+// kind: "page", "prices", "where" or "card". label: the words under the binder. note: a smaller line under them.
 export function TabLoading({ kind = "page", label = "Fetching data", note }) {
   return (
     <div role="status" aria-label={`${label}…`} className="absolute inset-0 z-10 overflow-hidden bg-card">
-      {kind === "prices" ? <PriceBones /> : kind === "card" ? <CardBones /> : <PageBones />}
+      {kind === "prices" ? <PriceBones /> : kind === "where" ? <WhereBones /> : kind === "card" ? <CardBones /> : <PageBones />}
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/60 px-6 text-center">
         <Binder />
         <div className="space-y-1" aria-hidden="true">

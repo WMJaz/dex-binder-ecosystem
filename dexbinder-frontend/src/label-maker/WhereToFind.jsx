@@ -3,8 +3,9 @@
 // lists built from Bulbapedia and saved on the app's site (where.js), newest first in each kind, 3 at a time. Credit to Bulbapedia at the bottom (CC BY-NC-SA).
 // Names, kinds and dates only: no product photos (they carry the Pokémon logo).
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Gift, Layers, Loader2, Package, RefreshCw, Trophy } from "lucide-react";
+import { ExternalLink, Gift, Layers, Package, RefreshCw, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TabLoading } from "./LoadingScreen";
 import { cn } from "cn";
 import { SetArt, artOf, useSetLogos } from "./SetArt";
 import { versionsOf } from "./versions";
@@ -58,7 +59,7 @@ export function TabRow({ tabs, value, onChange, label = "Show" }) {
 }
 
 // card: { name, cardId, setId, set (its set's name), number, lang }; raw: its TCGdex details (versions, attacks)
-export default function WhereToFind({ card, raw, online = true, footerClass = "" }) {
+export default function WhereToFind({ card, raw, online = true, footerClass = "", loadingClass = "" }) {
   const logos = useSetLogos();
   const ja = card.lang === "ja";
   const [state, setState] = useState({ status: "loading" }); // loading | done (list, built) | error (message)
@@ -92,6 +93,15 @@ export default function WhereToFind({ card, raw, online = true, footerClass = ""
   const search = `https://bulbapedia.bulbagarden.net/w/index.php?search=${encodeURIComponent(`${card.name} (${card.set || ""} ${String(own || "").replace(/^0+(?=\d)/, "")})`)}`;
   const kinds = state.status === "done" ? [0, 1, 2, 3].map((k) => [k, state.list.filter((e) => e.kind === k)]).filter(([, l]) => l.length) : [];
 
+  // Loading: the whole tab is the loading screen, like the price tabs (a skeleton of this tab under the binder).
+  // loadingClass (from the window) stretches it over the window's padding, edge to edge.
+  if (!ja && state.status === "loading")
+    return (
+      <div className={cn("relative min-h-80 flex-1", loadingClass)} data-where>
+        <TabLoading kind="where" />
+      </div>
+    );
+
   return (
     <div className="flex flex-1 flex-col gap-4 p-1" data-where>
       {/* Booster packs (TCGdex): the set's logo, the versions in packs, or why it isn't in packs */}
@@ -119,11 +129,6 @@ export default function WhereToFind({ card, raw, online = true, footerClass = ""
 
       {ja ? (
         <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">Decks, boxes and promos for Japanese cards are coming later.</p>
-      ) : state.status === "loading" ? (
-        <div className="flex items-start gap-3 rounded-lg border border-dashed p-3 text-sm" role="status">
-          <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-primary" />
-          <p>Looking for this card's decks, boxes and promos…</p>
-        </div>
       ) : state.status === "error" ? (
         <div className="space-y-2 rounded-lg border p-3 text-sm" role="alert">
           <p>

@@ -599,7 +599,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
 
             {/* Where to find: the phone's second tab; on a computer the left side's second tab */}
             <div className={cn("flex flex-1 flex-col", view !== "where" && "max-sm:hidden", side !== "where" && "sm:hidden")}>
-              {(view === "where" || side === "where") && <WhereToFind card={card} raw={cardInfo.raw} online={online} footerClass="-mx-5 -mb-1 px-5" />}
+              {(view === "where" || side === "where") && <WhereToFind card={card} raw={cardInfo.raw} online={online} footerClass="-mx-5 -mb-1 px-5" loadingClass="-mx-4 max-sm:-mt-3 sm:min-h-40" />}
             </div>
 
             <div className={cn("space-y-4", view !== "details" && "max-sm:hidden", side !== "details" && "sm:hidden")}>

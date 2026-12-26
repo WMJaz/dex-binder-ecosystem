@@ -656,6 +656,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
                       raw={pick.card}
                       online={navigator.onLine}
                       footerClass="-mx-4 -mb-4 px-4 sm:-mx-5 sm:-mb-5 sm:px-5"
+                      loadingClass="-mx-3 -mb-3 max-sm:-mt-3 sm:-mx-4 sm:-mb-4"
                     />
                   )}
                 </div>
