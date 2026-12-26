@@ -35,8 +35,6 @@ export function setScanDebug(value) {
 }
 export const useScanDebug = () => useSyncExternalStore(subscribe, () => on);
 export const useScanReports = () => useSyncExternalStore(subscribe, () => state);
-// the report shown (the newest, or the photo picked)
-export const useScanReport = () => useSyncExternalStore(subscribe, () => state.list[state.at] || null);
 export function publishReport(trace) {
   if (!on || !trace) return;
   trace.total = Math.round(performance.now() - trace.t0);

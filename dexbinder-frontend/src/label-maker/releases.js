@@ -7,7 +7,8 @@ export const RELEASES = [
     title: "A day and night switch for Dark mode",
     notes: ["Dark mode in the side menu is now a switch: a violet sun on a lilac sky slides across and becomes a red moon on a night sky with yellow stars",
       "Tap anywhere on the row to switch. The whole app fades smoothly between light and dark",
-      "Phones set to reduce motion switch at once, with no movement"],
+      "Phones set to reduce motion switch at once, with no movement",
+      "Fixed: adding cards quickly one after another in Find card could drop a wanted card's replacement from its binder"],
   },
   {
     version: "1.11.5",

@@ -71,7 +71,7 @@ export const wishFor = (collection, card, version) =>
 export function setWish(collection, card, on, version = "") {
   const was = (collection.wish || []).find((w) => sameCardAnyVersion(w, card));
   const rest = (collection.wish || []).filter((w) => !sameCardAnyVersion(w, card));
-  if (!on) return { ...collection, wish: rest };
+  if (!on) return settleWants({ ...collection, wish: rest }, collection.wish);
   return { ...collection, wish: [...rest, cleanWish({ ...card, id: was?.id || newId(), version, added: was?.added || Date.now() })] };
 }
 
@@ -238,7 +238,7 @@ export function setVersion(collection, id, version) {
   const twin = collection.cards.find((c) => c.id !== id && sameCard(c, changed));
   if (!twin) {
     const cards = collection.cards.map((c) => (c.id === id ? changed : c));
-    return { collection: { ...collection, cards, wish: openWishes(collection.wish, cards) }, id }; // now the wished version
+    return { collection: settleWants({ ...collection, cards, wish: openWishes(collection.wish, cards) }, collection.wish), id }; // now the wished version
   }
   const joined = { ...twin, qty: Math.min(999, twin.qty + entry.qty), added: Math.min(twin.added, entry.added), img: twin.img || entry.img, link: twin.link || entry.link, ...((twin.fav || entry.fav) && { fav: true }) };
   return {
@@ -268,14 +268,14 @@ export function addCard(collection, card) {
       category: found.category || card.category || "", types: found.types?.length ? found.types : listOf(card.types),
     };
     const cards = collection.cards.map((c) => (c.id === found.id ? entry : c));
-    return { collection: { ...collection, cards, wish: openWishes(collection.wish, cards) }, entry, again: true };
+    return { collection: settleWants({ ...collection, cards, wish: openWishes(collection.wish, cards) }, collection.wish), entry, again: true };
   }
   const { fav, ...fresh } = card; // a new card isn't a Favorite yet
   const entry = cleanCard({ ...fresh, id: newId(), qty: 1, added: Date.now() });
   const cards = [...collection.cards, entry];
   // the wish it answers leaves the Wishlist
   const left = openWishes(collection.wish, cards);
-  return { collection: { ...collection, cards, wish: left }, entry, again: false, wished: left.length < (collection.wish || []).length };
+  return { collection: settleWants({ ...collection, cards, wish: left }, collection.wish), entry, again: false, wished: left.length < (collection.wish || []).length };
 }
 
 // Search: every word typed must be in the card's name, set or number. Capitals and accents don't matter, and

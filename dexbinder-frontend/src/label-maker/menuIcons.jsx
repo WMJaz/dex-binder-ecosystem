@@ -108,12 +108,6 @@ export const MoonMenuIcon = ({ className }) => (
     <circle cx="20.3" cy="9" r="0.8" fill="#EF9F27" />
   </Tool>
 );
-export const SunMenuIcon = ({ className }) => (
-  <Tool className={className}>
-    <path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="#EF9F27" strokeWidth="2" strokeLinecap="round" />
-    <circle cx="12" cy="12" r="5" fill="#FAC775" stroke="#BA7517" strokeWidth="1.1" />
-  </Tool>
-);
 export const CoinsMenuIcon = ({ className }) => (
   <Tool className={className}>
     <circle cx="9" cy="9" r="7" fill="#EF9F27" stroke="#BA7517" strokeWidth="1" />
