@@ -1,6 +1,6 @@
 {
  "v": 1,
- "checked": "2026-12-26T12:58:35.367Z",
+ "checked": "2026-12-26T18:16:13.847Z",
  "items": [
   {
    "id": "finder",
@@ -30,7 +30,7 @@
    "schedule": "With the scanner list, for new cards",
    "status": "ok",
    "note": "23,973 cards · 361 waiting for TCGdex pictures",
-   "last": "2026-12-26T12:03:25.875Z"
+   "last": "2026-12-26T13:35:29.426Z"
   },
   {
    "id": "where",
@@ -179,6 +179,12 @@
   },
   {
    "at": "2026-12-26T11:59:44Z",
+   "item": "scan",
+   "by": "GitHub",
+   "text": "after a code change: finished"
+  },
+  {
+   "at": "2026-12-26T13:34:37Z",
    "item": "scan",
    "by": "GitHub",
    "text": "after a code change: finished"

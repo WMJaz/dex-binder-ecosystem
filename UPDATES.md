@@ -2,7 +2,7 @@
 
 Status of every data list the app uses. Written by Claude (`node tools/updates.mjs`); the app's Debug mode shows the same, view only.
 
-**Last checked by Claude:** Dec 26, 2026, 8:58 PM
+**Last checked by Claude:** Dec 27, 2026, 2:16 AM
 
 | What | Used for | How it updates | Schedule | Status | Last updated |
 |---|---|---|---|---|---|
@@ -19,6 +19,7 @@ Only the “Ask Claude” items need you: say **“check updates”** to see wha
 
 ## Log
 
+- Dec 26, 2026, 9:34 PM · Scanner list · after a code change: finished (GitHub)
 - Dec 26, 2026, 7:59 PM · Scanner list · after a code change: finished (GitHub)
 - Dec 26, 2026, 7:36 PM · Where to find · lists fixed and remade: theme decks named by their logo picture were merged under names like 120px; now 1,385 products, 6,131 cards (Claude)
 - Dec 26, 2026, 2:28 PM · Scanner list · after the card database: finished (GitHub)
