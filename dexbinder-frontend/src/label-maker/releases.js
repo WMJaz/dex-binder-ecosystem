@@ -2,6 +2,14 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.10.1",
+    date: "2026-12-26",
+    title: "Product pictures in Where to find",
+    notes: ["Each product in Where to find now has a picture: products named after a Pokémon show that card (the Miraidon ex card for the Miraidon ex League Battle Deck), the rest a drawing of what it is: a pack, deck box, collection box, tin, blister, promo or Prize Pack",
+      "The booster packs row shows a pack with the set's logo on it",
+      "Where to find now loads like the price tabs, and its Bulbapedia link sits in a bar at the bottom, like Open in browser on the price tabs"],
+  },
+  {
     version: "1.10.0",
     date: "2026-12-26",
     title: "Where to find",

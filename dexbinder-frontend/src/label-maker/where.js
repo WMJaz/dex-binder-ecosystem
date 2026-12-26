@@ -34,18 +34,18 @@ export const loadWhere = () =>
     return x;
   }, DAY);
 
-// Every print with the same name (TCGdex), kept for a week: [{ id, localId, name }]
+// Every print with the same name (TCGdex), kept for a week: [{ id, localId, image }]
 const printsOf = (name) =>
-  getKept(`where/prints/${name}`, async () => {
+  getKept(`where/prints2/${name}`, async () => {
     const r = await fetch(`${TCGDEX}cards?name=${encodeURIComponent(`eq:${name}`)}`);
     if (!r.ok) throw new Error(`TCGdex ${r.status}`);
     const list = await r.json();
-    return (Array.isArray(list) ? list : []).map((c) => ({ id: c.id, localId: String(c.localId) }));
+    return (Array.isArray(list) ? list : []).map((c) => ({ id: c.id, localId: String(c.localId), image: c.image || "" }));
   }, WEEK);
 const setIdOfPrint = (p) => p.id.slice(0, -(p.localId.length + 1));
 const attacksOf = (c) => [...(c?.abilities || []).map((a) => `A:${a.name}`), ...(c?.attacks || []).map((a) => a.name)].join(";");
 
-// A card's products: [{ name, kind, date, page, order, version, via: { set, number } | null }], newest first in each
+// A card's products: [{ name, kind, date, page, order, version, via: { set, number } | null, feature }], newest first in each
 // kind. card: { name, cardId, setId, set (its set's name), number }; raw: its TCGdex details (for Pokémon: attacks)
 export async function whereFor(card, raw, where) {
   const own = String(card.cardId || "").startsWith(`${card.setId}-`) ? card.cardId.slice(card.setId.length + 1) : String(card.number || "");
@@ -90,9 +90,22 @@ export async function whereFor(card, raw, where) {
   }
   return [...hits.values()]
     .map(({ i, version, via }) => {
-      const [name, kind, date, page, order] = where.products[i];
-      return { name, kind, date, page, order, version, via };
+      const [name, kind, date, page, order, feature = null] = where.products[i];
+      return { name, kind, date, page, order, version, via, feature };
     })
     .sort((a, b) => a.kind - b.kind || (b.date || "").localeCompare(a.date || "") || b.order - a.order || a.name.localeCompare(b.name));
 }
 
+
+// The picture of the card a product is named after (feature: [set, number, name] from the lists): that print's TCGdex
+// image, found among the prints with that name by its set and number. "" when it isn't on TCGdex (the row keeps its
+// drawing). Offline the first time for that name → throws (the drawing stays).
+export async function featureImage([set, number, name]) {
+  const want = new Set(keysOf(set, number));
+  const names = (await loadLists("en")).setNames || {};
+  for (const p of await printsOf(name)) {
+    const setName = names[setIdOfPrint(p)];
+    if (p.image && setName && keysOf(setName, p.localId).some((k) => want.has(k))) return `${p.image}/low.webp`;
+  }
+  return "";
+}

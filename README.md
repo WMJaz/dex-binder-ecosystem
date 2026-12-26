@@ -45,7 +45,10 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     its Bulbapedia page. The app reads the lists from its own site (`docs/where/index.json`), keeps them on the device
     (IndexedDB) and looks for a newer file once a day. Cards match by set name and number; the same card is the same
     name for Trainers and Energy, the same name and attacks for Pokémon (TCGdex). Bulbapedia is credited under the
-    list (CC BY-NC-SA); product names, kinds and dates only, no product photos.
+    list (CC BY-NC-SA); product names, kinds and dates only, no product photos (Bulbapedia's image server refuses
+    other sites). Pictures (`ProductArt.jsx`): a product named after a Pokémon shows that card's TCGdex picture (the
+    lists note the named card from the product's own card list, `featureOf` in `bulbapedia.js`); every other product
+    gets an original drawing of its kind (pack, deck box, collection box, tin, blister, promo, Prize Pack).
   - Making the Where to find lists: Bulbapedia shows a human check to servers (GitHub's) and refuses the app on some
     phone networks, so the lists aren't made by a GitHub job or in the app. On a computer Bulbapedia lets in, run
     `node tools/where-update.mjs` from the repo root (behind a proxy, with `NODE_USE_ENV_PROXY=1`). It reads Bulbapedia's

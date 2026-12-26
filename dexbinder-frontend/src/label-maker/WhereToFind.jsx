@@ -3,15 +3,15 @@
 // lists built from Bulbapedia and saved on the app's site (where.js), newest first in each kind, 3 at a time. Credit to Bulbapedia at the bottom (CC BY-NC-SA).
 // Names, kinds and dates only: no product photos (they carry the Pokémon logo).
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Gift, Layers, Package, RefreshCw, Trophy } from "lucide-react";
+import { ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TabLoading } from "./LoadingScreen";
+import { ProductDrawing, ProductThumb } from "./ProductArt";
 import { cn } from "cn";
 import { SetArt, artOf, useSetLogos } from "./SetArt";
 import { versionsOf } from "./versions";
 import { KIND_NAMES, WIKI_PAGE, loadWhere, whereFor } from "./where";
 
-const ICONS = [Layers, Package, Gift, Trophy];
 const SHOWN = 3; // each kind shows 3, then "Show all"
 export const CREDIT = "https://bulbapedia.bulbagarden.net/wiki/Bulbapedia:Copyrights";
 
@@ -108,7 +108,13 @@ export default function WhereToFind({ card, raw, online = true, footerClass = ""
       <section className="space-y-2">
         <h3 className="text-xs font-semibold text-muted-foreground">Booster packs</h3>
         <div className="flex items-center gap-3 rounded-lg border p-3">
-          <SetArt art={artOf(logos, { setId: card.setId, lang: card.lang })} name={card.set || "Set"} setId={card.setId} />
+          {/* A drawn booster pack with the set's own logo (TCGdex) on its front */}
+          <span className="relative flex h-[76px] w-[60px] shrink-0 items-center justify-center" data-thumb="pack">
+            <ProductDrawing kind="pack" className="absolute inset-0 size-full" />
+            <span className="relative flex w-[46px] items-center justify-center [&_img]:h-auto [&_img]:max-h-9 [&_img]:w-full [&>*]:max-w-full">
+              <SetArt art={artOf(logos, { setId: card.setId, lang: card.lang })} name={card.set || "Set"} setId={card.setId} />
+            </span>
+          </span>
           <div className="min-w-0 flex-1 text-sm">
             {packsNote ? (
               <p>{packsNote}</p>
@@ -153,7 +159,6 @@ export default function WhereToFind({ card, raw, online = true, footerClass = ""
         <>
           {!kinds.length && <p className="text-sm text-muted-foreground">No decks, boxes, promos or Prize Packs listed for this card yet.</p>}
           {kinds.map(([k, list]) => {
-            const Icon = ICONS[k];
             const all = open[k] || list.length <= SHOWN + 1;
             return (
               <section key={k} className="space-y-2" data-kind={k}>
@@ -164,9 +169,7 @@ export default function WhereToFind({ card, raw, online = true, footerClass = ""
                   {(all ? list : list.slice(0, SHOWN)).map((e, i) => (
                     <li key={`${e.name}|${e.version}|${e.via?.set || ""}|${i}`}>
                       <a href={e.page ? pageLink(e.page) : search} target="_blank" rel="noreferrer" className="flex items-center gap-3 px-3 py-2.5 hover:bg-muted" data-product>
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                          <Icon className="size-4" />
-                        </span>
+                        <ProductThumb entry={e} />
                         <span className="min-w-0 flex-1">
                           <span className="block text-sm leading-snug font-semibold">{e.name}</span>
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">

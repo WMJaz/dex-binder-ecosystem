@@ -157,12 +157,12 @@ export function cardRefs(text) {
     const end = closeOf(text, at);
     if (end < 0) break;
     const p = split(text.slice(at + 2, end - 2)).map((s) => s.trim());
-    if (p[1] && p[3]) out.push({ set: p[1], number: p[3], at });
+    if (p[1] && p[3]) out.push({ set: p[1], number: p[3], name: plain(p[2] || ""), at });
     i = end;
   }
   for (const m of text.matchAll(/\[\[([^\]|[]+?) \(([^()\]|[]+?) ([A-Za-z]*\d+[A-Za-z]?)\)(?:\|[^\]]*)?\]\]/g)) {
     if (/^(?:Image|File|Category):/i.test(m[1])) continue;
-    out.push({ set: m[2], number: m[3], at: m.index });
+    out.push({ set: m[2], number: m[3], name: m[1].trim(), at: m.index });
   }
   return out.sort((a, b) => a.at - b.at);
 }
@@ -345,6 +345,20 @@ export function promoProducts(title, text) {
 }
 
 const pageRank = (p) => (!p.page ? 0 : productKey(p.page) === productKey(p.name) ? 3 : String(p.page).includes("#") ? 2 : 1);
+// The card a product is named after, from its own card list ("Miraidon ex League Battle Deck" holds Miraidon ex):
+// [set, number, name], for the app to show that card's picture. The longest card name found as whole words in the
+// product's name wins; none → null (the app draws the product instead).
+const fold = (t) => ` ${String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9']+/g, " ").trim()} `;
+export function featureOf(p) {
+  const name = fold(p.name);
+  let best = null;
+  for (const c of p.cards || []) {
+    const n = (c.name || "").trim();
+    if (n.length < 3 || (best && n.length <= best[2].length)) continue;
+    if (name.includes(fold(n))) best = [c.set, c.number, n];
+  }
+  return best;
+}
 // Puts the products together: the same product from several pages becomes one, its cards joined
 export function joinProducts(list) {
   const byKey = new Map();
@@ -422,7 +436,7 @@ async function readAll(progress, least) {
     }
   });
   tick();
-  return { v: 1, built: Date.now(), products: joined.map((p) => [p.name, p.kind, p.date || "", p.page || "", p.order || 0]), refs };
+  return { v: 1, built: Date.now(), products: joined.map((p) => { const f = featureOf(p); return f ? [p.name, p.kind, p.date || "", p.page || "", p.order || 0, f] : [p.name, p.kind, p.date || "", p.page || "", p.order || 0]; }), refs };
 }
 // The kept list at once (even when a week old: a new one is read in the background then); read and waited for only
 // the first time
