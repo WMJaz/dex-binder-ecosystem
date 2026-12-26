@@ -196,6 +196,7 @@ export function plain(text) {
       .replace(/\{\{[^{}]*\}\}/g, "");
   }
   return s
+    .replace(/\[\[(?:File|Image):[^\]]*\]\]/gi, "") // a picture (a deck's logo as its title: "[[File:… logo.png|120px]]") is no text
     .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1")
     .replace(/<[^>]+>/g, "")
     .replace(/'''?/g, "")
@@ -286,7 +287,8 @@ export function deckProduct(title, text) {
     }
   }
   for (const c of cards) c.open = !c.version;
-  const name = plain((info && named(info, "title")) || title.replace(/\s*\(TCG\)$/, ""));
+  // the infobox's title, unless it is only a logo picture: then the page's own name ("Armor Fortress (TCG)")
+  const name = plain(info && named(info, "title")) || plain(title.replace(/\s*\(TCG\)$/, ""));
   return { name, kind: KIND.deck, date: firstDate(info ? named(info, "release") : "") || firstDate(text), page: title, cards };
 }
 // Every template, nested ones included

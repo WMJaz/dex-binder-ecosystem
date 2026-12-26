@@ -17,11 +17,11 @@ const DAY = 24 * 60 * 60 * 1000;
 const WEEK = 7 * DAY;
 const FILE = "where/index.json";
 
-// The lists: the kept copy at once. The key changes when the file gains something the app needs at once (file2:
-// products may name their card, for its picture, V 1.10.1), so an older kept copy isn't used for a day. (a newer file is asked in the background once a day); asked and waited for
-// only the first time
+// The lists: the kept copy at once (a newer file is asked for in the background once a day); asked and waited for only
+// the first time. The key changes when the file gains or fixes something the app needs at once, so an older kept copy
+// isn't used for a day: file2, products may name their card (V 1.10.1); file3, decks named by a logo picture fixed.
 export const loadWhere = () =>
-  getKept("where/file2", async () => {
+  getKept("where/file3", async () => {
     let r;
     try {
       r = await fetch(FILE, { cache: "no-cache" });

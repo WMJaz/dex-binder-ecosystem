@@ -30,7 +30,7 @@
    "schedule": "When new products come out",
    "ask": "update Where to find",
    "status": "ok",
-   "note": "1,263 products",
+   "note": "1,385 products",
    "last": "2026-12-26T03:10:52.961Z"
   },
   {
@@ -160,6 +160,12 @@
    "item": "scan",
    "by": "GitHub",
    "text": "after the card database: finished"
+  },
+  {
+   "at": "2026-12-26T11:36:37.983Z",
+   "item": "where",
+   "by": "Claude",
+   "text": "lists fixed and remade: theme decks named by their logo picture were merged under names like 120px; now 1,385 products, 6,131 cards"
   }
  ]
 }
