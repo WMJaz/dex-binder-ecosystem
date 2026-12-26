@@ -1,7 +1,8 @@
 // Set logos and the app's own set badge, shared by My Dex and the card windows. Logos come from TCGdex (English
 // sets only: TCGdex has no Japanese logos) and are shown as they are, only to say which set a card is from.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
+import { usePreview } from "./previews";
 import { loadSetLogos, seriesOf } from "./cards";
 import { withCode } from "./setcodes";
 
@@ -47,14 +48,49 @@ export function SetBadge({ name, series, big }) {
   );
 }
 
+// A logo or symbol with its blurry preview (previews.js) under it until it has loaded and faded in. Both pictures
+// share one grid cell and the same classes, so the preview sits exactly where the logo will be. The logo itself is
+// shown as it is: the preview is only a stand-in while it loads.
+export function LogoImage({ src, className, wrap, onError }) {
+  const preview = usePreview(src);
+  const [loaded, setLoaded] = useState(false);
+  const [under, setUnder] = useState(true);
+  const img = useRef(null);
+  useEffect(() => {
+    if (img.current?.complete && img.current.naturalWidth) setLoaded(true);
+  }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    const t = setTimeout(() => setUnder(false), 350);
+    return () => clearTimeout(t);
+  }, [loaded]);
+  const cell = "[grid-area:1/1]";
+  return (
+    <span className={cn("grid", wrap)}>
+      {preview && under && <img src={preview} alt="" aria-hidden="true" draggable={false} data-preview className={cn(cell, className)} />}
+      <img
+        ref={img}
+        src={src}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        onLoad={() => setLoaded(true)}
+        onError={onError}
+        className={cn(cell, className, "transition-opacity duration-300", !loaded && preview && "opacity-0")}
+      />
+    </span>
+  );
+}
+
 // A set's picture: its logo; else its symbol (list only); else the app's badge. A picture that fails to load
 // moves on to the next one.
 export function SetArt({ art, name, setId, big }) {
   const [bad, setBad] = useState({});
   const fail = (src) => () => setBad((b) => ({ ...b, [src]: true }));
-  const img = (src, className) => <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onError={fail(src)} className={cn("object-contain", className)} />;
-  if (art.logo && !bad[art.logo]) return img(art.logo, big ? "mx-auto h-20 w-full max-w-60" : "h-10 w-16");
-  if (!big && art.symbol && !bad[art.symbol]) return img(art.symbol, "size-8");
+  const img = (src, className, wrap) => <LogoImage key={src} src={src} onError={fail(src)} className={cn("object-contain", className)} wrap={wrap} />;
+  if (art.logo && !bad[art.logo]) return img(art.logo, big ? "mx-auto h-20 w-full max-w-60" : "h-10 w-16", big ? "w-full" : "shrink-0");
+  if (!big && art.symbol && !bad[art.symbol]) return img(art.symbol, "size-8", "shrink-0");
   return <SetBadge name={name} series={seriesOf(setId)} big={big} />;
 }
 
@@ -71,7 +107,7 @@ export function SetLine({ setId, lang, name }) {
     <span className="flex flex-col items-start gap-1.5">
       <span>{shown}</span>
       {logo ? (
-        <img src={logo} alt="" decoding="async" draggable={false} onError={() => setBad(true)} className="h-12 w-auto max-w-44 object-contain object-left" />
+        <LogoImage key={logo} src={logo} onError={() => setBad(true)} className="h-12 w-auto max-w-44 object-contain object-left" />
       ) : (
         <SetBadge name={name} />
       )}

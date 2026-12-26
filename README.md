@@ -70,7 +70,10 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     without one yet; `docs/previews/build.json` says what the last run added and couldn't). The app downloads
     `docs/previews/all.json` (about 0.7 MB) once and keeps it (IndexedDB, `dexPreviews`); once a day it compares
     `manifest.json` and downloads only the changed sets (`sets/<lang>/<setId>.json`). Used by every card grid
-    (`CardImage`), Find card (`CardPicture`) and the small pictures in lists (`PreviewBehind`)
+    (`CardImage`), Find card (`CardPicture`) and the small pictures in lists (`PreviewBehind`). Set logos and symbols
+    have previews too (`docs/previews/logos.json`, about 16 KB, see-through parts kept; English only, as TCGdex has no
+    Japanese logos), shown by `LogoImage` in `SetArt.jsx` (My Dex, a set's page, a card's Set line, Where to find);
+    the logo itself is shown unchanged once loaded
   - Slab Label Maker labels (`LabelEditor.jsx`): Find card fills a label from the card database; the icon button beside it
     (`PickOneCard` in `Collection.jsx`, `labelFromCard` in `collection.js`) fills it from a card in your collection, offline too.
   - Price Compare (`Compare.jsx`, `compare.js`, side menu › Price Compare): a list of up to 5 cards, saved in this

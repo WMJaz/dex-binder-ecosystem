@@ -6,6 +6,7 @@ import { thumbHashToDataURL } from "thumbhash";
 // by the weekly scanner job (tools/previews.mjs, docs/previews/). This device downloads them all once (previews/
 // all.json, about 0.7 MB), keeps them (IndexedDB, "dexPreviews") and, once a day when online, compares
 // previews/manifest.json and downloads only the sets that changed. Until they're here, pictures load as before.
+// Set logos and symbols have theirs too (previews/logos.json, a few KB, see-through parts kept).
 
 const DB = "dexPreviews";
 const STORE = "kept";
@@ -67,20 +68,26 @@ const getJSON = (file) =>
     if (!r.ok) throw new Error(`${r.status}`);
     return r.json();
   });
+const getLogos = () => getJSON("previews/logos.json").then((x) => (x && x.v === 1 && x.logos && typeof x.logos === "object" ? x.logos : null));
 async function update() {
   if (!data) {
-    const all = await getJSON("previews/all.json");
-    if (good(all)) await keep(all);
+    const [all, logos] = await Promise.all([getJSON("previews/all.json"), getLogos().catch(() => null)]);
+    if (good(all)) await keep({ ...all, ...(logos && { logos }) });
     return;
   }
   const m = await getJSON("previews/manifest.json");
   if (!good(m)) return;
+  // set logos: one small file, again when its check changed
+  if (m.logos && m.logos !== data.logosCheck) {
+    const logos = await getLogos().catch(() => null);
+    if (logos) await keep({ ...data, logos, logosCheck: m.logos });
+  }
   const want = Object.entries(m.sets).filter(([key, check]) => data.sets[key]?.[0] !== check);
   const gone = Object.keys(data.sets).filter((key) => !(key in m.sets));
   if (!want.length && !gone.length && m.size === data.size) return;
   if (m.size !== data.size || want.length > MANY) {
     const all = await getJSON("previews/all.json");
-    if (good(all)) await keep(all);
+    if (good(all)) await keep({ ...all, logos: data.logos, logosCheck: data.logosCheck });
     return;
   }
   const sets = { ...data.sets };
@@ -89,7 +96,7 @@ async function update() {
     const set = await getJSON(`previews/sets/${key.split("/").map(encodeURIComponent).join("/")}.json`);
     if (Array.isArray(set) && set.length === 3) sets[key] = set;
   }
-  await keep({ v: 1, built: m.built, size: m.size, sets });
+  await keep({ ...data, built: m.built, size: m.size, sets });
 }
 
 let started = false;
@@ -109,7 +116,7 @@ function start() {
     } catch {
       /* no storage: check each visit */
     }
-    if (!navigator.onLine || (data && Date.now() - last < DAY)) return;
+    if (!navigator.onLine || (data && data.logos && Date.now() - last < DAY)) return;
     try {
       await update();
       localStorage.setItem(CHECKED, String(Date.now()));
@@ -122,6 +129,7 @@ function start() {
 // ---- a card picture's preview
 const index = new Map(); // "en/sv10" → { at: Map(localId → place), bytes }
 const urls = new Map(); // picture address → data: address
+const LOGO = /^https:\/\/assets\.tcgdex\.net\/((?:en|univ)\/[^/]+\/[^/]+\/(?:logo|symbol))\.(?:webp|png)$/; // a set's logo or symbol
 const PICTURE = /^https:\/\/assets\.tcgdex\.net\/(en|ja)\/[^/]+\/([^/]+)\/([^/]+)(?:\/(?:low|high)\.(?:webp|png|jpg))?$/;
 function setIndex(key) {
   if (!index.has(key)) {
@@ -140,8 +148,15 @@ export function previewOf(src) {
   if (!data || !src) return "";
   if (urls.has(src)) return urls.get(src);
   let url = "";
-  const m = PICTURE.exec(src);
-  if (m) {
+  const logo = LOGO.exec(src);
+  const m = !logo && PICTURE.exec(src);
+  if (logo && data.logos?.[logo[1]]) {
+    try {
+      url = thumbHashToDataURL(Uint8Array.from(atob(data.logos[logo[1]]), (ch) => ch.charCodeAt(0)));
+    } catch {
+      url = "";
+    }
+  } else if (m) {
     const { at, bytes } = setIndex(`${m[1]}/${decodeURIComponent(m[2])}`);
     const i = at?.get(decodeURIComponent(m[3]));
     if (i !== undefined) {
