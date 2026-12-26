@@ -1,0 +1,165 @@
+{
+ "v": 1,
+ "checked": "2026-12-26T10:21:04.375Z",
+ "items": [
+  {
+   "id": "finder",
+   "name": "Card database",
+   "what": "Advance Finder, My Dex",
+   "how": "auto",
+   "schedule": "Every Monday 3:17 am (Manila)",
+   "status": "ok",
+   "note": "34,800 cards",
+   "last": "2026-12-22T09:46:47.679Z"
+  },
+  {
+   "id": "scan",
+   "name": "Scanner list",
+   "what": "Cards the scanner knows",
+   "how": "auto",
+   "schedule": "Mondays, right after the card database",
+   "status": "ok",
+   "note": "22,880 cards",
+   "last": "2026-12-24T01:27:24.428Z"
+  },
+  {
+   "id": "where",
+   "name": "Where to find",
+   "what": "Decks, boxes, promos, Prize Packs",
+   "how": "claude",
+   "schedule": "When new products come out",
+   "ask": "update Where to find",
+   "status": "ok",
+   "note": "1,263 products",
+   "last": "2026-12-26T03:10:52.961Z"
+  },
+  {
+   "id": "ja-names",
+   "name": "Japanese set names",
+   "what": "English names for new Japanese sets",
+   "how": "claude",
+   "schedule": "When a new Japanese set appears",
+   "ask": "check updates",
+   "status": "ok",
+   "note": "0 added by hand",
+   "last": ""
+  },
+  {
+   "id": "pc-fixes",
+   "name": "PriceCharting fixes",
+   "what": "When Open in browser goes to the wrong page",
+   "how": "claude",
+   "schedule": "Only when a wrong page is found",
+   "ask": "tell Claude the card or set",
+   "status": "none",
+   "note": "0 fixes",
+   "last": ""
+  },
+  {
+   "id": "pictures",
+   "name": "TCGdex pictures",
+   "what": "Cards the scanner can't learn yet",
+   "how": "auto",
+   "schedule": "With the scanner list, when TCGdex adds them",
+   "status": "waiting",
+   "note": "359 cards in 12 sets",
+   "last": "2026-12-24T01:27:24.428Z"
+  },
+  {
+   "id": "live",
+   "name": "Prices, rates, new sets",
+   "what": "PriceCharting, TCGplayer, Cardmarket, currencies, TCGdex sets",
+   "how": "live",
+   "schedule": "Live in the app",
+   "status": "live",
+   "note": "",
+   "last": ""
+  }
+ ],
+ "log": [
+  {
+   "at": "2026-12-21T06:15:11Z",
+   "item": "finder",
+   "by": "GitHub",
+   "text": "after a code change: finished"
+  },
+  {
+   "at": "2026-12-22T08:28:41Z",
+   "item": "finder",
+   "by": "GitHub",
+   "text": "after a code change: finished"
+  },
+  {
+   "at": "2026-12-22T08:55:22Z",
+   "item": "finder",
+   "by": "GitHub",
+   "text": "after a code change: failure"
+  },
+  {
+   "at": "2026-12-22T08:57:08Z",
+   "item": "finder",
+   "by": "GitHub",
+   "text": "after a code change: finished"
+  },
+  {
+   "at": "2026-12-22T09:46:23Z",
+   "item": "finder",
+   "by": "GitHub",
+   "text": "after a code change: finished"
+  },
+  {
+   "at": "2026-12-22T15:39:36Z",
+   "item": "finder",
+   "by": "GitHub",
+   "text": "after a code change: finished"
+  },
+  {
+   "at": "2026-12-22T16:53:15Z",
+   "item": "finder",
+   "by": "GitHub",
+   "text": "after a code change: finished"
+  },
+  {
+   "at": "2026-12-23T07:27:24Z",
+   "item": "scan",
+   "by": "GitHub",
+   "text": "after a code change: finished"
+  },
+  {
+   "at": "2026-12-23T09:33:06Z",
+   "item": "scan",
+   "by": "GitHub",
+   "text": "after a code change: failure"
+  },
+  {
+   "at": "2026-12-23T09:34:25Z",
+   "item": "scan",
+   "by": "GitHub",
+   "text": "after a code change: finished"
+  },
+  {
+   "at": "2026-12-24T01:11:53Z",
+   "item": "scan",
+   "by": "GitHub",
+   "text": "after a code change: finished"
+  },
+  {
+   "at": "2026-12-26T03:10:53Z",
+   "item": "where",
+   "by": "Claude",
+   "text": "lists made from Bulbapedia: 1,263 products, 6,131 cards (with card pictures for 458)"
+  },
+  {
+   "at": "2026-12-26T06:27:33Z",
+   "item": "finder",
+   "by": "GitHub",
+   "text": "run by hand: finished"
+  },
+  {
+   "at": "2026-12-26T06:28:25Z",
+   "item": "scan",
+   "by": "GitHub",
+   "text": "after the card database: finished"
+  }
+ ]
+}

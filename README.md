@@ -49,25 +49,20 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     other sites). Pictures (`ProductArt.jsx`): a product named after a Pokémon shows that card's TCGdex picture (the
     lists note the named card from the product's own card list, `featureOf` in `bulbapedia.js`); every other product
     gets an original drawing of its kind (pack, deck box, collection box, tin, blister, promo, Prize Pack).
-  - Making the Where to find lists: Bulbapedia shows a human check to servers (GitHub's), so the lists aren't made by a
-    GitHub job. Two ways, both with the same reader (`bulbapedia.js`) and the same checks (`wherecheck.js`: enough
-    products and cards, not far fewer than last time): the update page's Where to find button (below), which reads
-    Bulbapedia in the browser, or `node tools/where-update.mjs` from the repo root on a computer Bulbapedia lets in
-    (behind a proxy, with `NODE_USE_ENV_PROXY=1`), then commit and push `docs/where/index.json`.
+  - Making the Where to find lists: Bulbapedia shows a human check to servers (GitHub's) and to background requests
+    from some phones, so the lists aren't made by a GitHub job or in the app. On a computer Bulbapedia lets in (Claude's
+    workspace), run `node tools/where-update.mjs` from the repo root (behind a proxy, with `NODE_USE_ENV_PROXY=1`). It
+    reads Bulbapedia with `bulbapedia.js` (about 15 seconds), checks the lists look complete (`wherecheck.js`: enough
+    products and cards, not far fewer than last time) and saves `docs/where/index.json`; commit and push it.
+  - Update status (`UPDATES.md`, `docs/updates.json`, written only by `node tools/updates.mjs`): every data list, how it
+    updates (automatic, ask Claude, live), its schedule, status and last date, and a log. `check` looks at everything
+    (the weekly jobs' runs on GitHub, new or removed products on Bulbapedia, Japanese sets in the card database with no
+    English name, cards waiting for TCGdex pictures) and writes both files; `log <item> "<text>"` adds a line after an
+    update. When the owner says “check updates”, Claude runs the check, lists what's needed, does what they approve
+    and logs it.
   - Debug mode (`DebugWindow.jsx`, `SideMenu.jsx`): tap the version number in the side menu five times. The scanner
-    shows its report, the version line says Debug, and a Debug mode item appears under Install: what debug mode does,
-    the dates of the data lists on the site, the update page, and Turn debug mode off.
-  - The update page (`docs/update.html`, built from `src/label-maker/update/` by `vite.update.config.js` as part of
-    `npm run build:labels`; not linked except from Debug mode, not indexed). Every data list and how it is kept up to
-    date. 1 tap: Where to find (read from Bulbapedia in the browser, checked, then saved to `docs/where/index.json`),
-    Card database and Scanner list (runs `finder-db.yml` / `scan-index.yml` now and follows the run). Needs typing:
-    English names for new Japanese sets (`docs/ja-sets.json`; the page lists Japanese sets TCGdex has that the app
-    doesn't know or name) and PriceCharting set fixes (`docs/pc-sets.json`). Then live checks (TCGdex prices,
-    Frankfurter rates, TCGdex sets) and the cards waiting for TCGdex pictures (`docs/scan/build.json`). Saving and
-    running need the owner's GitHub key (`update/github.js`): a fine-grained token for this repo only, Contents and
-    Actions read and write, kept only in that browser (`localStorage` dexUpdateKey). The page checks it on opening
-    and says when it's missing, expiring within 7 days, expired, wrong, or missing the Actions permission. Without a
-    working key, Where to find gives the file to download and the other buttons open the matching GitHub page.
+    shows its report, the version line says Debug, and a Debug mode item appears under Install: what the scanner report
+    is, and the update status from `docs/updates.json`, view only (the weekly jobs' dates from their own files).
   - Slab Label Maker labels (`LabelEditor.jsx`): Find card fills a label from the card database; the icon button beside it
     (`PickOneCard` in `Collection.jsx`, `labelFromCard` in `collection.js`) fills it from a card in your collection, offline too.
   - Price Compare (`Compare.jsx`, `compare.js`, side menu › Price Compare): a list of up to 5 cards, saved in this

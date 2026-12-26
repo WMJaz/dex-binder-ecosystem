@@ -1,0 +1,34 @@
+# Dex-Binder updates
+
+Status of every data list the app uses. Written by Claude (`node tools/updates.mjs`); the app's Debug mode shows the same, view only.
+
+**Last checked by Claude:** Dec 26, 2026, 6:21 PM
+
+| What | Used for | How it updates | Schedule | Status | Last updated |
+|---|---|---|---|---|---|
+| Card database | Advance Finder, My Dex | Automatic | Every Monday 3:17 am (Manila) | Up to date: 34,800 cards | Dec 22, 2026 |
+| Scanner list | Cards the scanner knows | Automatic | Mondays, right after the card database | Up to date: 22,880 cards | Dec 24, 2026 |
+| Where to find | Decks, boxes, promos, Prize Packs | Ask Claude (“update Where to find”) | When new products come out | Up to date: 1,263 products | Dec 26, 2026 |
+| Japanese set names | English names for new Japanese sets | Ask Claude (“check updates”) | When a new Japanese set appears | Up to date: 0 added by hand | — |
+| PriceCharting fixes | When Open in browser goes to the wrong page | Ask Claude (“tell Claude the card or set”) | Only when a wrong page is found | None needed: 0 fixes | — |
+| TCGdex pictures | Cards the scanner can't learn yet | Automatic | With the scanner list, when TCGdex adds them | Waiting: 359 cards in 12 sets | Dec 24, 2026 |
+| Prices, rates, new sets | PriceCharting, TCGplayer, Cardmarket, currencies, TCGdex sets | Live | Live in the app | Live | Always current |
+
+Only the “Ask Claude” items need you: say **“check updates”** to see what's needed, or ask for one by name.
+
+## Log
+
+- Dec 26, 2026, 2:28 PM · Scanner list · after the card database: finished (GitHub)
+- Dec 26, 2026, 2:27 PM · Card database · run by hand: finished (GitHub)
+- Dec 26, 2026, 11:10 AM · Where to find · lists made from Bulbapedia: 1,263 products, 6,131 cards (with card pictures for 458) (Claude)
+- Dec 24, 2026, 9:11 AM · Scanner list · after a code change: finished (GitHub)
+- Dec 23, 2026, 5:34 PM · Scanner list · after a code change: finished (GitHub)
+- Dec 23, 2026, 5:33 PM · Scanner list · after a code change: failure (GitHub)
+- Dec 23, 2026, 3:27 PM · Scanner list · after a code change: finished (GitHub)
+- Dec 23, 2026, 12:53 AM · Card database · after a code change: finished (GitHub)
+- Dec 22, 2026, 11:39 PM · Card database · after a code change: finished (GitHub)
+- Dec 22, 2026, 5:46 PM · Card database · after a code change: finished (GitHub)
+- Dec 22, 2026, 4:57 PM · Card database · after a code change: finished (GitHub)
+- Dec 22, 2026, 4:55 PM · Card database · after a code change: failure (GitHub)
+- Dec 22, 2026, 4:28 PM · Card database · after a code change: finished (GitHub)
+- Dec 21, 2026, 2:15 PM · Card database · after a code change: finished (GitHub)

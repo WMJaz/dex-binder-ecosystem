@@ -2,6 +2,13 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.11.1",
+    date: "2026-12-26",
+    title: "Updates in Debug mode",
+    notes: ["Debug mode now shows the status of every data list the app uses: how it updates, its schedule, and when it was last updated. View only",
+      "The update page is gone: updates are done by asking Claude, and the same status is on GitHub (UPDATES.md)"],
+  },
+  {
     version: "1.11.0",
     date: "2026-12-26",
     title: "Debug mode window and the update page",

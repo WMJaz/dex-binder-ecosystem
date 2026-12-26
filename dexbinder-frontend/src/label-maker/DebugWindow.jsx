@@ -1,43 +1,56 @@
 // Debug mode (side menu › Debug mode, shown while debug mode is on: tap the version number five times). What debug
-// mode does (the scanner's report), how fresh the app's data lists are on its site, the way to the update page (it
-// opens in the app's own window, not the browser's in-app view, whose bar can't be read on the light theme color)
-// (update.html: updating the lists needs the owner's GitHub key there), and turning it off.
+// mode does (the scanner's report) and, view only, the status of every data list the app uses: docs/updates.json,
+// written by Claude with tools/updates.mjs (the same as UPDATES.md on GitHub). Nothing here can change anything.
+// The weekly jobs' dates come from their own files, so they stay right between Claude's checks.
 import { useEffect, useState } from "react";
-import { Bug, ChevronRight, RefreshCw } from "lucide-react";
+import { Bug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { cn } from "cn";
 import { version } from "./version.json";
 import { setScanDebug } from "./scandebug";
 
 const day = (iso) => {
   const t = Date.parse(iso || "");
-  return Number.isFinite(t) ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+  return Number.isFinite(t) ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+};
+const stamp = (iso) => {
+  const t = Date.parse(iso || "");
+  return Number.isFinite(t) ? new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
 };
 const getJSON = (file) => fetch(file, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const HOW = { auto: "Automatic", claude: "Ask Claude", live: "Live in the app" };
+const BADGE = {
+  ok: ["Up to date", "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-100"],
+  none: ["None needed", "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-100"],
+  needs: ["Needs update", "bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-100"],
+  waiting: ["Waiting", "bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-100"],
+  late: ["Late", "bg-red-100 text-red-900 dark:bg-red-900/50 dark:text-red-100"],
+  failed: ["Job failed", "bg-red-100 text-red-900 dark:bg-red-900/50 dark:text-red-100"],
+  live: ["Live", "bg-muted text-muted-foreground"],
+};
 
-// The dates of the app's data lists, from the files on its site: [name, what, date, extra]
-function useDataDates(online) {
-  const [rows, setRows] = useState(null);
+// The status file, with the weekly jobs' dates from their own files
+function useUpdates(online) {
+  const [data, setData] = useState(null);
   useEffect(() => {
     if (!online) return;
     let live = true;
-    Promise.all([getJSON("scan/version.json"), getJSON("finder/manifest.json"), getJSON("where/index.json")]).then(([scan, finder, where]) => {
+    Promise.all([getJSON("updates.json"), getJSON("finder/manifest.json"), getJSON("scan/version.json")]).then(([u, finder, scan]) => {
       if (!live) return;
-      setRows([
-        ["Scanner list", "Cards the scanner knows", day(scan?.built), scan?.cards ? `${scan.cards.toLocaleString("en-US")} cards` : ""],
-        ["Card database", "Advance Finder and My Dex", day(finder?.en?.built), finder?.en?.cards ? `${(finder.en.cards + (finder.ja?.cards || 0)).toLocaleString("en-US")} cards` : ""],
-        ["Where to find", "Decks, boxes and promos", day(where?.built ? new Date(where.built).toISOString() : ""), where?.products ? `${where.products.length.toLocaleString("en-US")} products` : ""],
-      ]);
+      if (!u?.items) return setData("none");
+      const fresh = { finder: finder?.en?.built, scan: scan?.built, pictures: scan?.built };
+      setData({ ...u, items: u.items.map((it) => (fresh[it.id] && Date.parse(fresh[it.id]) > Date.parse(it.last || 0) ? { ...it, last: fresh[it.id] } : it)) });
     });
     return () => {
       live = false;
     };
   }, [online]);
-  return rows;
+  return data;
 }
 
 export function DebugWindow({ online, onClose }) {
-  const rows = useDataDates(online);
+  const data = useUpdates(online);
   const build = document.querySelector('meta[name="dex-build"]')?.content;
   const off = () => {
     setScanDebug(false);
@@ -60,40 +73,45 @@ export function DebugWindow({ online, onClose }) {
           </DialogDescription>
         </section>
 
-        <section className="space-y-1 rounded-lg border p-3" aria-label="Data lists">
-          <h3 className="pb-1 text-sm font-bold">The app's data lists</h3>
+        <section className="rounded-lg border p-3" aria-label="Updates" data-debug-updates>
+          <h3 className="pb-1 text-sm font-bold">Updates</h3>
           {!online ? (
             <p className="text-sm text-muted-foreground">Needs internet to check.</p>
-          ) : !rows ? (
+          ) : !data ? (
             <p className="text-sm text-muted-foreground">Checking…</p>
+          ) : data === "none" ? (
+            <p className="text-sm text-muted-foreground">No update status yet.</p>
           ) : (
-            rows.map(([name, what, date, extra]) => (
-              <div key={name} className="flex items-start justify-between gap-3 border-t py-1.5 text-sm first-of-type:border-t-0" data-data-row={name}>
-                <span className="min-w-0">
-                  <span className="block font-semibold">{name}</span>
-                  <span className="block text-xs text-muted-foreground">{what}</span>
-                </span>
-                <span className="shrink-0 text-right text-xs">
-                  <span className="block font-semibold">{date || "Couldn't check"}</span>
-                  {extra && <span className="block text-muted-foreground tabular-nums">{extra}</span>}
-                </span>
-              </div>
-            ))
+            <>
+              {data.items.map((it) => {
+                const [label, tone] = BADGE[it.status] || BADGE.ok;
+                return (
+                  <div key={it.id} className="flex items-start gap-2 border-t py-1.5 text-sm first-of-type:border-t-0" data-update-row={it.id} data-update-status={it.status}>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{it.name}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {HOW[it.how]}
+                        {it.how === "auto" ? ` · ${it.schedule}` : ""}
+                      </span>
+                      {it.note && it.status !== "ok" && it.status !== "none" && <span className="block text-xs text-muted-foreground">{it.note}</span>}
+                    </span>
+                    <span className="flex shrink-0 flex-col items-end gap-0.5">
+                      <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold", tone)}>{it.status === "waiting" && it.note ? `${it.note.split(" ")[0]} waiting` : label}</span>
+                      {it.how !== "live" && <span className="text-xs text-muted-foreground tabular-nums">{day(it.last) || "—"}</span>}
+                    </span>
+                  </div>
+                );
+              })}
+              <p className="border-t pt-1.5 text-xs text-muted-foreground" data-checked>
+                Last checked by Claude: {stamp(data.checked) || "—"}
+              </p>
+            </>
           )}
-          <p className="border-t pt-1.5 text-xs text-muted-foreground tabular-nums">
+          <p className="pt-1 text-xs text-muted-foreground tabular-nums">
             App V {version}
             {build ? ` · build ${build}` : ""}
           </p>
         </section>
-
-        <a href="update.html" className="flex min-h-12 items-center gap-3 rounded-lg bg-muted px-3 text-sm font-bold hover:bg-muted/70" data-open-update>
-          <RefreshCw className="size-5 shrink-0 text-primary" />
-          <span className="min-w-0 flex-1">
-            Open the update page
-            <span className="block text-xs font-normal text-muted-foreground">Update the data lists. Needs the app owner's GitHub key</span>
-          </span>
-          <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
-        </a>
 
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" className="h-11 font-bold" onClick={off}>
