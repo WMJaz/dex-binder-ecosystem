@@ -29,6 +29,36 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // a short pause between them
 // a short pause between them, a time limit on each, and a few tries with longer waits. Errors say what went wrong
 // (shown under the tab's message as "Details")
+// The same request as a script (JSONP, which Bulbapedia's API supports): some networks refuse the app's
+// cross-site request but let a script load through, as it goes like a page's own script, with the browser's
+// Bulbapedia cookies. Used when the plain request is refused; once it works, used from then on.
+let viaScript = false;
+let calls = 0;
+function wikiScript(params) {
+  return new Promise((resolve, reject) => {
+    const name = `dexWiki${Date.now().toString(36)}${calls++}`;
+    const tag = document.createElement("script");
+    const done = () => {
+      clearTimeout(timer);
+      delete window[name];
+      tag.remove();
+    };
+    const timer = setTimeout(() => {
+      done();
+      reject(new Error("Bulbapedia took too long to answer"));
+    }, 45000);
+    window[name] = (j) => {
+      done();
+      resolve(j);
+    };
+    tag.onerror = () => {
+      done();
+      reject(new Error("Bulbapedia couldn't be reached (the connection dropped or the request was blocked)"));
+    };
+    tag.src = `${WIKI}?${new URLSearchParams({ format: "json", formatversion: "2", ...params, callback: name })}`;
+    document.head.appendChild(tag);
+  });
+}
 let last = 0;
 async function wiki(params) {
   const url = `${WIKI}?${new URLSearchParams({ format: "json", formatversion: "2", origin: "*", ...params })}`;
@@ -40,10 +70,23 @@ async function wiki(params) {
     const timer = setTimeout(() => stop.abort(), 45000);
     try {
       let r;
+      if (viaScript && typeof document !== "undefined") {
+        const j = await wikiScript(params);
+        if (j?.error) throw new Error(`Bulbapedia: ${j.error.info || j.error.code}`);
+        return j;
+      }
       try {
         r = await fetch(url, { signal: stop.signal });
       } catch (e) {
-        throw new Error(e?.name === "AbortError" ? "Bulbapedia took too long to answer" : "Bulbapedia couldn't be reached (the connection dropped or the request was blocked)");
+        if (e?.name === "AbortError") throw new Error("Bulbapedia took too long to answer");
+        // refused at once: try the script way before giving up
+        if (typeof document !== "undefined") {
+          const j = await wikiScript(params);
+          viaScript = true;
+          if (j?.error) throw new Error(`Bulbapedia: ${j.error.info || j.error.code}`);
+          return j;
+        }
+        throw new Error("Bulbapedia couldn't be reached (the connection dropped or the request was blocked)");
       }
       if (!r.ok) throw new Error(`Bulbapedia answered with error ${r.status}`);
       let j;
