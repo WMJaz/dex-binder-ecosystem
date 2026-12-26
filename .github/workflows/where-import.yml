@@ -1,0 +1,53 @@
+# Saves the Where to find lists into the app (docs/where/index.json). Bulbapedia shows a human check to GitHub's
+# servers, so the lists are made in a browser by the helper page (docs/where-build.html), which posts them to
+# jsonblob.com and shows an address and a checksum. Run this job with those two ("Run workflow" on GitHub, or
+# gh workflow run where-import.yml -f address=… -f checksum=…). If the lists don't look right, nothing is saved.
+name: Where to find import
+
+on:
+  workflow_dispatch:
+    inputs:
+      address:
+        description: "The jsonblob.com address from the helper page"
+        required: true
+      checksum:
+        description: "The checksum from the helper page"
+        required: true
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: where-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Check and save the lists
+        env:
+          ADDRESS: ${{ inputs.address }}
+          CHECKSUM: ${{ inputs.checksum }}
+        run: node tools/where-import.mjs "$ADDRESS" "$CHECKSUM"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add docs/where
+          if git diff --cached --quiet; then
+            echo "No change"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Where to find: new lists"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true

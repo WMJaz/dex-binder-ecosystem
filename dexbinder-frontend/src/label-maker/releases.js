@@ -7,7 +7,7 @@ export const RELEASES = [
     title: "Where to find",
     notes: ["A new “Where to find” tab in the card window, right after Details: the card's booster packs, then every deck, box or collection, promo and Prize Pack it came in, newest first",
       "It shows products for the same card in any version (a reprint in a league deck, a holo in a Prize Pack), with the version each one has",
-      "Tap a product to open its Bulbapedia page. The lists come from Bulbapedia: the first time takes a few seconds, then they work offline and update once a week",
+      "Tap a product to open its Bulbapedia page. The lists come from Bulbapedia and are kept with the app, so they load in a second and work offline after the first time. They are refreshed as new products come out",
       "Also in Find card's card details and for missing cards in My Dex. On a computer, Details and Where to find are two tabs on the left",
       "Japanese cards show their booster packs for now; their decks, boxes and promos are coming later"],
   },

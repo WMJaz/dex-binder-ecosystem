@@ -42,12 +42,18 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   - Where to find (`where.js`, `WhereToFind.jsx`): a tab in the card window and in Find card's details (second, after
     Details; on a computer a tab on the left side). The card's booster packs (TCGdex), then every deck, box or
     collection, promo and Prize Pack that held the same card in any version, newest first in each kind, each opening
-    its Bulbapedia page. The lists are read from Bulbapedia's API by the app itself, from the phone (Bulbapedia shows a
-    human check to servers such as GitHub's, so there is no GitHub job): its English merchandise pages, deck pages,
-    Prize Pack pages and Black Star Promos pages, about 15 requests the first time, then kept on the device
-    (IndexedDB) and read again in the background once a week. Cards match by set name and number; the same card is
-    the same name for Trainers and Energy, the same name and attacks for Pokémon (TCGdex). Bulbapedia is credited
-    under the list (CC BY-NC-SA); product names, kinds and dates only, no product photos.
+    its Bulbapedia page. The app reads the lists from its own site (`docs/where/index.json`), keeps them on the device
+    (IndexedDB) and looks for a newer file once a day. Cards match by set name and number; the same card is the same
+    name for Trainers and Energy, the same name and attacks for Pokémon (TCGdex). Bulbapedia is credited under the
+    list (CC BY-NC-SA); product names, kinds and dates only, no product photos.
+  - Making the Where to find lists: Bulbapedia shows a human check to servers (GitHub's) and refuses the app on some
+    phone networks, so the lists are made in a browser. Open `docs/where-build.html` (the helper page, built by
+    `node tools/where-page.mjs` from `tools/where-page-src.js` and `bulbapedia.js`), press Build the lists: it reads
+    Bulbapedia's English merchandise, deck, Prize Pack and Black Star Promos pages (about 15 requests), packs the
+    lists and posts them to jsonblob.com, then shows an address and a checksum. Run the "Where to find import" GitHub
+    job with those two (`gh workflow run where-import.yml -f address=... -f checksum=...`): `tools/where-import.mjs`
+    checks the checksum and that the lists look complete, then saves `docs/where/index.json`. Refresh when new
+    products come out.
   - Slab Label Maker labels (`LabelEditor.jsx`): Find card fills a label from the card database; the icon button beside it
     (`PickOneCard` in `Collection.jsx`, `labelFromCard` in `collection.js`) fills it from a card in your collection, offline too.
   - Price Compare (`Compare.jsx`, `compare.js`, side menu › Price Compare): a list of up to 5 cards, saved in this

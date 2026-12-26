@@ -1,6 +1,6 @@
 // The card windows' "Where to find" tab (the card window and Find card): the booster packs of the card's set (from
-// TCGdex), then every deck, box or collection, promo and Prize Pack that held the same card in any version, read from
-// Bulbapedia (where.js), newest first in each kind, 3 at a time. Credit to Bulbapedia at the bottom (CC BY-NC-SA).
+// TCGdex), then every deck, box or collection, promo and Prize Pack that held the same card in any version, from the
+// lists built from Bulbapedia and saved on the app's site (where.js), newest first in each kind, 3 at a time. Credit to Bulbapedia at the bottom (CC BY-NC-SA).
 // Names, kinds and dates only: no product photos (they carry the Pokémon logo).
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Gift, Layers, Loader2, Package, RefreshCw, Trophy } from "lucide-react";
@@ -61,7 +61,7 @@ export function TabRow({ tabs, value, onChange, label = "Show" }) {
 export default function WhereToFind({ card, raw, online = true }) {
   const logos = useSetLogos();
   const ja = card.lang === "ja";
-  const [state, setState] = useState({ status: "loading" }); // loading (step, of) | done (list, built) | error (message)
+  const [state, setState] = useState({ status: "loading" }); // loading | done (list, built) | error (message)
   const [again, setAgain] = useState(0);
   const [open, setOpen] = useState({}); // kinds showing everything
   const rawId = raw?.id || "";
@@ -69,7 +69,7 @@ export default function WhereToFind({ card, raw, online = true }) {
     if (ja) return;
     let live = true;
     setState({ status: "loading" });
-    loadWhere((step, of) => live && setState({ status: "loading", step, of }))
+    loadWhere()
       .then(
         async (where) => {
           try {
@@ -122,28 +122,23 @@ export default function WhereToFind({ card, raw, online = true }) {
       ) : state.status === "loading" ? (
         <div className="flex items-start gap-3 rounded-lg border border-dashed p-3 text-sm" role="status">
           <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-primary" />
-          <p>
-            {state.step ? (
-              <>
-                Getting the product lists from Bulbapedia… ({state.step} of {state.of})
-                <span className="block text-xs text-muted-foreground">Only this first time. After that it works offline and updates once a week.</span>
-              </>
-            ) : (
-              "Looking for this card's decks, boxes and promos…"
-            )}
-          </p>
+          <p>Looking for this card's decks, boxes and promos…</p>
         </div>
       ) : state.status === "error" ? (
         <div className="space-y-2 rounded-lg border p-3 text-sm" role="alert">
           <p>
             {state.match
               ? "The lists are here, but this card couldn't be looked up in them."
-              : online
-                ? "Bulbapedia's lists couldn't be read, so the decks, boxes and promos can't be shown right now."
-                : "Where to find needs internet the first time. Open it again once you're online."}
+              : !online || state.message === "offline"
+                ? "Where to find needs internet the first time. Open it again once you're online."
+                : state.message === "not ready"
+                  ? "The decks, boxes and promos lists aren't ready yet. Try again later."
+                  : "The decks, boxes and promos lists couldn't be loaded right now."}
           </p>
-          {online && state.message && <p className="text-xs break-words text-muted-foreground" data-details>Details: {state.message}</p>}
-          {online && (
+          {online && state.message && !["offline", "not ready"].includes(state.message) && (
+            <p className="text-xs break-words text-muted-foreground" data-details>Details: {state.message}</p>
+          )}
+          {(online || state.message === "offline") && (
             <Button variant="outline" className="h-10" onClick={() => setAgain((n) => n + 1)}>
               <RefreshCw /> Try again
             </Button>
