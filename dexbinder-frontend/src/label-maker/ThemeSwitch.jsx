@@ -121,7 +121,12 @@ function origin() {
   return [innerWidth - 40, 40];
 }
 export function applyTheme(dark, delay = THEME_DELAY) {
+  // While the theme changes, the page's own little color fades are off (.theme-switching in theme.css): under the circle
+  // the new page is live, and ~100 elements fading their colors made the phone redraw them every frame of the circle.
+  const root = document.documentElement;
+  const done = () => root.classList.remove("theme-switching");
   const set = () => {
+    root.classList.add("theme-switching");
     document.documentElement.classList.toggle("dark", dark);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#1a1012" : "#fff7f5"); // the browser bar matches the page
   };
@@ -131,9 +136,9 @@ export function applyTheme(dark, delay = THEME_DELAY) {
     /* not remembered */
   }
   clearTimeout(applyTheme.t);
-  if (reduced()) return set();
+  if (reduced()) return set(), requestAnimationFrame(() => requestAnimationFrame(done));
   applyTheme.t = setTimeout(() => {
-    if (!document.startViewTransition) return set();
+    if (!document.startViewTransition) return set(), requestAnimationFrame(() => requestAnimationFrame(done));
     // In shares of the screen, not px: on Android Chrome the new page's picture is sized in device pixels, so px put the
     // circle off the switch and too small (it stopped short and the page then jumped). A % radius counts against
     // hypot(width, height) / √2; a little extra makes sure the last corner is covered before it ends.
@@ -151,5 +156,6 @@ export function applyTheme(dark, delay = THEME_DELAY) {
         ),
       )
       .catch(() => {}); // skipped (a second change came first): the colors are already right
+    reveal.finished.finally(done);
   }, delay);
 }
