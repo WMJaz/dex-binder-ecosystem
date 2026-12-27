@@ -7,7 +7,9 @@ export const RELEASES = [
     title: "One way to fix a PriceCharting page",
     notes: ["Find card's \u201cWrong page? Paste the card's link\u201d box is replaced by \u201cWrong card? Fix it\u201d under the PriceCharting page, the same as in the card window. It saves right away, and the card you add or the label you make gets the fixed page",
       "Price Compare now has \u201cWrong card? Fix it\u201d too, under the PriceCharting page and in a card's window. It opens the same panel as the card window and saves right away",
-      "A fixed page is remembered for that card and version, so Find card opens it next time"],
+      "A fixed page is remembered for that card and version, so Find card opens it next time",
+      "The Fix it panel shows the page in use, tagged Default or \u270e Modified. Save works like the price Save, with a check that draws itself",
+      "\u21ba Use default page undoes a fix: the arrow winds back, and your copies of that card in My Collection and Price Compare go back to the default page too. Labels you already made stay as they are"],
   },
   {
     version: "1.11.9",

@@ -121,6 +121,10 @@ export const isChartingLink = (url) => typeof url === "string" && url.startsWith
 // c: TCGdex's card shape ({ id, name, localId, set: { id, name } })
 export function chartingURL(c) {
   if (fixes[c.id]) return fixes[c.id];
+  return madeURL(c);
+}
+// The page the app makes for a card by itself, leaving out pages fixed by hand (the "Default" in Wrong card? Fix it)
+export function madeURL(c) {
   const id = c.set?.id || "";
   const set = more.sets[id] || PC_SETS[id] || (mcdonalds(id) && "mcdonalds-" + mcdonalds(id)) || (/promo/i.test(c.set?.name || "") ? "promo" : slug(c.set?.name || ""));
   if (id === "exu") return `${PC}game/pokemon-${set}/unown-${UNOWN[c.localId] || slug(c.localId)}`;
@@ -158,6 +162,24 @@ export function setChartingFix(cardId, url, version = "") {
   fixes = { ...fixes, [fixKey(cardId, version)]: url };
   write(FIXES, fixes);
 }
+// "Use default page": forgets the page fixed for this card and version (and an older one kept for the whole card,
+// which would still stand in for it)
+export function clearChartingFix(cardId, version = "") {
+  if (!cardId) return;
+  const next = { ...fixes };
+  delete next[fixKey(cardId, version)];
+  if (version && next[cardId]) delete next[cardId];
+  fixes = next;
+  write(FIXES, fixes);
+}
+// The default page of a saved card (a collection or Price Compare entry): "" when the app can't make it by itself
+// (Japanese cards: their page needs the English name, which isn't kept)
+export function defaultLink(e) {
+  if (!e || e.lang === "ja" || !e.setId || !e.cardId) return "";
+  return versionLink(madeURL({ id: e.cardId, name: e.name, localId: e.number, set: { id: e.setId, name: e.set } }), e.version || "");
+}
+// Two addresses of the same page (the end of a pasted link may differ: a slash, upper case)
+export const samePage = (a, b) => Boolean(a && b) && a.replace(/\/+$/, "").toLowerCase() === b.replace(/\/+$/, "").toLowerCase();
 
 // The address the app made before this list existed: a saved card that still has it gets today's address
 function oldURL(c) {

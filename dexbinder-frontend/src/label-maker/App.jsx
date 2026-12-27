@@ -41,7 +41,7 @@ import { PAGE_TIPS, Tour, loadTourSeen, saveTourSeen, welcomeSteps } from "./Tou
 import { ReleaseNotes, WhatsNew } from "./WhatsNew";
 import { markSeen, seenVersion } from "./releases";
 import { version as appVersion } from "./version.json";
-import { chartingFix, refreshPcSets, setChartingFix, versionLink } from "./pricecharting";
+import { chartingFix, clearChartingFix, refreshPcSets, setChartingFix, versionLink } from "./pricecharting";
 import { refreshSetCodes } from "./setcodes";
 
 const SAMPLES = [
@@ -679,6 +679,16 @@ export default function App() {
     setMissingOpen({ base: { cardId: e.cardId, lang: e.lang, name: e.name, number: e.number, img: e.img, set: e.set, setId: e.setId, setCount: e.setCount } });
   };
 
+  // "Use default page" (Wrong card? Fix it, V 1.11.10): forgets the page fixed for this card and version; your copies of
+  // it in My Collection and Price Compare go back to the default page too (labels already made stay as they are)
+  const resetLink = (cardId, version, url) => {
+    clearChartingFix(cardId, version);
+    if (!cardId || !url) return;
+    const same = (e) => e.cardId === cardId && (e.version || "") === (version || "");
+    setCollection((c) => ({ ...c, cards: c.cards.map((x) => (same(x) ? { ...x, link: url } : x)) }));
+    if (compareRef.current.some(same)) changeCompare(compareRef.current.map((e) => (same(e) ? { ...e, link: url } : e)));
+  };
+
   // ---- Price Compare's list (compare.js): saved as it changes
   const changeCompare = (list) => {
     compareRef.current = list;
@@ -949,6 +959,7 @@ export default function App() {
               onRemove={(id) => changeCompare(compareRef.current.filter((e) => e.id !== id))}
               onClear={() => changeCompare([])}
               onDetails={openCompared}
+              onResetLink={resetLink}
               onLink={(id, url) => {
                 // Wrong card? Fix it in Price Compare: the card's page here, and remembered for that card and version
                 const e = compareRef.current.find((x) => x.id === id);
@@ -1123,6 +1134,7 @@ export default function App() {
           online={online}
           onClose={() => setMissingOpen(null)}
           onLink={(link) => setMissingOpen((m) => m && { ...m, details: m.details && { ...m.details, link } })}
+          onResetLink={resetLink}
           onLabel={(version = "") => {
             const d = missingOpen.details;
             insert({ ...blank(), ...d, version, link: chartingFix(missingOpen.base.cardId, version) || versionLink(d.link, version) });
@@ -1152,6 +1164,7 @@ export default function App() {
           onQty={(qty) => updateCard(openCard.id, { qty })}
           onInfo={(patch) => updateCard(openCard.id, patch)}
           onLink={(link) => updateCard(openCard.id, { link })}
+          onResetLink={resetLink}
           onBinder={(binder, on) => putInBinder(binder, [openCard.id], on)}
           onLabel={() => makeLabel(openCard)}
           onVersion={(version) => {
@@ -1222,6 +1235,7 @@ export default function App() {
       )}
       {finding2 && (
         <FindCard
+          onResetLink={resetLink}
           startScan={finding2 === "scan"}
           onClose={() => setFinding2(false)}
           owned={ownedOf}
@@ -1231,6 +1245,7 @@ export default function App() {
 
       {compareFind && (
         <FindCard
+          onResetLink={resetLink}
           startScan={compareFind === "scan"}
           onClose={() => setCompareFind(false)}
           owned={ownedOf}
@@ -1263,6 +1278,7 @@ export default function App() {
       )}
       {finding && (
         <FindCard
+          onResetLink={resetLink}
           key={finding.id}
           owned={ownedOf}
           onClose={() => setFindId(null)}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookmarkMinus, BookmarkPlus, CircleCheck, ExternalLink, Heart, Loader2, Lock, Minus, Pencil, Plus, Search, Star, Tag, Trash2, Wifi, WifiOff, X, ZoomIn } from "lucide-react";
+import { BookmarkMinus, BookmarkPlus, Check, CircleCheck, ExternalLink, Heart, Loader2, Lock, Minus, Pencil, Plus, RotateCcw, Search, Star, Tag, Trash2, Wifi, WifiOff, X, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "cn";
@@ -20,7 +20,8 @@ import { binderFilters, filterCards, sortCards } from "./SortFilter";
 import { PriceBox, TypePicker } from "./ForSale";
 import WhereToFind, { TabRow } from "./WhereToFind";
 import { cardLink } from "./label";
-import { chartingFix, chartingSearch, chartingSure, chartingURL, setChartingFix, versionLink } from "./pricecharting";
+import { chartingFix, chartingSearch, chartingSure, chartingURL, clearChartingFix, defaultLink, samePage, setChartingFix, versionLink } from "./pricecharting";
+import { SaveButton } from "./SaveButton";
 import { useSetInfo } from "./cardstore";
 import { Preview, usePreview, useSlow } from "./BlurPreview";
 
@@ -417,19 +418,56 @@ function browserLink(card, link) {
   return link !== chartingURL(c) || chartingSure(c) ? link : chartingSearch(card.name, card.number, card.set);
 }
 
-// The box for a card's right PriceCharting page: search for it there, copy its link, paste it here. Also Price
-// Compare's "Wrong card? Fix it" (Compare.jsx): one way to fix a page everywhere
-export function FixLink({ card, onCancel, onSave }) {
+// The box for a card's right PriceCharting page: search for it there, copy its link, paste it here. Also Find card's
+// and Price Compare's "Wrong card? Fix it" (one way to fix a page everywhere). V 1.11.10: "Now showing" (the page in
+// use, Default or ✎ Modified), the price boxes' Save (a check that draws itself), and "Use default page" (the arrow
+// winds back) when it's Modified. current: the page in use; defaultUrl: the app's own page ("" unknown); modified:
+// a page fixed by hand is in use; onReset: back to the default page (none when it can't be made)
+const quick = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const short = (url) => (url || "").replace(/^https?:\/\/(www\.)?/, "");
+export function FixLink({ card, current, defaultUrl, modified, onCancel, onSave, onReset }) {
   const [value, setValue] = useState("");
   const [msg, setMsg] = useState("");
+  const [step, setStep] = useState(""); // "saved" | "rewind" | "reset": the animation playing
+  const timers = useRef([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const later = (ms, f) => timers.current.push(setTimeout(f, quick() ? 0 : ms));
+  const busy = Boolean(step);
   const save = () => {
+    if (busy) return;
     const r = cardLink(value);
     if (!r.url) return setMsg(r.msg || "Paste the card's link first.");
-    onSave(r.url);
+    setStep("saved");
+    later(1000, () => onSave(r.url)); // the check draws itself first
   };
+  const reset = () => {
+    if (busy) return;
+    setStep("rewind");
+    later(600, () => setStep("reset")); // the arrow winds back, then: Back to default
+    later(1300, onReset);
+  };
+  const isModified = step === "saved" || (modified && step !== "reset");
+  const shown = step === "saved" ? cardLink(value).url : step === "reset" ? defaultUrl : current;
   return (
     <div className="m-auto w-full max-w-sm space-y-3 p-5 text-sm">
       <p className="text-base font-extrabold">Show the right PriceCharting page</p>
+      {shown && (
+        <div className={cn("rounded-lg border bg-muted/60 px-3 py-2 transition-colors duration-300", isModified && "border-amber-600/50")} data-fix-now={isModified ? "modified" : "default"}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-muted-foreground">Now showing</span>
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5 text-xs font-bold transition-colors duration-300",
+                isModified ? "bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200" : "bg-muted text-muted-foreground"
+              )}
+            >
+              {isModified ? "✎ Modified" : "Default"}
+            </span>
+          </div>
+          <p className="mt-1 font-mono text-xs break-all">{short(shown)}</p>
+          {isModified && defaultUrl && !samePage(shown, defaultUrl) && <p className="mt-1 font-mono text-xs break-all text-muted-foreground">Default: {short(defaultUrl)}</p>}
+        </div>
+      )}
       <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
         <li>Find your card on PriceCharting.</li>
         <li>Open it, copy its link, and paste it here.</li>
@@ -447,17 +485,38 @@ export function FixLink({ card, onCancel, onSave }) {
         onChange={(e) => (setValue(e.target.value), setMsg(""))}
         placeholder="https://www.pricecharting.com/game/…"
         error={msg}
+        disabled={busy}
       />
       <p className="text-xs text-muted-foreground">The app remembers it for this card.</p>
       <div className="grid grid-cols-2 gap-2">
-        <Button variant="outline" className="h-11" onClick={onCancel}>Cancel</Button>
-        <Button className="h-11 font-bold" onClick={save}>Save</Button>
+        <Button variant="outline" className="h-11" onClick={onCancel} disabled={busy}>Cancel</Button>
+        <SaveButton mode={step === "saved" ? "done" : value.trim() ? "save" : "idle"} label="Save" savedLabel=" " className="h-11" onClick={save} />
       </div>
+      {modified && onReset && step !== "saved" && (
+        <Button
+          variant="outline"
+          className={cn("h-11 w-full font-bold text-primary", step === "reset" && "bg-muted text-muted-foreground")}
+          onClick={reset}
+          aria-disabled={busy || undefined}
+          data-fix-reset={step || "ready"}
+        >
+          {step === "reset" ? (
+            <>
+              <Check /> Back to default
+            </>
+          ) : (
+            <>
+              <RotateCcw className={cn(step === "rewind" && "fix-rewind")} /> Use default page
+            </>
+          )}
+        </Button>
+      )}
     </div>
   );
 }
 
-export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, online = true, missing, note, sale, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo, onLink, onVersion, onFav }) {
+// onResetLink(cardId, version, url): "Use default page" in Wrong card? Fix it (App: forgets the fix, your copies follow)
+export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, online = true, missing, note, sale, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo, onLink, onResetLink, onVersion, onFav }) {
   const [confirm, setConfirm] = useState(false);
   // "Wrong card? Fix it": the right PriceCharting page, pasted by hand (kept for this card in this browser)
   const [fixing, setFixing] = useState(false);
@@ -503,6 +562,10 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
   const addVersion = pickedVersion ?? (cardInfo.raw ? commonVersion(versionsOf(cardInfo.raw)) : "");
   // a card you don't own yet: the page of the version picked to add (PriceCharting has reverse holo pages)
   const link = fixed || (missing ? chartingFix(card.cardId, addVersion) || versionLink(card.link, addVersion) : card.link);
+  // Wrong card? Fix it: the default page of this card and version, and whether a page fixed by hand is in use
+  const pageVersion = missing ? addVersion : card.version || "";
+  const pageDefault = defaultLink({ ...card, version: pageVersion });
+  const pageModified = pageDefault ? Boolean(link) && !samePage(link, pageDefault) : Boolean(chartingFix(card.cardId, pageVersion));
   // A card you have: its Version row, tapped to change it (not in a locked binder, nor a shared one)
   const [choosing, setChoosing] = useState(false);
   const canChange = !missing && !viewOnly && !lockedHere && onVersion;
@@ -759,12 +822,31 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
             ) : !online && (card.link || missing) ? (
               <PriceChartingOffline />
             ) : fixing ? (
-              <FixLink card={card} onCancel={() => setFixing(false)} onSave={(url) => {
-                if (card.cardId) setChartingFix(card.cardId, url, missing ? addVersion : card.version);
-                setFixed(url);
-                onLink?.(url);
-                setFixing(false);
-              }} />
+              <FixLink
+                card={card}
+                current={link}
+                defaultUrl={pageDefault}
+                modified={pageModified}
+                onCancel={() => setFixing(false)}
+                onSave={(url) => {
+                  if (card.cardId) setChartingFix(card.cardId, url, pageVersion);
+                  setFixed(url);
+                  onLink?.(url);
+                  setFixing(false);
+                }}
+                onReset={
+                  pageDefault
+                    ? () => {
+                        // forgets the fix; your copies of this card and version (and Price Compare's) follow (App)
+                        if (onResetLink) onResetLink(card.cardId, pageVersion, pageDefault);
+                        else clearChartingFix(card.cardId, pageVersion);
+                        setFixed(pageDefault);
+                        onLink?.(pageDefault);
+                        setFixing(false);
+                      }
+                    : undefined
+                }
+              />
             ) : !link ? (
               <div className="m-auto max-w-xs space-y-3 p-6 text-center text-sm text-muted-foreground">
                 <p>{missing || viewOnly ? "No PriceCharting page for this card." : "No PriceCharting page for this card. Cards found with Find card get one."}</p>

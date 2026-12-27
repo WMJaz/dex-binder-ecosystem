@@ -4,6 +4,7 @@ import { BookmarkCheck, Camera, ChevronLeft, ChevronRight, ExternalLink, Eye, Gr
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { CardImage, ConfirmDialog, FixLink, StickyStrip } from "./Collection";
+import { chartingFix, defaultLink, samePage } from "./pricecharting";
 import { CollectionPicker } from "./Picker";
 import { VersionBadge } from "./VersionPicker";
 import { versionName } from "./versions";
@@ -68,8 +69,9 @@ function usePrices(list, online, again) {
 // ---- The list (before comparing)
 // onDetails(entry): the card's own details window (App: yours, or "Not in your collection")
 // onMove(id, overId): a card dragged to another place in the list (as the Slab Label Maker's labels)
-// onLink(id, url): "Wrong card? Fix it" saved the right PriceCharting page for a card in the list
-export default function ComparePage({ list, collection, online, wide, onFind, onAddMany, onRemove, onClear, onDetails, onMove, onLink }) {
+// onLink(id, url): "Wrong card? Fix it" saved the right PriceCharting page for a card in the list; onResetLink(cardId,
+// version, url): its "Use default page" (App)
+export default function ComparePage({ list, collection, online, wide, onFind, onAddMany, onRemove, onClear, onDetails, onMove, onLink, onResetLink }) {
   const [comparing, setComparing] = useState(false);
   const [started, setStarted] = useState(false); // Compare was pressed: its screen stays (hidden) while the list is edited
   const [picking, setPicking] = useState(false);
@@ -138,7 +140,7 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
         <CompareView key={listKey} list={list} online={online} wide={wide} visible={showing} onBack={() => {
             setComparing(false);
             scrollTo({ top: 0 });
-          }} onDetails={onDetails} onShot={setShot} onLink={onLink} />
+          }} onDetails={onDetails} onShot={setShot} onLink={onLink} onResetLink={onResetLink} />
       </div>
     )}
     <div className="mx-auto max-w-xl space-y-3" hidden={showing}>
@@ -372,7 +374,7 @@ function Money({ p, big, center }) {
   );
 }
 
-function CompareView({ list, online, wide, visible = true, onBack, onDetails, onShot, onLink }) {
+function CompareView({ list, online, wide, visible = true, onBack, onDetails, onShot, onLink, onResetLink }) {
   const [again, setAgain] = useState(0);
   const got = usePrices(list, online, again);
   const money = useCompareMoney();
@@ -461,7 +463,7 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
       ) : (
         <>
           {shop === "pc" ? (
-            <PriceChartingTab rows={rows} row={pcRow} store={store} previewed={previewed} online={online} visible={visible} active={!(open && current === pcRow?.e.id)} onPick={setPcCard} onLink={onLink} />
+            <PriceChartingTab rows={rows} row={pcRow} store={store} previewed={previewed} online={online} visible={visible} active={!(open && current === pcRow?.e.id)} onPick={setPcCard} onLink={onLink} onResetLink={onResetLink} />
           ) : (
           <>
           <ul className="divide-y rounded-xl border bg-card">
@@ -523,6 +525,7 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
           onDetails={onDetails}
           onShot={onShot}
           onLink={onLink}
+          onResetLink={onResetLink}
         />
       )}
     </div>
@@ -532,7 +535,7 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
 // ---- The PriceCharting tab: a chip per card on top (the list's order), the chosen card's page below. The page
 // loads as soon as its card is chosen; it is the same page as in the card's window. active: false while that
 // window shows the page instead.
-function PriceChartingTab({ rows, row, store, previewed, online, visible, active, onPick, onLink }) {
+function PriceChartingTab({ rows, row, store, previewed, online, visible, active, onPick, onLink, onResetLink }) {
   const [fixing, setFixing] = useState(null); // the card whose page is being fixed (FixLink)
   // the chosen card's chip is always in view: when the tab opens (it starts scrolled to the left), when the screen
   // comes back from Edit list, and when another chip is tapped
@@ -582,7 +585,7 @@ function PriceChartingTab({ rows, row, store, previewed, online, visible, active
       </p>
       {fixing === row.e.id ? (
         <div className="rounded-xl border" data-compare-fix>
-          <FixLink card={row.e} onCancel={() => setFixing(null)} onSave={(url) => (onLink?.(row.e.id, url), setFixing(null))} />
+          <FixPanel e={row.e} onLink={onLink} onResetLink={onResetLink} onDone={() => setFixing(null)} />
         </div>
       ) : !row.e.link ? (
         <div className="space-y-3 rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
@@ -604,6 +607,23 @@ function PriceChartingTab({ rows, row, store, previewed, online, visible, active
       )}
       {row.e.link && fixing !== row.e.id && onLink && <FixRow url={row.e.link} onFix={() => setFixing(row.e.id)} />}
     </div>
+  );
+}
+
+// Wrong card? Fix it for a card in the list: the card window's panel, with its page now and the default one
+function FixPanel({ e, onLink, onResetLink, onDone }) {
+  const def = defaultLink(e);
+  const modified = def ? Boolean(e.link) && !samePage(e.link, def) : Boolean(chartingFix(e.cardId, e.version));
+  return (
+    <FixLink
+      card={e}
+      current={e.link}
+      defaultUrl={def}
+      modified={modified}
+      onCancel={onDone}
+      onSave={(url) => (onLink?.(e.id, url), onDone())}
+      onReset={def && onResetLink ? () => (onResetLink(e.cardId, e.version, def), onDone()) : undefined}
+    />
   );
 }
 
@@ -725,7 +745,7 @@ function CompareTable({ rows, money, onOpen, onShot, previewed }) {
 // next card in the order of the list behind it. Not a Dialog: it stays on the page when closed (hidden). Its page
 // comes from the page store (made on the card's first Preview, or in the PriceCharting tab), so a card never
 // previewed loads nothing and none loads twice. Closing gives the focus back to what opened it.
-function CardWindow({ open, rows, at, money, online, previewed, store, onPreview, onMove, onClose, onDetails, onShot, onLink }) {
+function CardWindow({ open, rows, at, money, online, previewed, store, onPreview, onMove, onClose, onDetails, onShot, onLink, onResetLink }) {
   const r = rows[at];
   const [fixing, setFixing] = useState(null); // the card whose page is being fixed (FixLink)
   const box = useRef(null);
@@ -843,7 +863,7 @@ function CardWindow({ open, rows, at, money, online, previewed, store, onPreview
           {/* this card's page, once asked for: the same one the PriceCharting tab shows (never loaded twice) */}
           {fixing === r.e.id ? (
             <div className="mx-4 mb-3 rounded-lg border" data-compare-fix>
-              <FixLink card={r.e} onCancel={() => setFixing(null)} onSave={(url) => (onLink?.(r.e.id, url), onPreview(r.e.id), setFixing(null))} />
+              <FixPanel e={r.e} onLink={onLink} onResetLink={onResetLink} onDone={() => (onPreview(r.e.id), setFixing(null))} />
             </div>
           ) : (
             r.e.link &&

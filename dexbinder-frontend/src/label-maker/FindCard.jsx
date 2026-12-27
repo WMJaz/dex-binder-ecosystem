@@ -21,7 +21,7 @@ import { VersionChips } from "./VersionPicker";
 import { commonVersion, versionName, versionsOf } from "./versions";
 import { Preview, usePreview, useSlow } from "./BlurPreview";
 import Lightbox from "./Lightbox";
-import { chartingFix, chartingSearch, setChartingFix, versionLink } from "./pricecharting";
+import { chartingFix, chartingSearch, clearChartingFix, madeURL, setChartingFix, versionLink } from "./pricecharting";
 import { FixLink } from "./Collection";
 import WhereToFind, { TabRow } from "./WhereToFind";
 
@@ -107,7 +107,8 @@ function CardPicture({ src }) {
 //   wish (optional): the Wishlist button beside it. { state(details, version) -> { state: "own" | "on" | "off",
 //   version }, toggle(details, version) -> what to say }
 // startScan: open on the Scan tab (the camera button next to Find card in My Binder and My Dex)
-export default function FindCard({ onUse, onClose, collect, owned, startScan = false }) {
+// onResetLink(cardId, version, url): "Use default page" in Wrong card? Fix it (App: forgets the fix, your copies follow)
+export default function FindCard({ onUse, onClose, collect, owned, startScan = false, onResetLink }) {
   const [added, setAdded] = useState(null); // the last card added to the collection: { name, qty }
   const [lang, setLang] = useState("en"); // "en" English cards, "ja" Japanese cards
   const [scan, setScan] = useState(startScan); // the Scan tab (works for every language)
@@ -363,6 +364,9 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const fixedUrl = pick ? chartingFix(pick.card.id, version) : "";
   const pickUrl = fixedUrl || (pick?.needsName ? (typedName ? japaneseURL(pick.card.set.id, typedName, num(pick.card.localId)) : "") : pick && versionLink(pick.url, version));
   const preview = pickUrl;
+  // the default page (no fix): made by the app for English cards; for Japanese ones only known while not fixed
+  const japanPage = pick?.needsName ? (typedName ? japaneseURL(pick.card.set.id, typedName, num(pick.card.localId)) : "") : pick?.url || "";
+  const defaultUrl = !pick ? "" : chosenLang === "ja" ? (fixedUrl ? "" : japanPage) : versionLink(madeURL(pick.card), version);
   const viewing = Boolean(chosen); // the page is open below the results
 
   // another card (or none): the fix panel closes
@@ -764,6 +768,20 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
                   <div className="absolute inset-0 flex overflow-y-auto bg-background" data-find-fix>
                     <FixLink
                       card={{ name: details?.name || pick.card.name, number: String(pick.card.localId), set: pick.setName }}
+                      current={preview}
+                      defaultUrl={defaultUrl}
+                      modified={Boolean(fixedUrl)}
+                      onReset={
+                        defaultUrl
+                          ? () => {
+                              if (onResetLink) onResetLink(pick.card.id, version, defaultUrl);
+                              else clearChartingFix(pick.card.id, version);
+                              setFixed((n) => n + 1);
+                              setFixing(false);
+                              setMessage("Back to the default PriceCharting page.");
+                            }
+                          : undefined
+                      }
                       onCancel={() => setFixing(false)}
                       onSave={(url) => {
                         setChartingFix(pick.card.id, url, version);

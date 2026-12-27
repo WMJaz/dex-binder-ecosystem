@@ -106,6 +106,9 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     "Wrong card? Fix it" in the card window, in Find card's PriceCharting tab and in Price Compare (tab and card
     window), all with `FixLink` (`Collection.jsx`), saved at once and remembered per card and version
     (`setChartingFix`); the card added from Find card gets the fixed page. Find card has no paste box any more.
+    The panel shows "Now showing" (Default, the page `madeURL`/`defaultLink` make, or ✎ Modified), Save is
+    `SaveButton` (`SaveButton.jsx`, shared with the price boxes), and "Use default page" (`clearChartingFix`; App's
+    `resetLink` sends your copies in My Collection and Price Compare back too; labels stay).
   - Price Compare (`Compare.jsx`, `compare.js`, side menu › Price Compare): a list of up to 5 cards, saved in this
     browser (not in backups), filled like the Slab Label Maker: Find card or Scan (Add to Compare) or ticked from My
     collection (an empty list has a "click here to add" link to Find card; a bar fixed at the bottom: Compare on top, then Find card and icon buttons for Scan and My collection, which hide when the list is full). Each entry is one version, so the same card can be in twice. Compare ranks them by price on a phone
