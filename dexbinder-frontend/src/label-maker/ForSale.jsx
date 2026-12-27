@@ -2,7 +2,8 @@
 // (every card of the binder in one list). Prices belong to one binder only (collection.js).
 import { PreviewBehind } from "./BlurPreview";
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, Tag } from "lucide-react";
+import { BookOpen, Check, Tag } from "lucide-react";
+import { Panel } from "./Panel";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -25,29 +26,58 @@ export function saleTotals(binder, cardIds) {
   return { total: formatPrice(Math.round(sum * 100) / 100, binder.currency), priced: priced.length, unpriced: cardIds.length - priced.length };
 }
 
-export function TypePicker({ value, onChange }) {
+// The binder's type (V 1.12.0): one row with the chosen type and Change, which opens a drawer with both types
+// (Panel.jsx: a window on wide screens). Picking one closes it.
+function TypeIcon({ v, Icon }) {
   return (
-    <fieldset className="grid gap-2">
-      <legend className="mb-1.5 text-sm font-semibold">Type</legend>
-      {TYPES.map(([v, name, hint, Icon]) => (
-        <label
-          key={v}
-          className={cn(
-            "flex cursor-pointer items-start gap-3 rounded-xl border-2 p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-            value === v ? "border-primary bg-primary/5" : "hover:bg-muted"
-          )}
-        >
-          <input type="radio" name="binder-type" value={v} checked={value === v} onChange={() => onChange(v)} className="sr-only" />
-          <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", v === "sale" ? "bg-gold text-[#3a2a00]" : "bg-primary/10 text-primary")}>
-            <Icon className="size-5" />
-          </span>
-          <span className="min-w-0">
-            <span className="block font-bold">{name}</span>
-            <span className="block text-xs text-muted-foreground">{hint}</span>
-          </span>
-        </label>
-      ))}
-    </fieldset>
+    <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", v === "sale" ? "bg-gold text-[#3a2a00]" : "bg-primary/10 text-primary")}>
+      <Icon className="size-5" />
+    </span>
+  );
+}
+export function TypePicker({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [v, name, hint, Icon] = TYPES.find((t) => t[0] === value) || TYPES[0];
+  return (
+    <div className="grid gap-1.5" data-type-picker>
+      <p className="text-sm font-semibold">Type</p>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex w-full items-center gap-3 rounded-xl border-2 border-primary/40 bg-primary/5 p-3 text-left transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        aria-label={`Type: ${name}. Change`}
+      >
+        <TypeIcon v={v} Icon={Icon} />
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold">{name}</span>
+          <span className="block text-xs text-muted-foreground">{hint}</span>
+        </span>
+        <span className="shrink-0 text-sm font-bold text-primary">Change</span>
+      </button>
+      {open && (
+        <Panel title="Binder type" description="What this binder is for. You can change it later." onClose={() => setOpen(false)} data="type">
+          <div className="grid gap-2" role="radiogroup" aria-label="Binder type">
+            {TYPES.map(([t, tName, tHint, TIcon]) => (
+              <button
+                key={t}
+                type="button"
+                role="radio"
+                aria-checked={value === t}
+                onClick={() => (onChange(t), setOpen(false))}
+                className={cn("flex w-full items-start gap-3 rounded-xl border-2 p-3 text-left transition-colors", value === t ? "border-primary bg-primary/5" : "hover:bg-muted")}
+              >
+                <TypeIcon v={t} Icon={TIcon} />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-bold">{tName}</span>
+                  <span className="block text-xs text-muted-foreground">{tHint}</span>
+                </span>
+                {value === t && <Check className="mt-1 size-4 shrink-0 text-primary" />}
+              </button>
+            ))}
+          </div>
+        </Panel>
+      )}
+    </div>
   );
 }
 

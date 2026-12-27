@@ -9,7 +9,8 @@ import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import { ScanTip } from "./ScanTip";
 import { codeFirst, withCode } from "./setcodes";
-import { CardTile, ClearButtons, GrowingGrid, StickyStrip } from "./Collection";
+import { CardTile, ClearButtons, ConfirmDialog, GrowingGrid, StickyStrip } from "./Collection";
+import { Panel } from "./Panel";
 import { EmptyState } from "./EmptyState";
 import { Binder } from "./LoadingScreen";
 import { FinderMenuIcon } from "./menuIcons";
@@ -627,23 +628,25 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
       </div>
 
       {sheet && (
-        <Dialog open onOpenChange={(o) => !o && setSheet(false)}>
-          <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-none max-sm:translate-y-0 max-sm:rounded-none max-sm:rounded-t-2xl max-sm:border-x-0 max-sm:border-b-0">
-            <div className="flex items-center gap-3 border-b px-4 py-3 pr-12">
-              <DialogTitle className="text-base font-extrabold">Filters</DialogTitle>
-              <DialogDescription className="sr-only">Choose what the cards must have.</DialogDescription>
-              {count > 0 && <Button variant="link" className="ml-auto h-8 px-0 font-semibold" onClick={() => setF({ ...EMPTY, name: f.name })}>Clear all</Button>}
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">{filtersBody}</div>
-            <div className="border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
-              <Button className="h-12 w-full text-base font-bold" onClick={() => setSheet(false)}>
-                {useDb && searchable(f)
-                  ? ((n) => `Show ${n.toLocaleString()} ${n === 1 ? "card" : "cards"}`)(searchDb(here, f, sort, species).length)
-                  : "Show cards"}
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+        // V 1.12.0: a drawer on a phone, a window on a wide screen (Panel.jsx)
+        <Panel
+          onClose={() => setSheet(false)}
+          title="Filters"
+          description="Choose what the cards must have."
+          hideDescription
+          data="finder-filters"
+          bodyClassName="px-3 py-3"
+          action={count > 0 && <Button variant="link" className="h-8 px-0 font-semibold" onClick={() => setF({ ...EMPTY, name: f.name })}>Clear all</Button>}
+          footer={
+            <Button className="h-12 w-full text-base font-bold" onClick={() => setSheet(false)}>
+              {useDb && searchable(f)
+                ? ((n) => `Show ${n.toLocaleString()} ${n === 1 ? "card" : "cards"}`)(searchDb(here, f, sort, species).length)
+                : "Show cards"}
+            </Button>
+          }
+        >
+          {filtersBody}
+        </Panel>
       )}
 
       {scanning && (
@@ -688,16 +691,9 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
         </Dialog>
       )}
       {removing && (
-        <Dialog open onOpenChange={(o) => !o && setRemoving(false)}>
-          <DialogContent className="gap-3 p-4 sm:p-6">
-            <DialogTitle className="font-extrabold">Remove the {what} card database?</DialogTitle>
-            <DialogDescription>It frees {mb(kept[lang]?.bytes || 0)}. Advance Finder then needs internet again. Your collection isn't touched.</DialogDescription>
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant="outline" className="h-11" onClick={() => setRemoving(false)}>Keep it</Button>
-              <Button variant="destructive" className="h-11 font-bold" onClick={remove}>Remove</Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+        <ConfirmDialog title={`Remove the ${what} card database?`} action="Remove" cancel="Keep it" onClose={() => setRemoving(false)} onConfirm={remove}>
+          {`It frees ${mb(kept[lang]?.bytes || 0)}. Advance Finder then needs internet again. Your collection isn't touched.`}
+        </ConfirmDialog>
       )}
       {loading && <Downloading what={what} got={loading.got} total={loading.total} onCancel={() => loading.abort.abort()} />}
     </div>

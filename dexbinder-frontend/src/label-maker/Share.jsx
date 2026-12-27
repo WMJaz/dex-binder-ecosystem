@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, Download, Eye, Images, Loader2, Lock, MessageCircle, Search, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Panel } from "./Panel";
+import { notify } from "./notify";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
@@ -75,6 +76,7 @@ export function ShareSheet({ binder, cards, wanted = [], onLock, onClose }) {
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
+      notify({ text: "Link copied", kind: "success" });
     } catch {
       window.prompt("Copy this link:", link);
     }
@@ -87,13 +89,8 @@ export function ShareSheet({ binder, cards, wanted = [], onLock, onClose }) {
     }
   };
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[92dvh] flex-col gap-0 p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-none max-sm:translate-y-0 max-sm:rounded-none max-sm:rounded-t-2xl max-sm:border-x-0 max-sm:border-b-0">
-        <div className="border-b px-4 py-3 pr-12">
-          <DialogTitle className="truncate text-base font-extrabold">Share “{binder.name}”</DialogTitle>
-          <DialogDescription className="text-xs">A view-only link. Nobody can change anything with it.</DialogDescription>
-        </div>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+    // V 1.12.0: a drawer on a phone, a window on a wide screen (Panel.jsx)
+    <Panel onClose={onClose} title={`Share “${binder.name}”`} description="A view-only link. Nobody can change anything with it." data="share" bodyClassName="space-y-3">
           {!binder.locked && onLock && (
             <div className="flex items-center gap-3 rounded-lg border border-gold bg-gold/20 py-1.5 pr-1.5 pl-3 text-sm">
               <Lock className="size-4 shrink-0" />
@@ -133,9 +130,7 @@ export function ShareSheet({ binder, cards, wanted = [], onLock, onClose }) {
           </div>
           <p className="rounded-lg border border-gold bg-gold/15 px-3 py-2 text-xs">This is a snapshot. Changes after now need a new link. Anyone with the link can view it.</p>
           <Pictures binder={binder} cards={cards} opts={opts} set={set} />
-        </div>
-      </DialogContent>
-    </Dialog>
+    </Panel>
   );
 }
 

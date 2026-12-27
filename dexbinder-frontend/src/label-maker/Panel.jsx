@@ -1,0 +1,56 @@
+// A panel for choosing among several options (V 1.12.0): shadcn's Drawer on a phone (from the bottom, swiped down
+// or Done to close), and shadcn's Dialog on a wide screen, as shadcn suggests for the same content on both.
+// title / description: the header; footer: the buttons at the bottom (stay put while the middle scrolls)
+import { useEffect, useState } from "react";
+import { cn } from "cn";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+
+const WIDE = "(min-width: 768px)";
+export function useWide() {
+  const [wide, setWide] = useState(() => typeof matchMedia === "function" && matchMedia(WIDE).matches);
+  useEffect(() => {
+    const m = matchMedia(WIDE);
+    const change = () => setWide(m.matches);
+    m.addEventListener("change", change);
+    return () => m.removeEventListener("change", change);
+  }, []);
+  return wide;
+}
+
+// action: a small button beside the title (e.g. Reset)
+export function Panel({ open = true, onClose, title, description, hideDescription, children, footer, action, className, bodyClassName, data, snapPoints }) {
+  const wide = useWide();
+  const change = (o) => !o && onClose?.();
+  if (wide)
+    return (
+      <Dialog open={open} onOpenChange={change}>
+        <DialogContent className={cn("flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-md", className)} data-panel={data} data-panel-kind="dialog">
+          <div className="shrink-0 space-y-1 border-b p-4 pr-12">
+            <div className="flex items-center gap-3">
+              <DialogTitle className="text-base font-extrabold">{title}</DialogTitle>
+              {action && <div className="ml-auto">{action}</div>}
+            </div>
+            <DialogDescription className={cn("text-sm", (hideDescription || !description) && "sr-only")}>{description || title}</DialogDescription>
+          </div>
+          <div className={cn("min-h-0 flex-1 overflow-y-auto p-4", bodyClassName)}>{children}</div>
+          {footer && <div className="shrink-0 border-t p-3">{footer}</div>}
+        </DialogContent>
+      </Dialog>
+    );
+  return (
+    <Drawer open={open} onOpenChange={change} snapPoints={snapPoints} repositionInputs={false}>
+      <DrawerContent className={cn("max-h-[90dvh]", className)} data-panel={data} data-panel-kind="drawer">
+        <DrawerHeader className="shrink-0 border-b pb-3 text-left group-data-[vaul-drawer-direction=bottom]/drawer-content:text-left md:text-left">
+          <div className="flex items-center gap-3">
+            <DrawerTitle className="text-base font-extrabold">{title}</DrawerTitle>
+            {action && <div className="ml-auto">{action}</div>}
+          </div>
+          <DrawerDescription className={cn("text-left", (hideDescription || !description) && "sr-only")}>{description || title}</DrawerDescription>
+        </DrawerHeader>
+        <div className={cn("min-h-0 flex-1 overflow-y-auto p-4", bodyClassName)} data-vaul-no-drag>{children}</div>
+        {footer && <DrawerFooter className="shrink-0 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">{footer}</DrawerFooter>}
+      </DrawerContent>
+    </Drawer>
+  );
+}

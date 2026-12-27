@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
-import { AlertCircle, ChevronLeft, CircleCheck, Download, FileUp, Share2 } from "lucide-react";
+import { AlertCircle, ChevronLeft, CircleCheck, Download, FileUp, RotateCcw, Share2 } from "lucide-react";
+import { ConfirmDialog } from "./Collection";
 import { TrainerAvatar, TrainerField, useTrainerField } from "./Trainer";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -28,7 +29,8 @@ export default function BackupDialog({ summary, info, unsaved, remind, hasData, 
   const [sendError, setSendError] = useState("");
   // Restoring: once a file is picked, only the restore part shows, until Cancel
   const [restoring, setRestoring] = useState(false);
-  const [backup, setBackup] = useState(null); // the backup file chosen to restore
+  const [backup, setBackup] = useState(null);
+  const [replacing, setReplacing] = useState(false); // "Replace it with the backup" asks first (V 1.12.0) // the backup file chosen to restore
   const [fileName, setFileName] = useState("");
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
@@ -138,7 +140,7 @@ export default function BackupDialog({ summary, info, unsaved, remind, hasData, 
                   <p className="text-sm">
                     This device already has {describe(summary)}. What should happen to it?
                   </p>
-                  <Button variant="destructive" className="h-auto min-h-12 w-full flex-col gap-0 py-2 font-bold whitespace-normal" onClick={() => onRestore(backup, "replace")}>
+                  <Button variant="destructive" className="h-auto min-h-12 w-full flex-col gap-0 py-2 font-bold whitespace-normal" onClick={() => setReplacing(true)}>
                     Replace it with the backup
                     <span className="text-xs font-normal opacity-90">Everything on this device is swapped for the backup</span>
                   </Button>
@@ -147,6 +149,17 @@ export default function BackupDialog({ summary, info, unsaved, remind, hasData, 
                     <span className="text-xs font-normal text-muted-foreground">Cards on both keep the higher count. Binders with the same name are joined.</span>
                   </Button>
                   <p className="text-center text-xs text-muted-foreground">You can undo right after.</p>
+                  {replacing && (
+                    <ConfirmDialog
+                      title="Replace everything on this device?"
+                      action="Replace"
+                      icon={<RotateCcw />}
+                      onClose={() => setReplacing(false)}
+                      onConfirm={() => (setReplacing(false), onRestore(backup, "replace"))}
+                    >
+                      {`This device's ${describe(summary)} are swapped for the backup's ${describe(incoming)}. You can undo it right after.`}
+                    </ConfirmDialog>
+                  )}
                 </>
               ) : (
                 <Button className="h-12 w-full text-base font-bold" onClick={() => onRestore(backup, "replace")}>

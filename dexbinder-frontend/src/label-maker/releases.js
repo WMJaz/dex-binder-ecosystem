@@ -2,6 +2,17 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.12.0",
+    date: "2026-12-28",
+    title: "Clearer questions, messages and choices",
+    notes: ["Big decisions now ask in one clear window first: deleting a binder, removing a card or a filled-in label, clearing Price Compare, replacing your data with a backup, and removing the offline card database",
+      "After you say yes, a message at the bottom lets you undo it. A bar shows how long you have; touching the message pauses it",
+      "New messages tell you when something worked: a new binder, a new label, a copied link, your Trainer name",
+      "In a card's window, its binders show as tags. Tap Edit to pick binders in a panel that slides up from the bottom",
+      "Sort and filter, Advance Finder filters, the card version, currency, binder type and Share now slide up from the bottom too. Swipe down or tap outside to close. On a computer they open in the middle",
+      "Removing an empty label doesn't ask, but can still be undone"],
+  },
+  {
     version: "1.11.10",
     date: "2026-12-27",
     title: "One way to fix a PriceCharting page",

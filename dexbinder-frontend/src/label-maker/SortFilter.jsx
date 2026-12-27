@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Panel } from "./Panel";
 import { cn } from "cn";
 import { rarityFromCode, savedSetDates } from "./cards";
 import { byNumber } from "./collection";
@@ -214,21 +214,27 @@ export function SortFilterSheet({ page, f, onChange, onReset, shown, rarities = 
   const on = dex ? dexFilters(f) : binderFilters(f);
   const noun = dex ? (shown === 1 ? "set" : "sets") : shown === 1 ? "card" : "cards";
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent
-        className="flex max-h-[88dvh] flex-col gap-0 p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-none max-sm:translate-y-0 max-sm:rounded-none max-sm:rounded-t-2xl max-sm:border-x-0 max-sm:border-b-0"
-        aria-describedby={undefined}
-      >
-        <div className="flex items-center gap-3 border-b px-4 py-3 pr-12">
-          <DialogTitle className="text-base font-extrabold">Sort and filter</DialogTitle>
-          <DialogDescription className="sr-only">Choose the order, and which {dex ? "sets" : "cards"} to show.</DialogDescription>
-          {(on > 0 || f.sort !== (defaultSort || (dex ? "newest" : "new"))) && (
-            <Button variant="link" className="ml-auto h-8 px-0 font-semibold" onClick={onReset}>
-              Reset
-            </Button>
-          )}
-        </div>
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
+    // V 1.12.0: a drawer on a phone, a window on a wide screen (Panel.jsx)
+    <Panel
+      onClose={onClose}
+      title="Sort and filter"
+      description={`Choose the order, and which ${dex ? "sets" : "cards"} to show.`}
+      hideDescription
+      data="sort-filter"
+      bodyClassName="space-y-5"
+      action={
+        (on > 0 || f.sort !== (defaultSort || (dex ? "newest" : "new"))) && (
+          <Button variant="link" className="h-8 px-0 font-semibold" onClick={onReset}>
+            Reset
+          </Button>
+        )
+      }
+      footer={
+        <Button className="h-12 w-full text-base font-bold" onClick={onClose}>
+          {shown ? `Show ${shown} ${noun}` : `No ${noun} match. Close`}
+        </Button>
+      }
+    >
           <Group title="SORT BY">{one(sorts || (dex ? DEX_SORTS : BINDER_SORTS), f.sort, (sort) => onChange({ sort }))}</Group>
           {dex ? (
             <>
@@ -268,13 +274,6 @@ export function SortFilterSheet({ page, f, onChange, onReset, shown, rarities = 
               )}
             </>
           )}
-        </div>
-        <div className="border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
-          <Button className="h-12 w-full text-base font-bold" onClick={onClose}>
-            {shown ? `Show ${shown} ${noun}` : `No ${noun} match. Close`}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+    </Panel>
   );
 }

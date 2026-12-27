@@ -1,3 +1,5 @@
+import { Toaster } from "@/components/ui/sonner";
+import { notify } from "./notify";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BookmarkCheck, Camera, CircleHelp, Menu, Plus, Printer, Scale, Search, Settings2 } from "lucide-react";
@@ -156,8 +158,6 @@ export default function App() {
   const lastLabels = useRef(tab === "preview" ? "preview" : "labels"); // each main tab reopens its last view
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sheet, setSheet] = useState(loadSheet);
-  const [toast, setToast] = useState(null); // { text, label, run }: a short message, often with Undo
-  const toastTimer = useRef(null);
   const [collection, setCollectionRaw] = useState(loadCollection);
   // Every change goes through here: wanted cards in binders whose wish has left the Wishlist are settled (the card you
   // got takes their place, or they leave with the wish), wherever the change came from (collection.js settleWants)
@@ -302,13 +302,9 @@ export default function App() {
     } catch {}
   }, [tab]);
 
-  useEffect(() => () => clearTimeout(toastTimer.current), []);
-
-  const showToast = (t, ms = 8000) => {
-    clearTimeout(toastTimer.current);
-    setToast(t);
-    toastTimer.current = setTimeout(() => setToast(null), ms);
-  };
+  // Toasts (notify.jsx, shadcn Sonner): kind "undo" (with Undo and a timer bar), "success" (made or added) or
+  // "info". Without a kind: Undo → undo, another action → success, none → info
+  const showToast = (t, ms) => notify({ ...t, kind: t.kind || (t.label === "Undo" ? "undo" : t.label ? "success" : "info"), ms });
 
   // ---- Back button (back.js): closes windows, then goes to the page before, then "Press back again to exit"
   const tabRef = useRef(tab);
@@ -332,12 +328,6 @@ export default function App() {
     if (fromBack.current) fromBack.current = false;
     else pagePushed(tab);
   }, [tab]);
-  const pressToast = () => {
-    clearTimeout(toastTimer.current);
-    const run = toast?.run;
-    setToast(null);
-    run?.();
-  };
 
   useEffect(() => {
     const root = document.documentElement.style;
@@ -503,6 +493,7 @@ export default function App() {
   const createBinder = (name, type = "collection") => {
     const id = entryId();
     setCollection((c) => ({ ...c, binders: [...c.binders, { id, name, cards: [], created: Date.now(), type, currency: "$", prices: {} }] }));
+    showToast({ text: `Created “${name}”${type === "sale" ? " (For Sale)" : ""}`, kind: "success" });
     return id;
   };
   const changeBinder = (id, change) => setCollection((c) => ({ ...c, binders: c.binders.map((b) => (b.id === id && !b.locked ? change(b) : b)) }));
@@ -519,7 +510,24 @@ export default function App() {
       return { ...b, prices: next };
     });
   const setCurrency = (id, currency) => changeBinder(id, (b) => ({ ...b, currency }));
-  const deleteBinder = (id) => setCollection((c) => ({ ...c, binders: c.binders.filter((b) => b.id !== id || b.locked) }));
+  // asked first (ConfirmDialog in MyBinder.jsx), then an Undo toast puts it back where it was
+  const deleteBinder = (id) => {
+    const at = colRef.current.binders.findIndex((b) => b.id === id && !b.locked);
+    if (at < 0) return;
+    const gone = colRef.current.binders[at];
+    setCollection((c) => ({ ...c, binders: c.binders.filter((b) => b.id !== id || b.locked) }));
+    showToast({
+      text: `Deleted “${gone.name}”`,
+      label: "Undo",
+      run: () =>
+        setCollection((c) => {
+          if (c.binders.some((b) => b.id === gone.id)) return c;
+          const binders = [...c.binders];
+          binders.splice(Math.min(at, binders.length), 0, gone);
+          return { ...c, binders };
+        }),
+    });
+  };
   // A new label filled from a card you own
   const makeLabel = (card) => {
     const { name, s2, img, link, cardId, setId, lang, number, setCount, version } = card;
@@ -764,6 +772,7 @@ export default function App() {
   const add = () => {
     insert(blank());
     setTab("labels");
+    showToast({ text: `Added Label ${items.length + 1}`, kind: "success" });
   };
   const field = (key) => ({ value: sheet[key], onChange: (e) => setSheet({ ...sheet, [key]: e.target.value }), error: problem(sheet[key], key) });
 
@@ -957,7 +966,12 @@ export default function App() {
               onFind={setCompareFind}
               onAddMany={addCompare}
               onRemove={(id) => changeCompare(compareRef.current.filter((e) => e.id !== id))}
-              onClear={() => changeCompare([])}
+              onClear={() => {
+                // asked first (Compare.jsx), then an Undo toast brings the list back
+                const was = compareRef.current;
+                changeCompare([]);
+                showToast({ text: `Cleared the compare list (${was.length} card${was.length === 1 ? "" : "s"})`, label: "Undo", run: () => changeCompare(was) });
+              }}
               onDetails={openCompared}
               onResetLink={resetLink}
               onLink={(id, url) => {
@@ -1040,18 +1054,7 @@ export default function App() {
         )}
       </main>
 
-      {toast && (
-        <div
-          className={cn("fixed inset-x-0 z-30", bare ? "bottom-[max(1rem,env(safe-area-inset-bottom))]" : "bottom-[calc(5.5rem+env(safe-area-inset-bottom))]", "mx-auto flex max-w-6xl justify-center px-3 lg:left-64")}
-          role="status"
-          aria-live="polite"
-        >
-          <div className="flex w-full max-w-md items-center gap-3 rounded-lg bg-foreground py-1.5 pr-1.5 pl-4 text-sm text-background shadow-lg">
-            <span className="min-w-0 flex-1 truncate">{toast.text}</span>
-            {toast.label && <Button size="sm" variant="secondary" className="h-9 font-bold" onClick={pressToast}>{toast.label}</Button>}
-          </div>
-        </div>
-      )}
+      <Toaster position="bottom-center" offset={{ bottom: bare ? 16 : 96 }} mobileOffset={{ bottom: bare ? 16 : 96 }} />
 
       <LoadingScreen show={Boolean(busy)} message={busy || ""} delay={0} />
 
@@ -1096,7 +1099,7 @@ export default function App() {
           onSave={(name) => {
             setTrainer(name);
             setTrainerOpen(false);
-            showToast({ text: `Hi, Trainer ${name}!` });
+            showToast({ text: `Hi, Trainer ${name}!`, kind: "success" });
           }}
         />
       )}

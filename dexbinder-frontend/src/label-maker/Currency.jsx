@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Check, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Panel } from "./Panel";
 import { cn } from "cn";
 import { CURRENCIES, dollarIn, pickCurrency, rateDay, refreshRates, useCurrency } from "./rates";
 
@@ -52,14 +52,19 @@ export function CurrencyPicker({ online, onClose }) {
   else if (!online) status = "Converting needs internet once, to get the rates.";
   else if (cur.failed) status = "The rates couldn't load.";
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[92dvh] gap-3 overflow-y-auto p-4 sm:max-w-md sm:p-6">
-        <div className="space-y-1.5 pr-6">
-          <DialogTitle className="text-lg font-extrabold">Show prices in</DialogTitle>
-          <DialogDescription>
-            TCGplayer and Cardmarket prices are converted, with the shop's own price small under it. Prices you type in For Sale binders are never converted.
-          </DialogDescription>
-        </div>
+    // V 1.12.0: a drawer on a phone, a window on a wide screen (Panel.jsx)
+    <Panel
+      onClose={onClose}
+      title="Show prices in"
+      description="TCGplayer and Cardmarket prices are converted, with the shop's own price small under it. Prices you type in For Sale binders are never converted."
+      data="currency"
+      bodyClassName="space-y-3"
+      footer={
+        <Button variant="outline" className="h-11 w-full font-bold" onClick={onClose}>
+          Done
+        </Button>
+      }
+    >
         <div className="space-y-1.5" role="group" aria-label="Currency">
           {cur.kept && (
             <p className="flex justify-between px-1 text-[11px] font-semibold text-muted-foreground">
@@ -81,10 +86,6 @@ export function CurrencyPicker({ online, onClose }) {
           </p>
         )}
         <p className="text-xs text-muted-foreground">Rates are a guide (the mid-market rate): banks, wallets and cards charge their own.</p>
-        <Button variant="outline" className="h-11 font-bold" onClick={onClose}>
-          Done
-        </Button>
-      </DialogContent>
-    </Dialog>
+    </Panel>
   );
 }

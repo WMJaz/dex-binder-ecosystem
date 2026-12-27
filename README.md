@@ -109,6 +109,16 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     The panel shows "Now showing" (Default, the page `madeURL`/`defaultLink` make, or ✎ Modified), Save is
     `SaveButton` (`SaveButton.jsx`, shared with the price boxes), and "Use default page" (`clearChartingFix`; App's
     `resetLink` sends your copies in My Collection and Price Compare back too; labels stay).
+  - Questions, messages and choices (V 1.12.0, shadcn on Radix, in `components/ui`):
+    - Alert Dialog (`alert-dialog.jsx`) through `ConfirmDialog` (`Collection.jsx`) for every big decision: delete a
+      binder, remove a card, remove a filled-in label, clear Price Compare, Replace with a backup, remove the offline
+      card database. Each, except the database (it downloads again), is followed by an Undo toast.
+    - Toasts are shadcn's Sonner (`sonner.jsx`; shadcn's Toast is Base UI only), all through `notify`
+      (`notify.jsx`): `undo` (8 s, with our own timer bar `.dex-toast-timer` in `theme.css`, paused while touched),
+      `success` (4 s) and `info` (2.5 s). One at a time. App's `showToast` picks the kind when none is given.
+    - Choices slide up in shadcn's Drawer (`drawer.jsx`, on vaul) through `Panel` (`Panel.jsx`), a Dialog on screens
+      768 px and wider: the card's binders (chips + Edit), version, sort and filter, Advance Finder filters, currency,
+      binder type (`TypePicker` in `ForSale.jsx`) and Share.
   - Price Compare (`Compare.jsx`, `compare.js`, side menu › Price Compare): a list of up to 5 cards, saved in this
     browser (not in backups), filled like the Slab Label Maker: Find card or Scan (Add to Compare) or ticked from My
     collection (an empty list has a "click here to add" link to Find card; a bar fixed at the bottom: Compare on top, then Find card and icon buttons for Scan and My collection, which hide when the list is full). Each entry is one version, so the same card can be in twice. Compare ranks them by price on a phone

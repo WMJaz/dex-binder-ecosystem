@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Check, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Panel } from "./Panel";
 import { cn } from "cn";
 import { moneyOf, versionPrice } from "./MarketPrices";
 import { formatMoney, useCurrency, useMoneyText } from "./rates";
@@ -70,10 +70,15 @@ export function VersionPicker({ open, onOpenChange, card, name, value, onPick, a
   );
   const own = typedVersion(typing);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] gap-3 overflow-y-auto sm:max-w-md">
-        <DialogTitle>Which version?</DialogTitle>
-        <DialogDescription>{name ? `${name}: ` : ""}every version has the same number and picture. Pick the one you have.</DialogDescription>
+    // V 1.12.0: a drawer on a phone, a window on a wide screen (Panel.jsx)
+    <Panel
+      open={open}
+      onClose={() => onOpenChange(false)}
+      title="Which version?"
+      description={`${name ? `${name}: ` : ""}every version has the same number and picture. Pick the one you have.`}
+      data="version"
+      bodyClassName="space-y-3"
+    >
         {list.length > 0 && (
           <div className="space-y-1.5">
             <p className="text-xs font-bold text-muted-foreground">From the card database (TCGdex)</p>
@@ -121,8 +126,7 @@ export function VersionPicker({ open, onOpenChange, card, name, value, onPick, a
           </form>
         </div>
         {allowUnset && <div className="border-t pt-3">{row("", "Version not set")}</div>}
-      </DialogContent>
-    </Dialog>
+    </Panel>
   );
 }
 

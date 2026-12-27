@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BookmarkMinus, BookmarkPlus, Check, CircleCheck, ExternalLink, Heart, Loader2, Lock, Minus, Pencil, Plus, RotateCcw, Search, Star, Tag, Trash2, Wifi, WifiOff, X, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "cn";
 import { EmptyState } from "./EmptyState";
@@ -22,6 +23,7 @@ import WhereToFind, { TabRow } from "./WhereToFind";
 import { cardLink } from "./label";
 import { chartingFix, chartingSearch, chartingSure, chartingURL, clearChartingFix, defaultLink, samePage, setChartingFix, versionLink } from "./pricecharting";
 import { SaveButton } from "./SaveButton";
+import { Panel } from "./Panel";
 import { useSetInfo } from "./cardstore";
 import { Preview, usePreview, useSlow } from "./BlurPreview";
 
@@ -770,20 +772,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                 </div>
               ) : (
               <>
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-muted-foreground">Binders</p>
-                <label className="flex min-h-10 items-center gap-3 text-sm text-muted-foreground">
-                  <input type="checkbox" checked disabled className="size-5 accent-primary" /> {ALL_NAME} (always)
-                </label>
-                {binders.map((b) => (
-                  <label key={b.id} className={cn("flex min-h-10 items-center gap-3 text-sm", b.locked && "text-muted-foreground")}>
-                    <input type="checkbox" className="size-5 accent-primary" disabled={b.locked} checked={b.cards.includes(card.id)} onChange={(e) => onBinder(b.id, e.target.checked)} />
-                    <span className="truncate">{b.name}</span>
-                    {b.locked && <Lock className="size-3.5 shrink-0" aria-label="locked" />}
-                  </label>
-                ))}
-                {!binders.length && <p className="text-xs text-muted-foreground">Make a binder in My Binder to sort your cards.</p>}
-              </div>
+              <BinderChips card={card} binders={binders} onBinder={onBinder} />
 
               <div className="grid gap-2">
                 <div className="max-sm:hidden">{label}</div>
@@ -796,18 +785,15 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                   <p className="flex items-start gap-2 px-1 text-xs text-muted-foreground">
                     <Lock className="mt-0.5 size-3.5 shrink-0" /> This card can't be removed while it is in {locks.map((b) => `“${b.name}”`).join(", ")}, which {locks.length > 1 ? "are" : "is"} locked.
                   </p>
-                ) : confirm ? (
-                  <div className="space-y-2 rounded-lg border border-destructive/40 p-3">
-                    <p className="text-sm">Remove this card from your collection? It also leaves every binder and My Dex.</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <Button variant="outline" className="h-11" onClick={() => setConfirm(false)}>Keep it</Button>
-                      <Button variant="destructive" className="h-11 font-bold" onClick={onRemove}>Remove</Button>
-                    </div>
-                  </div>
                 ) : (
                   <Button variant="ghost" className="h-11 text-destructive" onClick={() => setConfirm(true)}>
                     <Trash2 /> Remove from collection
                   </Button>
+                )}
+                {confirm && (
+                  <ConfirmDialog title={`Remove “${card.name}”?`} action="Remove" onClose={() => setConfirm(false)} onConfirm={() => (setConfirm(false), onRemove())}>
+                    It also leaves every binder and My Dex{card.qty > 1 ? `, with all ${card.qty} copies` : ""}. You can undo it for a few seconds.
+                  </ConfirmDialog>
                 )}
               </div>
               </>
@@ -940,18 +926,104 @@ export function NameDialog({ title, initial = "", action, taken, onSave, onClose
   );
 }
 
-export function ConfirmDialog({ title, children, action, onConfirm, onClose }) {
+// The card's binders (V 1.12.0): which ones it's in, as chips, and ✎ Edit, which opens a drawer to tick binders
+// (Panel.jsx: a Dialog on wide screens). A tick puts it in or takes it out at once; locked binders can't change.
+function BinderChips({ card, binders, onBinder }) {
+  const [editing, setEditing] = useState(false);
+  const inside = binders.filter((b) => b.cards.includes(card.id));
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="gap-4 p-4 sm:p-6">
-        <DialogTitle className="font-extrabold">{title}</DialogTitle>
-        <DialogDescription>{children}</DialogDescription>
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="outline" className="h-11" onClick={onClose}>Cancel</Button>
-          <Button variant="destructive" className="h-11 font-bold" onClick={onConfirm}>{action}</Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+    <div className="space-y-1.5" data-card-binders>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-semibold text-muted-foreground">Binders</p>
+        {binders.length > 0 && (
+          <Button variant="ghost" size="sm" className="-mr-2 h-9 font-bold text-primary hover:text-primary" onClick={() => setEditing(true)}>
+            <Pencil /> Edit
+          </Button>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">{ALL_NAME}</span>
+        {inside.map((b) => (
+          <span key={b.id} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+            {b.locked && <Lock className="size-3" aria-label="locked" />}
+            {b.name}
+          </span>
+        ))}
+      </div>
+      {!binders.length && <p className="text-xs text-muted-foreground">Make a binder in My Binder to sort your cards.</p>}
+      {editing && (
+        <Panel
+          title={`Put “${card.name}” in binders`}
+          description={`It's always in ${ALL_NAME}. Tick the binders it belongs in.`}
+          onClose={() => setEditing(false)}
+          data="binders"
+          footer={
+            <Button className="h-11 w-full font-bold" onClick={() => setEditing(false)}>
+              Done
+            </Button>
+          }
+        >
+          <div className="grid gap-2">
+            {binders.map((b) => {
+              const on = b.cards.includes(card.id);
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={on}
+                  disabled={b.locked}
+                  onClick={() => onBinder(b.id, !on)}
+                  className={cn(
+                    "flex min-h-12 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left text-sm transition-colors",
+                    on ? "border-primary/40 bg-primary/5" : "hover:bg-muted",
+                    b.locked && "opacity-60"
+                  )}
+                >
+                  <span className={cn("flex size-5 shrink-0 items-center justify-center rounded-md border-2", on ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40")}>
+                    {on && <Check className="size-3.5" strokeWidth={3} />}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate font-semibold">{b.name}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {b.locked ? (
+                      <span className="inline-flex items-center gap-1">
+                        <Lock className="size-3" /> Locked
+                      </span>
+                    ) : (
+                      `${b.type === "sale" ? "For Sale · " : ""}${b.cards.length} card${b.cards.length === 1 ? "" : "s"}`
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </Panel>
+      )}
+    </div>
+  );
+}
+
+// Asking before something is lost (V 1.12.0: shadcn Alert Dialog). The red button says what happens; Cancel, the
+// phone's Back or Escape keep everything. icon: shown at the top (a trash can by default)
+export function ConfirmDialog({ title, children, action, onConfirm, onClose, icon, cancel = "Cancel" }) {
+  return (
+    <AlertDialog open onOpenChange={(open) => !open && onClose()}>
+      <AlertDialogContent size="sm" className="gap-4 p-5" data-confirm>
+        <AlertDialogHeader>
+          <AlertDialogMedia className="size-12 rounded-xl bg-destructive/10 text-destructive">{icon || <Trash2 />}</AlertDialogMedia>
+          <AlertDialogTitle className="font-extrabold">{title}</AlertDialogTitle>
+          <AlertDialogDescription asChild>
+            <div className="text-sm text-muted-foreground">{children}</div>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel className="h-auto min-h-11 whitespace-normal">{cancel}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" className="h-auto min-h-11 font-bold whitespace-normal" onClick={onConfirm}>
+            {action}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

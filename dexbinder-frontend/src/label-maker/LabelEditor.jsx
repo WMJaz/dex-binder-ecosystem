@@ -10,6 +10,7 @@ import Lightbox from "./Lightbox";
 import { setCode } from "./setcodes";
 import { versionName } from "./versions";
 import { Switch } from "@/components/ui/switch";
+import { ConfirmDialog } from "./Collection";
 
 // drag (from SortableLabels): ref, style, grip and hold handlers, and how to look:
 // compact = folded while any label is dragged, placeholder = the empty slot, overlay = the lifted copy under the finger
@@ -19,6 +20,9 @@ export default function LabelEditor({ item, index, tour, open: isOpen, owned, on
   const set = (key) => (e) => onChange({ [key]: e.target.value });
   const warning = cardLink(item.link).msg;
   const [zoom, setZoom] = useState(false);
+  // a label with something in it asks first (V 1.12.0); an empty one goes at once (both with Undo)
+  const [asking, setAsking] = useState(false);
+  const filled = Boolean(item.name || item.link || item.img || item.s1 || item.s2 || item.big || item.small);
   const [noPicture, setNoPicture] = useState(""); // the picture that failed to load, so it is hidden
   const picture = item.img && item.img !== noPicture;
   // Line 2 can hold the set's code instead of its long name ("SCR"); the name is kept to switch back
@@ -80,7 +84,7 @@ export default function LabelEditor({ item, index, tour, open: isOpen, owned, on
         <Button variant="ghost" size="icon" className="size-11" onClick={onDuplicate} aria-label="Duplicate label" title="Duplicate">
           <Copy />
         </Button>
-        <Button variant="ghost" size="icon" className="size-11 text-destructive" onClick={onRemove} aria-label="Remove label" title="Remove">
+        <Button variant="ghost" size="icon" className="size-11 text-destructive" onClick={() => (filled ? setAsking(true) : onRemove())} aria-label="Remove label" title="Remove">
           <Trash2 />
         </Button>
       </div>
@@ -174,6 +178,11 @@ export default function LabelEditor({ item, index, tour, open: isOpen, owned, on
             onBlur={() => onChange({ qty: Math.max(1, Math.min(40, +item.qty || 1)) })}
           />
         </div>
+      )}
+      {asking && (
+        <ConfirmDialog title={`Remove “${item.name || `Label ${index + 1}`}”?`} action="Remove" onClose={() => setAsking(false)} onConfirm={() => (setAsking(false), onRemove())}>
+          What you filled in goes with it. You can undo it for a few seconds.
+        </ConfirmDialog>
       )}
     </Card>
   );

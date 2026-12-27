@@ -24,7 +24,9 @@
     "react-dom": "^19.2.0",
     "react-router-dom": "^6.30.3",
     "react-toastify": "^11.0.5",
-    "thumbhash": "^0.1.1"
+    "sonner": "^2.0.8",
+    "thumbhash": "^0.1.1",
+    "vaul": "^1.1.2"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
