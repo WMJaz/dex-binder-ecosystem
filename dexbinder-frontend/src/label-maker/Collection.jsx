@@ -417,8 +417,9 @@ function browserLink(card, link) {
   return link !== chartingURL(c) || chartingSure(c) ? link : chartingSearch(card.name, card.number, card.set);
 }
 
-// The box for a card's right PriceCharting page: search for it there, copy its link, paste it here
-function FixLink({ card, onCancel, onSave }) {
+// The box for a card's right PriceCharting page: search for it there, copy its link, paste it here. Also Price
+// Compare's "Wrong card? Fix it" (Compare.jsx): one way to fix a page everywhere
+export function FixLink({ card, onCancel, onSave }) {
   const [value, setValue] = useState("");
   const [msg, setMsg] = useState("");
   const save = () => {

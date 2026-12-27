@@ -41,7 +41,7 @@ import { PAGE_TIPS, Tour, loadTourSeen, saveTourSeen, welcomeSteps } from "./Tou
 import { ReleaseNotes, WhatsNew } from "./WhatsNew";
 import { markSeen, seenVersion } from "./releases";
 import { version as appVersion } from "./version.json";
-import { chartingFix, refreshPcSets, versionLink } from "./pricecharting";
+import { chartingFix, refreshPcSets, setChartingFix, versionLink } from "./pricecharting";
 import { refreshSetCodes } from "./setcodes";
 
 const SAMPLES = [
@@ -949,6 +949,12 @@ export default function App() {
               onRemove={(id) => changeCompare(compareRef.current.filter((e) => e.id !== id))}
               onClear={() => changeCompare([])}
               onDetails={openCompared}
+              onLink={(id, url) => {
+                // Wrong card? Fix it in Price Compare: the card's page here, and remembered for that card and version
+                const e = compareRef.current.find((x) => x.id === id);
+                if (e?.cardId) setChartingFix(e.cardId, url, e.version);
+                changeCompare(compareRef.current.map((x) => (x.id === id ? { ...x, link: url } : x)));
+              }}
               onMove={(id, overId) => {
                 const list = [...compareRef.current];
                 const from = list.findIndex((e) => e.id === id);

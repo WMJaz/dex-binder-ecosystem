@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import { ScanTip } from "./ScanTip";
 import { Select } from "./fields";
-import { cardLink, qrSVG } from "./label";
+import { qrSVG } from "./label";
 import { cardDetails, checkedAt, eraOf, loadCard, loadLists, markSeen, num, searchCards, setIdOf, rarityName } from "./cards";
 import { SetLine } from "./SetArt";
 import { withCode } from "./setcodes";
@@ -21,7 +21,7 @@ import { VersionChips } from "./VersionPicker";
 import { commonVersion, versionName, versionsOf } from "./versions";
 import { Preview, usePreview, useSlow } from "./BlurPreview";
 import Lightbox from "./Lightbox";
-import { chartingFix, setChartingFix, versionLink } from "./pricecharting";
+import { chartingFix, versionLink } from "./pricecharting";
 import WhereToFind, { TabRow } from "./WhereToFind";
 
 const OFFLINE = "The card search did not answer. Check your internet, or paste the link below.";
@@ -97,7 +97,8 @@ function CardPicture({ src }) {
 // Search TCGdex (free card list), check the card, then "Use this Card".
 // A picked card has tabs: Details (first) | PriceCharting | TCGplayer | Cardmarket. On a computer the details stay
 // on the left and the three price tabs are on the right. PriceCharting always loads in the background: a label's
-// QR code is always its PriceCharting page (or a link pasted under it), whichever tab is on screen.
+// QR code is always its PriceCharting page, whichever tab is on screen. A wrong page is fixed where the card lives
+// (V 1.11.9): the label's own link box, the card window's or Price Compare's "Wrong card? Fix it".
 // owned(details): how many of this card you have and in which binders, or null (shown on Details).
 // collect (from My Collection): the final button is "Add to My Collection" instead of "Use this Card".
 //   { add(details) -> the card entry (with qty), binder: the binder's name if you are inside one of yours }
@@ -126,7 +127,6 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const [pick, setPick] = useState(null); // its full details
   // the version to add or label (versions.js): the most common one until another is picked
   const [picked, setPicked] = useState({ id: null, key: "" });
-  const [own, setOwn] = useState("");
   const [enName, setEnName] = useState(""); // English name typed for a card that has none (Trainer, Energy)
   const [loadedUrl, setLoadedUrl] = useState(null); // the preview that has finished loading
   const [message, setMessage] = useState(startScan ? "Scan a card. It works for English and Japanese cards." : "Type a card name, or choose a set or rarity.");
@@ -152,7 +152,6 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     setMarket("price");
     setPick(null);
     setLoadedUrl(null);
-    setOwn("");
     setEnName("");
     try {
       const details = await loadCard(card.id, language);
@@ -173,7 +172,6 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     setMarket("price");
     setChosen(null);
     setPick(null);
-    setOwn("");
     setEnName("");
     setMessage(hits.length ? `Pick your card (${hits.length}).` : "Type a card name, or choose a set or rarity.");
   };
@@ -259,7 +257,6 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     setHits([]);
     setChosen(null);
     setPick(null);
-    setOwn("");
     setEnName("");
     setMessage(next === "ja" ? "Japanese cards: type the Pokémon's English name, or choose a set." : "Type a card name, or choose a set or rarity.");
   };
@@ -272,7 +269,6 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     setHits([]);
     setChosen(null);
     setPick(null);
-    setOwn("");
     setEnName("");
     setMessage("Scan a card. It works for English and Japanese cards.");
   };
@@ -353,30 +349,25 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     setHits([]);
     setChosen(null);
     setPick(null);
-    setOwn("");
     setEnName("");
     setMessage("Scan a card. It works for English and Japanese cards.");
   };
 
-  // A pasted link takes over the preview, so it can be checked before using it
-  const pasted = own.trim() ? cardLink(own) : {};
   const typedName = enName.trim();
   const version = pick ? (picked.id === pick.card.id ? picked.key : commonVersion(versionsOf(pick.card))) : "";
   // the page of the version picked: one fixed by hand for it, or the card's (PriceCharting has reverse holo pages)
   const pickUrl = pick?.needsName ? (typedName ? japaneseURL(pick.card.set.id, typedName, num(pick.card.localId)) : "") : pick && (chartingFix(pick.card.id, version) || versionLink(pick.url, version));
-  const preview = pasted.url || pickUrl;
-  const viewing = Boolean(chosen || pasted.url); // the page is open below the results
+  const preview = pickUrl;
+  const viewing = Boolean(chosen); // the page is open below the results
 
   // a new address starts loading from the beginning, so the loading screen shows again
   useEffect(() => setLoadedUrl(null), [preview]);
 
   const use = () => {
-    const link = own.trim() ? pasted : { url: pickUrl };
-    if (own.trim() ? !link.url : !pick) return setMessage(link.msg || "Pick a card first.");
+    const link = { url: pickUrl };
+    if (!pick) return setMessage("Pick a card first.");
     // img is cleared when there is no picture, so an older card's picture does not stay
     const details = pick ? { ...cardDetails(pick, typedName), version } : { img: "" };
-    // a page pasted for a picked card is kept for that card: it shows again next time (pricecharting.js)
-    if (own.trim() && pick && link.url) setChartingFix(pick.card.id, link.url, version);
     if (!collect) return onUse({ ...details, link: link.url || "" });
     // My Collection: add it, say so, and get ready for the next card
     const entry = collect.add({ ...details, link: link.url || "" });
@@ -395,7 +386,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   };
   const action = collect ? collect.label || "Add to My Collection" : "Use this Card";
 
-  // ---- The tabs of a picked card. A pasted link alone (no card picked) shows only its PriceCharting page.
+  // ---- The tabs of a picked card
   const tabs = Boolean(chosen);
   const pane = tabs ? view : "price"; // phone
   const right = tabs ? market : "price"; // computer, and the phone's price tabs
@@ -479,7 +470,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
           </div>
           <p className="text-xs text-muted-foreground">
             {preview
-              ? `The QR code opens ${pasted.url ? "the PriceCharting link you pasted" : "this card's PriceCharting page"}.`
+              ? "The QR code opens this card's PriceCharting page."
               : "No QR code yet: type the card's English name above to get its PriceCharting page."}{" "}
             {preview && (
               <button type="button" onClick={() => show("price")} className="font-semibold text-primary underline-offset-2 hover:underline">
@@ -592,10 +583,10 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             </Button>
           )}
           <p className="text-xs text-muted-foreground" role="status">
-            {pasted.msg || (pasted.url ? (pick ? `Showing your link. If this is your card, press ${action}.` : "Showing your link. Only the QR link changes; the card details stay as they are.") : message)}
+            {message}
           </p>
           {/* after a scan that wasn't sure: what usually causes it (the message says so; it changes with the next step) */}
-          {!pasted.msg && !pasted.url && (message.startsWith("Not sure which one") || message.includes(" not sure: tap it")) && <ScanTip when="unsure" />}
+          {(message.startsWith("Not sure which one") || message.includes(" not sure: tap it")) && <ScanTip when="unsure" />}
         </div>
 
         {/* Nothing picked: a grid of cards. Picked: a strip, with the PriceCharting page below */}
@@ -735,7 +726,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
                   <MarketPrices key={`${right}-${chosenLang}-${chosen}`} site={right} card={priceCard} />
                 </div>
               )}
-              {right === "price" && pick?.searchLink && preview && !own.trim() && (
+              {right === "price" && pick?.searchLink && preview && (
                 <p className="shrink-0 border-b bg-[var(--gold)]/20 px-3 py-2 text-xs text-foreground">
                   New set: this is a PriceCharting search. Tap your card there, or paste its link below. The exact page comes once the set gets its English name.
                 </p>
@@ -767,11 +758,8 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
         )}
 
         <div hidden={scan && !hits.length && !chosen} className="mt-auto flex shrink-0 flex-col gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:flex-row">
-          {/* Fixes the PriceCharting page (and the label's QR code): shown with the PriceCharting tab */}
-          <Input type="url" className={cn("h-11 text-base md:text-sm", tabs && pane !== "price" && "max-sm:hidden", tabs && market !== "price" && "sm:hidden")} value={own} onChange={(e) => setOwn(e.target.value)} placeholder="Wrong page? Paste the card's link" aria-label="PriceCharting link" />
           {collect ? (
             <>
-              {/* The collection needs the card's details, so a pasted link alone is not enough */}
               <Button className="h-auto min-h-11 shrink-0 flex-col gap-0 py-1.5 font-bold" disabled={!pick || Boolean(collect.full)} onClick={use}>
                 <span className="flex items-center gap-2">{collect.icon || <BookmarkPlus />} {action}</span>
                 {collect.full && <span className="text-xs font-normal opacity-90">{collect.full}</span>}
@@ -794,7 +782,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
               {added && <Button variant="secondary" className="h-11 shrink-0 font-bold" onClick={onClose}>Done</Button>}
             </>
           ) : (
-            <Button className="h-11 shrink-0 font-bold" disabled={!pick && !own.trim()} onClick={use}>{action}</Button>
+            <Button className="h-11 shrink-0 font-bold" disabled={!pick} onClick={use}>{action}</Button>
           )}
         </div>
         {zoom && pick && <Lightbox src={`${pick.card.image}/low.webp`} name={details.name} caption={[details.s1, details.s2].filter(Boolean).join(" · ")} onClose={() => setZoom(false)} />}

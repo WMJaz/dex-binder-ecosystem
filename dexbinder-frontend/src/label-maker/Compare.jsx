@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BookmarkCheck, Camera, ChevronLeft, ChevronRight, Eye, GripVertical, Info, Loader2, Plus, RefreshCw, Scale, Search, Trash2, X } from "lucide-react";
+import { BookmarkCheck, Camera, ChevronLeft, ChevronRight, ExternalLink, Eye, GripVertical, Info, Loader2, Plus, RefreshCw, Scale, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
-import { CardImage, ConfirmDialog, StickyStrip } from "./Collection";
+import { CardImage, ConfirmDialog, FixLink, StickyStrip } from "./Collection";
 import { CollectionPicker } from "./Picker";
 import { VersionBadge } from "./VersionPicker";
 import { versionName } from "./versions";
@@ -68,7 +68,8 @@ function usePrices(list, online, again) {
 // ---- The list (before comparing)
 // onDetails(entry): the card's own details window (App: yours, or "Not in your collection")
 // onMove(id, overId): a card dragged to another place in the list (as the Slab Label Maker's labels)
-export default function ComparePage({ list, collection, online, wide, onFind, onAddMany, onRemove, onClear, onDetails, onMove }) {
+// onLink(id, url): "Wrong card? Fix it" saved the right PriceCharting page for a card in the list
+export default function ComparePage({ list, collection, online, wide, onFind, onAddMany, onRemove, onClear, onDetails, onMove, onLink }) {
   const [comparing, setComparing] = useState(false);
   const [started, setStarted] = useState(false); // Compare was pressed: its screen stays (hidden) while the list is edited
   const [picking, setPicking] = useState(false);
@@ -137,7 +138,7 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
         <CompareView key={listKey} list={list} online={online} wide={wide} visible={showing} onBack={() => {
             setComparing(false);
             scrollTo({ top: 0 });
-          }} onDetails={onDetails} onShot={setShot} />
+          }} onDetails={onDetails} onShot={setShot} onLink={onLink} />
       </div>
     )}
     <div className="mx-auto max-w-xl space-y-3" hidden={showing}>
@@ -322,13 +323,18 @@ function usePageStore() {
 }
 function pageBox(store, id, url) {
   let p = store.pages.get(id);
+  if (p && p.url !== url) {
+    // its page was fixed (Wrong card? Fix it): the same box shows the new address
+    p.root.render(<PricePage url={url} />);
+    p.url = url;
+  }
   if (!p) {
     const el = document.createElement("div");
     el.className = "h-full w-full";
     el.dataset.page = id;
     const root = createRoot(el);
     root.render(<PricePage url={url} />);
-    p = { el, root };
+    p = { el, root, url };
     store.pages.set(id, p);
     if (store.holder) moveTo(store.holder, el);
   }
@@ -366,7 +372,7 @@ function Money({ p, big, center }) {
   );
 }
 
-function CompareView({ list, online, wide, visible = true, onBack, onDetails, onShot }) {
+function CompareView({ list, online, wide, visible = true, onBack, onDetails, onShot, onLink }) {
   const [again, setAgain] = useState(0);
   const got = usePrices(list, online, again);
   const money = useCompareMoney();
@@ -455,7 +461,7 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
       ) : (
         <>
           {shop === "pc" ? (
-            <PriceChartingTab rows={rows} row={pcRow} store={store} previewed={previewed} online={online} visible={visible} active={!(open && current === pcRow?.e.id)} onPick={setPcCard} />
+            <PriceChartingTab rows={rows} row={pcRow} store={store} previewed={previewed} online={online} visible={visible} active={!(open && current === pcRow?.e.id)} onPick={setPcCard} onLink={onLink} />
           ) : (
           <>
           <ul className="divide-y rounded-xl border bg-card">
@@ -516,6 +522,7 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
           onClose={() => setOpen(false)}
           onDetails={onDetails}
           onShot={onShot}
+          onLink={onLink}
         />
       )}
     </div>
@@ -525,7 +532,8 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
 // ---- The PriceCharting tab: a chip per card on top (the list's order), the chosen card's page below. The page
 // loads as soon as its card is chosen; it is the same page as in the card's window. active: false while that
 // window shows the page instead.
-function PriceChartingTab({ rows, row, store, previewed, online, visible, active, onPick }) {
+function PriceChartingTab({ rows, row, store, previewed, online, visible, active, onPick, onLink }) {
+  const [fixing, setFixing] = useState(null); // the card whose page is being fixed (FixLink)
   // the chosen card's chip is always in view: when the tab opens (it starts scrolled to the left), when the screen
   // comes back from Edit list, and when another chip is tapped
   const strip = useRef(null);
@@ -572,8 +580,19 @@ function PriceChartingTab({ rows, row, store, previewed, online, visible, active
       <p className="truncate text-xs text-muted-foreground">
         {[sub(row.e), row.e.version && versionName(row.e.version)].filter(Boolean).join(" · ")}
       </p>
-      {!row.e.link ? (
-        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No PriceCharting page for this card.</p>
+      {fixing === row.e.id ? (
+        <div className="rounded-xl border" data-compare-fix>
+          <FixLink card={row.e} onCancel={() => setFixing(null)} onSave={(url) => (onLink?.(row.e.id, url), setFixing(null))} />
+        </div>
+      ) : !row.e.link ? (
+        <div className="space-y-3 rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+          <p>No PriceCharting page for this card.</p>
+          {onLink && (
+            <Button variant="secondary" className="h-11 font-bold" onClick={() => setFixing(row.e.id)}>
+              Add its PriceCharting page
+            </Button>
+          )}
+        </div>
       ) : has ? (
         active ? (
           <PageSlot key={row.e.id} store={store} id={row.e.id} url={row.e.link} active className="h-[65dvh] min-h-96 overflow-hidden rounded-xl border" />
@@ -583,6 +602,21 @@ function PriceChartingTab({ rows, row, store, previewed, online, visible, active
       ) : (
         <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{online ? "Loading…" : "PriceCharting needs internet."}</p>
       )}
+      {row.e.link && fixing !== row.e.id && onLink && <FixRow url={row.e.link} onFix={() => setFixing(row.e.id)} />}
+    </div>
+  );
+}
+
+// Under a card's PriceCharting page, as in the card window: Wrong card? Fix it | Open in browser
+function FixRow({ url, onFix }) {
+  return (
+    <div className="flex min-h-10 items-center justify-between gap-3" data-compare-fixrow>
+      <button type="button" onClick={onFix} className="py-2 text-sm font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+        Wrong card? Fix it
+      </button>
+      <a href={url} target="_blank" rel="noreferrer" className="flex items-center gap-1 py-2 text-sm font-semibold text-primary underline-offset-4 hover:underline">
+        Open in browser <ExternalLink className="size-3.5" />
+      </a>
     </div>
   );
 }
@@ -691,8 +725,9 @@ function CompareTable({ rows, money, onOpen, onShot, previewed }) {
 // next card in the order of the list behind it. Not a Dialog: it stays on the page when closed (hidden). Its page
 // comes from the page store (made on the card's first Preview, or in the PriceCharting tab), so a card never
 // previewed loads nothing and none loads twice. Closing gives the focus back to what opened it.
-function CardWindow({ open, rows, at, money, online, previewed, store, onPreview, onMove, onClose, onDetails, onShot }) {
+function CardWindow({ open, rows, at, money, online, previewed, store, onPreview, onMove, onClose, onDetails, onShot, onLink }) {
   const r = rows[at];
+  const [fixing, setFixing] = useState(null); // the card whose page is being fixed (FixLink)
   const box = useRef(null);
   const start = useRef(null);
   const close = useRef(onClose);
@@ -788,7 +823,13 @@ function CardWindow({ open, rows, at, money, online, previewed, store, onPreview
             <div className="flex min-h-11 items-center justify-between gap-3 border-t py-1.5">
               <span className="text-sm">PriceCharting</span>
               {!r.e.link ? (
-                <span className="text-xs text-muted-foreground">No page</span>
+                onLink && fixing !== r.e.id ? (
+                  <Button variant="secondary" size="sm" className="h-9 font-bold" onClick={() => setFixing(r.e.id)}>
+                    Add its page
+                  </Button>
+                ) : (
+                  <span className="text-xs text-muted-foreground">No page</span>
+                )
               ) : seen ? (
                 <span className="text-xs font-semibold text-muted-foreground">Shown below</span>
               ) : (
@@ -800,7 +841,19 @@ function CardWindow({ open, rows, at, money, online, previewed, store, onPreview
             {r.e.link && !seen && !online && <p className="pb-2 text-xs text-muted-foreground">Preview needs internet.</p>}
           </div>
           {/* this card's page, once asked for: the same one the PriceCharting tab shows (never loaded twice) */}
-          {r.e.link && seen && <PageSlot key={r.e.id} store={store} id={r.e.id} url={r.e.link} active={open} className="mx-4 mb-3 h-[60dvh] min-h-80 overflow-hidden rounded-lg border" />}
+          {fixing === r.e.id ? (
+            <div className="mx-4 mb-3 rounded-lg border" data-compare-fix>
+              <FixLink card={r.e} onCancel={() => setFixing(null)} onSave={(url) => (onLink?.(r.e.id, url), onPreview(r.e.id), setFixing(null))} />
+            </div>
+          ) : (
+            r.e.link &&
+            seen && (
+              <>
+                <PageSlot key={r.e.id} store={store} id={r.e.id} url={r.e.link} active={open} className="mx-4 h-[60dvh] min-h-80 overflow-hidden rounded-lg border" />
+                <div className="mx-4 mb-3">{onLink && <FixRow url={r.e.link} onFix={() => setFixing(r.e.id)} />}</div>
+              </>
+            )
+          )}
         </div>
         <div className="flex shrink-0 items-center justify-between gap-2 border-t p-2 pb-[max(.5rem,env(safe-area-inset-bottom))]">
           <Button variant="ghost" className="h-11" disabled={at === 0} onClick={() => go(-1)} aria-label="Previous card">

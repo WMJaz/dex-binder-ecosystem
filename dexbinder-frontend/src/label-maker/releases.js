@@ -2,6 +2,14 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.11.10",
+    date: "2026-12-27",
+    title: "One way to fix a PriceCharting page",
+    notes: ["Find card no longer has a \u201cWrong page? Paste the card's link\u201d box. A wrong page is fixed where the card lives: the label's own PriceCharting link box, or \u201cWrong card? Fix it\u201d in the card window",
+      "Price Compare now has \u201cWrong card? Fix it\u201d too, under the PriceCharting page and in a card's window. It opens the same panel as the card window and saves right away",
+      "A fixed page is remembered for that card and version, so Find card opens it next time"],
+  },
+  {
     version: "1.11.9",
     date: "2026-12-27",
     title: "Print on shared pictures",
