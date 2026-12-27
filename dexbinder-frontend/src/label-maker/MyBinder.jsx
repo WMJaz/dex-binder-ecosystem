@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CollectionPicker } from "./Picker";
+import { EmptyState } from "./EmptyState";
 import { ChevronLeft, FolderPlus, Lock, LockOpen, Pencil, Plus, Share2, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -8,7 +9,7 @@ import { ALL, ALL_NAME, FAV, FAV_NAME, FIXED_NAMES, WISH, WISH_NAME, formatPrice
 import { SetPrices, isSale, saleTotals } from "./ForSale";
 import { ShareSheet } from "./Share";
 import { OpenBinderIcon } from "./icons";
-import { CardImage, CardTile, ConfirmDialog, GrowingGrid, Marker, NameDialog, SearchCount, SearchResults, StickyStrip } from "./Collection";
+import { CardImage, CardTile, ClearButtons, ConfirmDialog, GrowingGrid, Marker, NameDialog, SearchCount, SearchResults, StickyStrip } from "./Collection";
 import { binderFilters, filterCards, sortCards } from "./SortFilter";
 
 const norm = (s) => String(s || "").toLowerCase().trim();
@@ -61,7 +62,8 @@ export function AddCards({ binder, cards, wishes = [], onAdd, onClose, onFind, o
 // Fixed binders, after All collection: Favorites (your cards marked ★) and Wishlist (cards you want, greyed). A
 // Favorite comes first in every binder that holds it, whatever the sort; All collection ends with your wishes, which
 // don't count in its totals.
-export default function MyBinder({ collection, query = "", filters, open, setOpen, onOpenCard, onOpenWish, onCreate, onEdit, onDelete, onAddCards, onPrices, onCurrency, onLock }) {
+// onClearSearch / onClearFilters: the buttons of a search that found nothing
+export default function MyBinder({ collection, query = "", filters, open, setOpen, onOpenCard, onOpenWish, onCreate, onEdit, onDelete, onAddCards, onPrices, onCurrency, onLock, onClearSearch, onClearFilters }) {
   const [dialog, setDialog] = useState(null); // "new" | "edit" | "delete" | "add" | "prices"
   const { cards, binders } = collection;
   const byId = new Map(cards.map((c) => [c.id, c]));
@@ -93,7 +95,8 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
 
   // Searching or filtering from the shelf: every card you own that matches
   const filtering = filters && binderFilters(filters) > 0;
-  if (!binder && (query.trim() || filtering)) return <SearchResults cards={cards} query={query} filters={filters} onOpenCard={(id) => onOpenCard(id)} />;
+  if (!binder && (query.trim() || filtering))
+    return <SearchResults cards={cards} query={query} filters={filters} onOpenCard={(id) => onOpenCard(id)} onClearSearch={onClearSearch} onClearFilters={onClearFilters} />;
 
   // The shelf: All collection first, then your own binders
   if (!binder) {
@@ -229,13 +232,18 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
         </Button>
       )}
       {query.trim() && list.length + wishedHere.length > 0 && (
-        <SearchCount shown={shown.length + wishedHere.length} total={list.length + (binder.id === ALL ? wishes.length : wanted.length)} query={query} onAll={() => setOpen(null)} />
+        <SearchCount shown={shown.length + wishedHere.length} total={list.length + (binder.id === ALL ? wishes.length : wanted.length)} query={query} onAll={() => setOpen(null)} onClear={onClearSearch} />
       )}
-      {!query.trim() && filtering && list.length + wanted.length > 0 && (
-        <p className="text-sm text-muted-foreground" role="status">
-          {tiles.length ? `${tiles.length} of ${list.length + (binder.id === ALL ? wishes.length : wanted.length)} cards match your filters` : "No cards here match your filters."}
-        </p>
-      )}
+      {!query.trim() && filtering && list.length + wanted.length > 0 &&
+        (tiles.length ? (
+          <p className="text-sm text-muted-foreground" role="status">
+            {`${tiles.length} of ${list.length + (binder.id === ALL ? wishes.length : wanted.length)} cards match your filters`}
+          </p>
+        ) : (
+          <EmptyState title="No cards match your filters" text="in this binder. Try fewer filters." data="filters-here">
+            <ClearButtons filtered onClearFilters={onClearFilters} />
+          </EmptyState>
+        ))}
 
       {!list.length && !wanted.length && (
         <Card className="items-center gap-1 px-4 text-center text-sm text-muted-foreground">

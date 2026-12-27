@@ -18,7 +18,7 @@ import { useAlwaysShiny } from "./scandebug";
 import Finder from "./Finder";
 import ComparePage from "./Compare";
 import { MAX as COMPARE_MAX, fromDetails, inList, loadCompare, saveCompare } from "./compare";
-import { FilterChips, SortFilterButton, SortFilterSheet, binderFilters, dexFilters, filterCards, filterSets, rarityOf, useSortFilter } from "./SortFilter";
+import { BINDER, DEX, FilterChips, SortFilterButton, SortFilterSheet, binderFilters, dexFilters, filterCards, filterSets, rarityOf, useSortFilter } from "./SortFilter";
 import { ALL, FAV, WISH, addCard, cardFromLabel, copiesOf, labelFromCard, dexSets, loadCollection, matchCard, mergeCollection, newId as entryId, readSaved, saveCollection, sameCardAnyVersion, setVersion, setWants, setWish, settleWants, wishFor } from "./collection";
 import { versionName } from "./versions";
 import { SlabMenuIcon } from "./menuIcons";
@@ -450,6 +450,8 @@ export default function App() {
 
   // Sort and filter (My Binder, and My Dex's list of sets; inside a set its own Have / All / Missing switch is used)
   const [sorting, changeSort, resetSort] = useSortFilter();
+  // Clear filters (a search that found nothing): the filters back to none, the sort kept
+  const clearFilters = (page) => changeSort(page, { ...(page === "dex" ? DEX : BINDER), sort: sorting[page].sort });
   const [sortOpen, setSortOpen] = useState(false);
   const sf = (() => {
     if (tab === "dex") {
@@ -831,7 +833,7 @@ export default function App() {
   const preview = (
     <Card className="gap-4 px-3 sm:px-5">
       <h2 className="font-extrabold">Preview <span className="font-medium text-muted-foreground">(zoomed in)</span></h2>
-      <Preview items={items} width={width} height={height} />
+      <Preview items={items} width={width} height={height} onAdd={add} />
       <p className="text-xs text-muted-foreground">
         Print at <b>100%</b> (“Actual size”), not “Fit to page”. A computer is the most reliable for exact sizes. Thick matte or photo paper (160–220 gsm) looks best.
       </p>
@@ -993,6 +995,8 @@ export default function App() {
                 setOpen={setDexOpen}
                 onOpenCard={(id) => setCardOpen({ id })}
                 onOpenMissing={(base) => setMissingOpen({ base })}
+                onClearSearch={() => setSearch("")}
+                onClearFilters={() => clearFilters("dex")}
               />
             ) : (
               <MyBinder
@@ -1010,6 +1014,8 @@ export default function App() {
                 onLock={lockBinder}
                 onDelete={deleteBinder}
                 onAddCards={(binder, ids) => putInBinder(binder, ids)}
+                onClearSearch={() => setSearch("")}
+                onClearFilters={() => clearFilters("binder")}
               />
             )}
           </>

@@ -12,6 +12,7 @@ import { SetLine } from "./SetArt";
 import { withCode } from "./setcodes";
 import { japaneseURL } from "./japan";
 import Scanner from "./Scanner";
+import { EmptyState } from "./EmptyState";
 import { ScanReport } from "./ScanReport";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices } from "./MarketPrices";
@@ -116,6 +117,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const [checkNote, setCheckNote] = useState(""); // its answer when nothing new turned up
   const [told, setTold] = useState([]); // new sets closed or shown in this window
   const [hits, setHits] = useState([]);
+  const [empty, setEmpty] = useState(null); // nothing found: { kind: "search", text, filtered } | { kind: "scan" }
   const [nameRead, setNameRead] = useState(""); // a not-sure scan's name read on the card: "See every Milotic card"
   const [addedSlots, setAddedSlots] = useState(() => new Set()); // several scanned cards: the tiles already added
   const [many, setMany] = useState(null); // several scanned cards: { results, open: the not-sure card shown, or null }
@@ -183,6 +185,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     setChosen(null);
     setPick(null);
     setHits([]);
+    setEmpty(null);
     setMessage("Searching…");
     try {
       const result = await searchCards(q.text, q.set, q.rarity, lang);
@@ -190,9 +193,10 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
       if (!result) return setMessage("Type a card name, or choose a set or rarity.");
       const { list, found } = result;
       setHits(list);
+      if (!list.length) setEmpty({ kind: "search", text: (q.text || "").trim(), filtered: Boolean(q.set || q.rarity) });
       const noPictures = lang === "ja" && list.some((c) => !c.image) ? " Some newer sets have no pictures in the card database." : "";
       setMessage(
-        !list.length ? "No match. Clear a filter or try only the name, or paste the link below."
+        !list.length ? "No match."
         : (found > list.length ? `Showing ${list.length} of ${found} cards. Add a name or a set to narrow it down.` : `Pick your card (${found}).`) + noPictures
       );
     } catch {
@@ -276,6 +280,8 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     const list = matches.map((m) => ({ id: m.id, lang: m.lang, name: m.name, en: m.en, localId: m.localId, image: m.image, setName: m.setName }));
     setMany(null);
     setHits(list);
+    setEmpty(list.length ? null : { kind: "scan" });
+    if (!list.length) return setMessage("No card found.");
     setNameRead(clear ? "" : nameOf(matches));
     if (clear) {
       setMessage("Found it. Check that the page is your card, or go back to see other matches.");
@@ -296,6 +302,8 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     setNameRead("");
     setHits(kept.map((r, slot) => tileOf(r.matches[0], slot)));
     setAddedSlots(new Set());
+    setEmpty(kept.length ? null : { kind: "scan" });
+    if (!kept.length) return setMessage("No card found.");
     const unsure = kept.filter((r) => !r.clear).length;
     setMessage(`${kept.length} cards scanned. Tap a card to check it and add it.${unsure ? ` ${unsure} not sure: tap it to pick from its closest matches.` : ""}`);
     return null;
@@ -336,6 +344,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
 
   const scanAgain = () => {
     pickNo.current++;
+    setEmpty(null);
     setNameRead("");
     setMany(null);
     setAddedSlots(new Set());
@@ -590,7 +599,15 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
         {/* Nothing picked: a grid of cards. Picked: a strip, with the PriceCharting page below */}
         {scan && !hits.length && !chosen && (
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
-            <Scanner onResult={scanned} onCards={collect ? scannedMany : undefined} />
+            {empty?.kind === "scan" ? (
+              <EmptyState title="No card found" text="Hold the card flat inside the frame, in good light, then try again." data="scan">
+                <Button className="h-11 font-bold" onClick={scanAgain}>
+                  <Camera /> Scan again
+                </Button>
+              </EmptyState>
+            ) : (
+              <Scanner onResult={scanned} onCards={collect ? scannedMany : undefined} />
+            )}
           </div>
         )}
         <div
@@ -601,6 +618,25 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
           )}
         >
           {scan && !viewing && <ScanReport className="col-span-full" />}
+          {!scan && empty?.kind === "search" && !hits.length && !chosen && (
+            <EmptyState
+              className="col-span-full"
+              title={empty.text ? `No card matches “${empty.text}”` : "No cards match"}
+              text={empty.filtered ? "with this set or rarity. Try only the name, or paste the card's link below." : "Try only the name, check the spelling, or paste the card's link below."}
+              data="find"
+            >
+              {empty.filtered && (
+                <Button variant="outline" className="h-11 font-bold" onClick={() => (setSet(""), setRarity(""), search({ set: "", rarity: "" }))}>
+                  Clear filters
+                </Button>
+              )}
+              {empty.text && (
+                <Button variant="outline" className="h-11 font-bold" onClick={() => (setText(""), setEmpty(null), setMessage("Type a card name, or choose a set or rarity."))}>
+                  Clear search
+                </Button>
+              )}
+            </EmptyState>
+          )}
           {hits.map((c) => (
             <button
               key={c.slot != null ? `${c.slot}-${c.id}` : c.id}

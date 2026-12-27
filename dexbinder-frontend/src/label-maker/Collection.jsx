@@ -3,6 +3,7 @@ import { BookmarkMinus, BookmarkPlus, CircleCheck, ExternalLink, Heart, Loader2,
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "cn";
+import { EmptyState } from "./EmptyState";
 import { Field } from "./fields";
 import { ALL_NAME, byNumber, matchCard } from "./collection";
 import { Input } from "@/components/ui/input";
@@ -227,14 +228,26 @@ export function SearchBar({ value, onChange, tools, below }) {
 
 // Searching from the main list of My Dex or My Binder: every card you own that matches. From My Binder (filters:
 // its Sort and filter choices) also when only filters are on, sorted the way chosen; otherwise by name.
-export function SearchResults({ cards, query, onOpenCard, filters }) {
+export function SearchResults({ cards, query, onOpenCard, filters, onClearSearch, onClearFilters }) {
   const matching = cards.filter((c) => matchCard(c, query));
   const found = filters ? sortCards(filterCards(matching, filters), filters.sort) : matching.sort((a, b) => a.name.localeCompare(b.name) || a.set.localeCompare(b.set) || byNumber(a, b));
-  const what = query.trim() ? `“${query.trim()}”${filters && binderFilters(filters) ? " and your filters" : ""}` : "your filters";
+  const q = query.trim();
+  const filtered = Boolean(filters && binderFilters(filters));
+  const what = q ? `“${q}”${filtered ? " and your filters" : ""}` : "your filters";
+  if (!found.length)
+    return (
+      <EmptyState
+        title={q ? `No card matches “${q}”` : "No cards match your filters"}
+        text={q && filtered ? "in your collection, with your filters on." : q ? "in your collection. Try a name, set or number." : "in your collection. Try fewer filters."}
+        data="search"
+      >
+        <ClearButtons query={q} filtered={filtered} onClearSearch={onClearSearch} onClearFilters={onClearFilters} />
+      </EmptyState>
+    );
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground" role="status">
-        {found.length ? `${found.length} ${found.length === 1 ? "card matches" : "cards match"} ${what}` : `No cards match ${what}.`}
+        {found.length} {found.length === 1 ? "card matches" : "cards match"} {what}
       </p>
       <GrowingGrid items={found} resetKey={`${query}|${JSON.stringify(filters || "")}`}>
         {(c) => <CardTile key={c.id} card={c} onClick={() => onOpenCard(c.id)} />}
@@ -243,11 +256,34 @@ export function SearchResults({ cards, query, onOpenCard, filters }) {
   );
 }
 
-// Searching inside one set or binder: how many match, and a way to search everything instead
-export function SearchCount({ shown, total, query, onAll }) {
+// The ways out of a search that found nothing: Clear search and/or Clear filters (whichever is on)
+export function ClearButtons({ query, filtered, onClearSearch, onClearFilters }) {
+  return (
+    <>
+      {query && onClearSearch && (
+        <Button variant="outline" className="h-11 font-bold" onClick={onClearSearch}>Clear search</Button>
+      )}
+      {filtered && onClearFilters && (
+        <Button variant="outline" className="h-11 font-bold" onClick={onClearFilters}>Clear filters</Button>
+      )}
+    </>
+  );
+}
+
+// Searching inside one set or binder: how many match, and a way to search everything instead. where: "binder" | "set"
+export function SearchCount({ shown, total, query, onAll, onClear, where = "binder" }) {
+  if (!shown)
+    return (
+      <EmptyState title={`No card matches “${query.trim()}”`} text={`in this ${where}. Try a name, set or number.`} data="search-here">
+        {onClear && (
+          <Button variant="outline" className="h-11 font-bold" onClick={onClear}>Clear search</Button>
+        )}
+        <Button variant="link" className="h-11 font-bold" onClick={onAll}>Search all my cards</Button>
+      </EmptyState>
+    );
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1" role="status">
-      <p className="text-sm text-muted-foreground">{shown ? `${shown} of ${total} cards match “${query.trim()}”` : `No cards here match “${query.trim()}”.`}</p>
+      <p className="text-sm text-muted-foreground">{`${shown} of ${total} cards match “${query.trim()}”`}</p>
       <Button variant="link" className="h-9 px-0 font-semibold" onClick={onAll}>Search all my cards</Button>
     </div>
   );

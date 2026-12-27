@@ -24,7 +24,7 @@ const PROGRESS = [["progress", "In progress"], ["done", "Completed"]];
 const VERSIONS = [["plain", "Normal"], ["holo", "Holo"], ["reverse", "Reverse holo"], ["stamp", "Stamped & others"], ["prize", "Prize Pack"], ["unset", "Version not set"]];
 
 export const BINDER = { sort: "new", lang: "", cat: "", types: [], rarity: "", dupes: false, versions: [] };
-const DEX = { sort: "newest", lang: "", progress: "" };
+export const DEX = { sort: "newest", lang: "", progress: "" };
 const KEY = "dexSortFilter";
 const pick = (v, list, fallback) => (list.some(([k]) => k === v) ? v : fallback);
 

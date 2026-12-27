@@ -11,7 +11,8 @@ import { useSetInfo } from "./cardstore";
 import { masterKey } from "./versions";
 import { SetArt, artOf, useSetLogos } from "./SetArt";
 import { dexSets, matchCard } from "./collection";
-import { CardTile, GrowingGrid, Progress, SearchCount, SearchResults } from "./Collection";
+import { CardTile, ClearButtons, GrowingGrid, Progress, SearchCount, SearchResults } from "./Collection";
+import { EmptyState } from "./EmptyState";
 import { Binder } from "./LoadingScreen";
 import { filterSets, sortSets } from "./SortFilter";
 
@@ -160,7 +161,7 @@ function StickyBack({ onBack }) {
   );
 }
 
-function SetPage({ group, art, query, wished, onBack, onOpenCard, onOpenMissing }) {
+function SetPage({ group, art, query, wished, onBack, onOpenCard, onOpenMissing, onClearSearch }) {
   const [show, setShow] = useState("have"); // have: your cards; all: the whole set; missing: only the ones you lack
   const missing = show !== "have";
   const [full, setFull] = useState({ state: "idle", list: [] });
@@ -274,7 +275,7 @@ function SetPage({ group, art, query, wished, onBack, onOpenCard, onOpenMissing 
         <p className="text-xs text-muted-foreground">These cards were typed by hand, so the full set list is not known. Use “Find card” on a label to link a card to its set.</p>
       )}
       {missing && full.state === "error" && <p className="text-sm text-destructive">Could not load the set list. Check your internet and try again.</p>}
-      {query.trim() && <SearchCount shown={found.length} total={grid.length} query={query} onAll={onBack} />}
+      {query.trim() && <SearchCount shown={found.length} total={grid.length} query={query} onAll={onBack} onClear={onClearSearch} where="set" />}
       {show === "missing" && full.state === "ok" && !found.length && !query.trim() && (
         <p className="text-sm font-semibold text-primary">You have every card in this set!</p>
       )}
@@ -318,7 +319,8 @@ function SetLoading({ count }) {
 }
 
 // filters: the Sort and filter choices (SortFilter.jsx)
-export default function MyDex({ collection, query = "", filters, open, setOpen, onOpenCard, onOpenMissing }) {
+// onClearSearch / onClearFilters: the buttons of a search that found nothing
+export default function MyDex({ collection, query = "", filters, open, setOpen, onOpenCard, onOpenMissing, onClearSearch, onClearFilters }) {
   const [sets, dateLine] = useSetOrder(dexSets(collection.cards));
   const shown = filters ? sortSets(filterSets(sets, filters), filters.sort) : sets;
   const filtering = filters && (filters.lang || filters.progress);
@@ -333,8 +335,8 @@ export default function MyDex({ collection, query = "", filters, open, setOpen, 
     else if (listY.current) window.scrollTo(0, listY.current);
   }, [opened]);
 
-  if (group) return <SetPage key={group.key} group={group} art={artOf(logos, group)} query={query} wished={new Set((collection.wish || []).map((w) => `${w.lang}:${w.cardId}`))} onBack={() => setOpen(null)} onOpenCard={onOpenCard} onOpenMissing={onOpenMissing} />;
-  if (query.trim()) return <SearchResults cards={collection.cards} query={query} onOpenCard={onOpenCard} />;
+  if (group) return <SetPage key={group.key} group={group} art={artOf(logos, group)} query={query} wished={new Set((collection.wish || []).map((w) => `${w.lang}:${w.cardId}`))} onBack={() => setOpen(null)} onOpenCard={onOpenCard} onOpenMissing={onOpenMissing} onClearSearch={onClearSearch} />;
+  if (query.trim()) return <SearchResults cards={collection.cards} query={query} onOpenCard={onOpenCard} onClearSearch={onClearSearch} />;
 
   return (
     <div className="space-y-3">
@@ -349,7 +351,11 @@ export default function MyDex({ collection, query = "", filters, open, setOpen, 
           <p>Your Dex fills itself. Tap “Find card” below (or “Add to my collection” on a label): each card shows up here under its set.</p>
         </Card>
       )}
-      {sets.length > 0 && !shown.length && <p className="text-sm text-muted-foreground">No sets match your filters.</p>}
+      {sets.length > 0 && !shown.length && (
+        <EmptyState title="No set matches your filters" text="in your Dex. Try fewer filters." data="dex-filters">
+          <ClearButtons filtered onClearFilters={onClearFilters} />
+        </EmptyState>
+      )}
       {/* Era headings only in newest-set order; any other order is one plain list */}
       {(filters?.sort && filters.sort !== "newest" ? [["", shown]] : byEra(shown)).map(([era, list], i) => (
         <section key={era || "all"} className="space-y-2 pt-1" aria-label={era || "Sets"} data-tour={i === 0 ? "dex-sets" : undefined}>

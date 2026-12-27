@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/input";
 import { matchCard } from "./collection";
 import { CardTile, GrowingGrid } from "./Collection";
-import { EmptyBinderIcon } from "./icons";
+import { EmptyState } from "./EmptyState";
 
 const newest = (list) => [...list].sort((a, b) => (b.added || 0) - (a.added || 0));
 
@@ -83,21 +83,21 @@ export function CollectionPicker({ kind, title, note, cards, wishes = [], alread
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
           {!total && (
-            <Empty title="No cards yet" text="Cards you add to your collection show up here." data="empty">
+            <EmptyState search={false} title="No cards yet" text="Cards you add to your collection show up here." data="picker-empty" className="min-h-full">
               {onFind && (
                 <>
                   <Button className="h-11 font-bold" disabled={!online} onClick={onFind}>
                     <Search /> Find a card
                   </Button>
-                  {!online && <p className="text-xs text-muted-foreground">Find card needs internet.</p>}
+                  {!online && <p className="w-full text-xs text-muted-foreground">Find card needs internet.</p>}
                 </>
               )}
-            </Empty>
+            </EmptyState>
           )}
           {total > 0 && !found && (
-            <Empty search title={`No card matches “${q.trim()}”`} text="Try a name, set or number." data="no-match">
+            <EmptyState title={`No card matches “${q.trim()}”`} text="Try a name, set or number." data="picker-no-match" className="min-h-full">
               <Button variant="outline" className="h-11 font-bold" onClick={() => setQ("")}>Clear search</Button>
-            </Empty>
+            </EmptyState>
           )}
           {allIn && found > 0 && (
             <p className="mb-2 rounded-lg bg-muted px-3 py-2 text-center text-sm font-semibold text-muted-foreground" data-picker-all-in>
@@ -121,14 +121,3 @@ export function CollectionPicker({ kind, title, note, cards, wishes = [], alread
   );
 }
 
-// An empty state: the empty binder (or with a magnifying glass for no match), a title, a line and a button
-function Empty({ search, title, text, data, children }) {
-  return (
-    <div className="flex min-h-full flex-col items-center justify-center gap-1 px-6 py-10 text-center" data-picker-empty={data}>
-      <EmptyBinderIcon search={search} className="mb-3 w-32" />
-      <p className="text-base font-bold break-words">{title}</p>
-      <p className="text-sm text-muted-foreground">{text}</p>
-      {children && <div className="mt-3 flex flex-col items-center gap-1">{children}</div>}
-    </div>
-  );
-}

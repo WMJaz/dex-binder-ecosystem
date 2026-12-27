@@ -9,7 +9,8 @@ import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import { ScanTip } from "./ScanTip";
 import { codeFirst, withCode } from "./setcodes";
-import { CardTile, GrowingGrid, StickyStrip } from "./Collection";
+import { CardTile, ClearButtons, GrowingGrid, StickyStrip } from "./Collection";
+import { EmptyState } from "./EmptyState";
 import { Binder } from "./LoadingScreen";
 import { FinderMenuIcon } from "./menuIcons";
 import { TYPES as TYPE_COLORS } from "./SortFilter";
@@ -607,7 +608,15 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
               <Button variant="secondary" className="h-10 font-bold" onClick={() => setTries((n) => n + 1)}>Try again</Button>
             </Card>
           )}
-          {res.state === "ok" && !res.list.length && <p className="text-sm text-muted-foreground">No cards match. Try fewer filters.</p>}
+          {res.state === "ok" && !res.list.length && (
+            <EmptyState
+              title={f.name.trim() ? `No card matches “${f.name.trim()}”` : "No cards match these filters"}
+              text={count > 0 ? (f.name.trim() ? "with these filters. Try fewer filters." : "Try fewer filters or a name.") : "Try another name, or check the spelling."}
+              data="finder"
+            >
+              <ClearButtons query={f.name.trim()} filtered={count > 0} onClearSearch={() => set({ name: "" })} onClearFilters={() => set({ ...EMPTY, name: f.name })} />
+            </EmptyState>
+          )}
           {res.list.length > 0 && res.state !== "idle" && (
             <GrowingGrid items={res.list} resetKey={sig}>
               {(r) => <CardTile key={r.key} card={{ ...r, set: codeFirst(listsHere.setNames[r.setId] || r.setId, r.lang, r.setId), qty: 0, fav: favs.has(r.key) }} owned={owned.has(r.key)} wish={wished.has(r.key)} onClick={() => open(r)} />}
