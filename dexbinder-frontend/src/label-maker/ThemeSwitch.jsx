@@ -142,8 +142,8 @@ export function applyTheme(dark, delay = THEME_DELAY) {
   if (reduced()) return set(), requestAnimationFrame(() => requestAnimationFrame(done));
   applyTheme.t = setTimeout(() => {
     if (!document.startViewTransition) return set(), requestAnimationFrame(() => requestAnimationFrame(done));
-    // The page's picture is placed on Android Chrome's "snapshot" area, which is taller than the screen and starts under
-    // the address bar, so the circle is given in shares of that area (%), not px. A % radius counts against
+    // The circle is given in shares (%) of the page's picture, not px: on Android Chrome px on these pictures came out
+    // about 1/devicePixelRatio the size (off the switch, too small, then a jump). A % radius counts against
     // hypot(width, height) / √2; a little extra makes sure the last corner is covered before it ends.
     const [x, y] = origin();
     const w = innerWidth;
@@ -153,7 +153,7 @@ export function applyTheme(dark, delay = THEME_DELAY) {
     const at = `${((x / w) * 100).toFixed(2)}% ${((y / h) * 100).toFixed(2)}%`;
     // Bars that stick to the top while scrolling ([data-vt]: the shared page's binder card, the app's header) get their
     // own layer: in the page's picture Android Chrome drew them under the address bar (their top row went missing
-    // until the change ended). Their own layer is placed by where they really are; the same circle, in their own px.
+    // until the change ended). Their own layer is placed by where they really are; the same circle, in their own %.
     // Only a bar nothing covers (in the app the side menu lies over the header: a layer of its own would draw it on top).
     const bars = [...document.querySelectorAll("[data-vt]")]
       .map((el) => [el, el.getBoundingClientRect()])
@@ -171,9 +171,10 @@ export function applyTheme(dark, delay = THEME_DELAY) {
       .then(() => {
         grow("::view-transition-new(root)", [`circle(0% at ${at})`, `circle(${r.toFixed(2)}% at ${at})`]);
         for (const [el, b] of bars) {
-          const name = el.dataset.vt;
-          const c = `${(x - b.left).toFixed(1)}px ${(y - b.top).toFixed(1)}px`;
-          grow(`::view-transition-new(vt-${name})`, [`circle(0px at ${c})`, `circle(${(far + 4).toFixed(1)}px at ${c})`]);
+          // in shares of the bar's own box too: px came out about 1/devicePixelRatio the size on the phone
+          const c = `${(((x - b.left) / b.width) * 100).toFixed(2)}% ${(((y - b.top) / b.height) * 100).toFixed(2)}%`;
+          const rb = ((far + 4) / (Math.hypot(b.width, b.height) / Math.SQRT2)) * 100;
+          grow(`::view-transition-new(vt-${el.dataset.vt})`, [`circle(0% at ${c})`, `circle(${rb.toFixed(2)}% at ${c})`]);
         }
       })
       .catch(() => {}); // skipped (a second change came first): the colors are already right
