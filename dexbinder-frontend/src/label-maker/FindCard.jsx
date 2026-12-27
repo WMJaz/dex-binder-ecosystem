@@ -251,6 +251,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const changeLang = (next) => {
     if (next === lang) return setScan(false);
     setScan(false);
+    setEmpty(null);
     setLang(next);
     setCheckNote("");
     setSet("");
@@ -267,6 +268,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const openScan = () => {
     if (scan) return;
     setScan(true);
+    setEmpty(null);
     setHits([]);
     setChosen(null);
     setPick(null);
