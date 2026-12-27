@@ -429,9 +429,20 @@ export function FixLink({ card, current, defaultUrl, modified, onCancel, onSave,
   const [value, setValue] = useState("");
   const [msg, setMsg] = useState("");
   const [step, setStep] = useState(""); // "saved" | "rewind" | "reset": the animation playing
-  const timers = useRef([]);
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  const later = (ms, f) => timers.current.push(setTimeout(f, quick() ? 0 : ms));
+  // what waits for the animation to finish; closing the window first still saves (or resets) at once
+  const pending = useRef(new Map());
+  useEffect(
+    () => () => {
+      const waiting = pending.current;
+      waiting.forEach((f, t) => (clearTimeout(t), f()));
+      waiting.clear();
+    },
+    []
+  );
+  const later = (ms, f) => {
+    const t = setTimeout(() => (pending.current.delete(t), f()), quick() ? 0 : ms);
+    pending.current.set(t, f);
+  };
   const busy = Boolean(step);
   const save = () => {
     if (busy) return;
