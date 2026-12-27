@@ -182,6 +182,13 @@ input[type="search"]::-webkit-search-cancel-button {
    animated from ThemeSwitch.jsx); the old picture stays still underneath */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 ::view-transition-new(root) { z-index: 2; }
+/* the bars stuck to the top get their own layer while the theme changes (applyTheme), revealed by the same circle */
+.theme-switching [data-vt-on="shared-panel"] { view-transition-name: vt-shared-panel; }
+.theme-switching [data-vt-on="app-header"] { view-transition-name: vt-app-header; }
+::view-transition-group(vt-shared-panel), ::view-transition-group(vt-app-header),
+::view-transition-old(vt-shared-panel), ::view-transition-new(vt-shared-panel),
+::view-transition-old(vt-app-header), ::view-transition-new(vt-app-header) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(vt-shared-panel), ::view-transition-new(vt-app-header) { z-index: 2; }
 .theme-switching, .theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
 
 @media (prefers-reduced-motion: reduce) {

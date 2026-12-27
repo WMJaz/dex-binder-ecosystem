@@ -365,7 +365,7 @@ export function SharedView() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-3 p-3 pt-0 pb-0">
       {/* The binder's card, the search and Sort and filter: one panel that stays at the top while you scroll */}
-      <div className={cn("sticky top-0 z-10 -mx-3 px-3 pt-3 pb-2 transition-shadow", stuck ? "bg-background shadow-md" : "bg-background")} data-shared-panel>
+      <div className={cn("sticky top-0 z-10 -mx-3 px-3 pt-3 pb-2 transition-shadow", stuck ? "bg-background shadow-md" : "bg-background")} data-shared-panel data-vt="shared-panel">
         <Card className="gap-1.5 px-4 py-3">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1 rounded-full bg-foreground px-2 py-0.5 text-[11px] font-bold text-background">

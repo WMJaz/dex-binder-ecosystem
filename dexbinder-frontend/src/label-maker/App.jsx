@@ -899,7 +899,7 @@ export default function App() {
     {/* While the phone menu is open, the page behind it can't be reached */}
     <div className={cn("min-h-dvh lg:pl-64", bare ? "pb-[max(1rem,env(safe-area-inset-bottom))]" : "pb-24")} inert={menuOpen || undefined}>
       {wide && <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r bg-card">{nav}</aside>}
-      <header ref={header} className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
+      <header ref={header} className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur" data-vt="app-header">
         <StatusBar online={online} update={update} saveError={saveError} onInfo={() => setOfflineInfo(true)} onBackup={() => setBackupOpen(true)} />
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2.5">
           {!wide && (

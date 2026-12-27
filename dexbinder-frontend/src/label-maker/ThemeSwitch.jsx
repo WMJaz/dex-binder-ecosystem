@@ -124,7 +124,10 @@ export function applyTheme(dark, delay = THEME_DELAY) {
   // While the theme changes, the page's own little color fades are off (.theme-switching in theme.css): under the circle
   // the new page is live, and ~100 elements fading their colors made the phone redraw them every frame of the circle.
   const root = document.documentElement;
-  const done = () => root.classList.remove("theme-switching");
+  const done = () => {
+    root.classList.remove("theme-switching");
+    for (const el of document.querySelectorAll("[data-vt-on]")) delete el.dataset.vtOn;
+  };
   const set = () => {
     root.classList.add("theme-switching");
     document.documentElement.classList.toggle("dark", dark);
@@ -139,22 +142,40 @@ export function applyTheme(dark, delay = THEME_DELAY) {
   if (reduced()) return set(), requestAnimationFrame(() => requestAnimationFrame(done));
   applyTheme.t = setTimeout(() => {
     if (!document.startViewTransition) return set(), requestAnimationFrame(() => requestAnimationFrame(done));
-    // In shares of the screen, not px: on Android Chrome the new page's picture is sized in device pixels, so px put the
-    // circle off the switch and too small (it stopped short and the page then jumped). A % radius counts against
+    // The page's picture is placed on Android Chrome's "snapshot" area, which is taller than the screen and starts under
+    // the address bar, so the circle is given in shares of that area (%), not px. A % radius counts against
     // hypot(width, height) / √2; a little extra makes sure the last corner is covered before it ends.
     const [x, y] = origin();
     const w = innerWidth;
     const h = innerHeight;
-    const r = (Math.hypot(Math.max(x, w - x), Math.max(y, h - y)) / (Math.hypot(w, h) / Math.SQRT2)) * 100 + 2; // to the farthest corner
+    const far = Math.hypot(Math.max(x, w - x), Math.max(y, h - y)); // to the farthest corner
+    const r = (far / (Math.hypot(w, h) / Math.SQRT2)) * 100 + 2;
     const at = `${((x / w) * 100).toFixed(2)}% ${((y / h) * 100).toFixed(2)}%`;
+    // Bars that stick to the top while scrolling ([data-vt]: the shared page's binder card, the app's header) get their
+    // own layer: in the page's picture Android Chrome drew them under the address bar (their top row went missing
+    // until the change ended). Their own layer is placed by where they really are; the same circle, in their own px.
+    // Only a bar nothing covers (in the app the side menu lies over the header: a layer of its own would draw it on top).
+    const bars = [...document.querySelectorAll("[data-vt]")]
+      .map((el) => [el, el.getBoundingClientRect()])
+      .filter(([el, b]) => {
+        if (!b.width || b.bottom <= 0 || b.top >= h) return false;
+        const hit = document.elementFromPoint(b.left + b.width / 2, Math.max(1, b.top) + Math.min(b.height, h) / 2);
+        return hit && el.contains(hit);
+      });
+    for (const [el] of bars) el.dataset.vtOn = el.dataset.vt;
+    root.classList.add("theme-switching"); // before the old picture is taken: the bars' layers exist on both sides
+    const grow = (pseudo, keyframes) =>
+      root.animate({ clipPath: keyframes }, { duration: REVEAL_MS, easing: "cubic-bezier(0.4, 0, 0.2, 1)", pseudoElement: pseudo });
     const reveal = document.startViewTransition(set);
     reveal.ready
-      .then(() =>
-        document.documentElement.animate(
-          { clipPath: [`circle(0% at ${at})`, `circle(${r.toFixed(2)}% at ${at})`] },
-          { duration: REVEAL_MS, easing: "cubic-bezier(0.4, 0, 0.2, 1)", pseudoElement: "::view-transition-new(root)" },
-        ),
-      )
+      .then(() => {
+        grow("::view-transition-new(root)", [`circle(0% at ${at})`, `circle(${r.toFixed(2)}% at ${at})`]);
+        for (const [el, b] of bars) {
+          const name = el.dataset.vt;
+          const c = `${(x - b.left).toFixed(1)}px ${(y - b.top).toFixed(1)}px`;
+          grow(`::view-transition-new(vt-${name})`, [`circle(0px at ${c})`, `circle(${(far + 4).toFixed(1)}px at ${c})`]);
+        }
+      })
       .catch(() => {}); // skipped (a second change came first): the colors are already right
     reveal.finished.finally(done);
   }, delay);

@@ -88,7 +88,9 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     charcoal sky with yellow stars; colors and simple shapes only. The switch moves first (translate and scale
     only); `applyTheme` changes the page after it (0.6 s): the new colors grow as a circle from the switch (View
     Transitions, `REVEAL_MS`); the page's own color fades are off meanwhile (`.theme-switching`), as
-    the new page under the circle is live; reduce motion: at once. Shiny (`SHINY`, 1 in 5 flips): a blue sun (shiny Espeon's eye) on green or a golden moon with
+    the new page under the circle is live. Bars stuck to the top (`data-vt`: the shared page's binder
+    card, the app header), when nothing covers them, get their own layer for the change (Android Chrome drew them under
+    the address bar in the page's picture when scrolled); reduce motion: at once. Shiny (`SHINY`, 1 in 5 flips): a blue sun (shiny Espeon's eye) on green or a golden moon with
     blue stars, a sparkle burst and a star mark beside the label; kept in `dexThemeShiny` until the next flip
   - Pick from My collection (`Picker.jsx`, `CollectionPicker`): one window for a binder's My collection button,
     Price Compare and a label's From My collection button. One list, no headings: Favorites first, then your cards
