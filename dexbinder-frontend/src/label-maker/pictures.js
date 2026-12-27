@@ -58,6 +58,28 @@ function tag(ctx, text, x, y, size, bg, fg, alignRight) {
   ctx.textBaseline = "alphabetic";
   return w;
 }
+// The card's print (Normal, Holo, Reverse, Stamped…; versions.js versionBadge), as a pill in the app's badge colors
+const TONES = { plain: ["#f5f5f4", "#292524"], holo: ["#ede9fe", "#4c1d95"], reverse: ["#e0f2fe", "#0c4a6e"], stamp: ["#fef3c7", "#78350f"], prize: ["#fee2e2", "#7f1d1d"] };
+function pillWidth(ctx, text, size, max) {
+  ctx.font = `800 ${size}px ${FONT}`;
+  return Math.min(max, ctx.measureText(text).width + size * 1.1);
+}
+function pill(ctx, print, x, y, size, max) {
+  const [bg, fg] = TONES[print.tone] || TONES.plain;
+  const w = pillWidth(ctx, print.text, size, max);
+  const h = size * 1.4;
+  round(ctx, x, y, w, h, h / 2);
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.strokeStyle = "rgba(42,20,20,.18)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = fg;
+  ctx.textBaseline = "middle";
+  ctx.fillText(fit(ctx, print.text, w - size * 1.1), x + size * 0.55, y + h / 2 + 1);
+  ctx.textBaseline = "alphabetic";
+  return w;
+}
 function placeholder(ctx, card, x, y, w, h, size) {
   ctx.fillStyle = "#f3e4e1";
   round(ctx, x, y, w, h, 12);
@@ -138,6 +160,10 @@ async function gridPage(info, cards, page, pages, per) {
       while (size > 14 && ctx.measureText(c.price).width + size * 0.7 > room) ctx.font = `800 ${(size -= 2)}px ${FONT}`;
       tag(ctx, c.price, x + 8, y + 8, size, GOLD, "#3a2a00");
     }
+    if (c.print) {
+      const size = Math.round(price * 0.72);
+      pill(ctx, c.print, x + 8, y + ch - 8 - size * 1.4, size, cw - 16);
+    }
     ctx.fillStyle = INK;
     ctx.font = `700 ${name}px ${FONT}`;
     ctx.fillText(fit(ctx, c.name, cw), x, y + ch + name * 1.25);
@@ -183,7 +209,12 @@ async function listPage(info, cards, page, pages) {
     const left = M + tw + 22;
     ctx.fillStyle = INK;
     ctx.font = `700 34px ${FONT}`;
-    ctx.fillText(fit(ctx, c.name, right - left), left, y + 50);
+    // the print sits right after the name (the name gives way first)
+    const pw = c.print ? pillWidth(ctx, c.print.text, 24, 260) : 0;
+    ctx.font = `700 34px ${FONT}`;
+    const nameText = fit(ctx, c.name, right - left - (pw ? pw + 14 : 0));
+    ctx.fillText(nameText, left, y + 50);
+    if (c.print) pill(ctx, c.print, left + ctx.measureText(nameText).width + 14, y + 22, 24, 260);
     ctx.fillStyle = MUTED;
     ctx.font = `600 26px ${FONT}`;
     ctx.fillText(fit(ctx, [c.number && `#${c.number}`, c.set].filter(Boolean).join(" · "), right - left), left, y + 88);
@@ -194,7 +225,8 @@ async function listPage(info, cards, page, pages) {
   return canvas;
 }
 
-// info: { name, trainer, sale, total, contact, count, date }; cards: [{ name, number, set, img, price ("$450" | ""), qty }]
+// info: { name, trainer, sale, total, contact, count, date }
+// cards: [{ name, number, set, img, price ("$450" | ""), qty, print ({ text, tone } | null: version not set) }]
 // Returns one JPEG per page. onPage(done, of) reports progress.
 export async function makePictures(info, cards, { style = "grid", per = 20 } = {}, onPage) {
   await document.fonts?.ready;

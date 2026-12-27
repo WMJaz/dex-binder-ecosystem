@@ -12,6 +12,8 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     freezes a binder, sort and filter (card type, Pokémon type, language, rarity, 2+ copies), and sharing.
     The price boxes' `SaveButton` (`ForSale.jsx`): a greyed check while nothing changed, Save (or Remove for an
     emptied saved price) once it has, and a check that draws itself (`.save-check` in `theme.css`) after saving
+  - Share as pictures (`pictures.js`): each card's print as a pill in the app's badge colors (`versionBadge`), at the
+    bottom of the card on the Cards pictures and beside the name on the Price list; none when the version isn't set
   - Favorites and Wishlist (`collection.js`: `fav` on a card, the `wish` list): two fixed binders after All
     collection, which can't be renamed or deleted. Favorite (★, the card window's button) puts a card you have first
     in every binder that holds it, whatever the sort. The Wishlist (♡) holds cards you don't have, with the version

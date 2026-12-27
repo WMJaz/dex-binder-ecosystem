@@ -15,11 +15,17 @@ import { hideSplash } from "./LoadingScreen";
 import { loadTrainer } from "./Trainer";
 import { readShare, shareLink } from "./share";
 import { makePictures, pageCount } from "./pictures";
+import { versionBadge } from "./versions";
 import { SHINY, ThemeSwitch, fadeTheme } from "./ThemeSwitch";
 import { BINDER, FilterChips, SortFilterButton, SortFilterSheet, binderFilters, filterCards, rarityOf, sortCards } from "./SortFilter";
 
 const QR_MAX = 1200; // longer links make a QR code too dense to scan off a phone screen
 const OPTS = "dexShare"; // the share choices, remembered: { prices, copies, contact }
+// The print tag on the pictures; none when the version isn't set
+const printOf = (version) => {
+  const b = versionBadge(version || "");
+  return b.tone === "unset" ? null : b;
+};
 function loadOpts() {
   try {
     const o = JSON.parse(localStorage.getItem(OPTS) || "{}") || {};
@@ -174,6 +180,7 @@ function Pictures({ binder, cards, opts, set }) {
         set: c.set,
         img: c.img,
         qty: opts.copies ? c.qty : 1,
+        print: printOf(c.version),
         price: sale && typeof binder.prices?.[c.id] === "number" ? formatPrice(binder.prices[c.id], binder.currency) : "",
       }));
       const blobs = await makePictures(info, list, opts, (n, of) => setBusy(`Making pictures… ${n} of ${of}`));
