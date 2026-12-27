@@ -9,7 +9,8 @@ export const RELEASES = [
       "Price Compare now has \u201cWrong card? Fix it\u201d too, under the PriceCharting page and in a card's window. It opens the same panel as the card window and saves right away",
       "A fixed page is remembered for that card and version, so Find card opens it next time",
       "The Fix it panel shows the page in use, tagged Default or \u270e Modified. Save works like the price Save, with a check that draws itself",
-      "\u21ba Use default page undoes a fix: the arrow winds back, and your copies of that card in My Collection and Price Compare go back to the default page too. Labels you already made stay as they are"],
+      "\u21ba Use default page undoes a fix: the arrow winds back, and your copies of that card in My Collection and Price Compare go back to the default page too. Labels you already made stay as they are",
+      "When our card data has no TCGplayer or Cardmarket price for a card yet (new cards and promos), the tab says so clearly, with a See it on TCGplayer or See it on Cardmarket button"],
   },
   {
     version: "1.11.9",

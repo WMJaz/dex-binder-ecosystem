@@ -281,7 +281,23 @@ export function MarketPrices({ site, card, online = true }) {
         Prices need internet. Cards whose prices you opened before still show them offline.
       </p>
     );
-  else if (!all && !own) body = <p className="text-sm text-muted-foreground">{s.name} has no price for this card yet.{card.lang === "ja" ? " Japanese cards often have none." : ""}</p>;
+  else if (!all && !own)
+    // the card data (TCGdex) has no price from this shop yet: say so, not that the shop doesn't sell it (V 1.11.10)
+    body = (
+      <div className="flex flex-col items-start gap-2 rounded-lg border bg-muted/60 p-4 text-sm" data-no-price={site}>
+        <p className="font-bold">No price from {s.name} in our card data yet</p>
+        <p className="text-muted-foreground">
+          {card.lang === "ja"
+            ? `Japanese cards often have none here. ${s.name} may still sell it.`
+            : `New cards and promos can take a while to get their price here. ${s.name} may already sell it.`}
+        </p>
+        <Button asChild variant="outline" className="mt-1 h-10 font-bold text-primary">
+          <a href={s.url(card, data)} target="_blank" rel="noreferrer">
+            See it on {s.name} <ExternalLink />
+          </a>
+        </Button>
+      </div>
+    );
   else if (card.version) {
     // your version first; then every version's prices, for comparing (not when they are the same ones)
     const prices = (d) => (site === "tcg" ? <TCGplayerPrices data={d} /> : <CardmarketPrices data={d} />);
