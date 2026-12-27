@@ -88,29 +88,53 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 
 /* ---- The side menu's day and night switch (ThemeSwitch.jsx). Colors only: a lilac day sky with a violet sun, a
-   charcoal night sky with a red moon and yellow stars */
+   charcoal night sky with a red moon and yellow stars; shiny (1 in 5 flips): a green sun on mint, a golden moon with
+   blue stars */
 .dn-switch {
+  --dn-sky: linear-gradient(135deg, #e3c4ef, #cda6e6);
+  --dn-edge: #b88bd6;
+  --dn-spark: #d63a3a;
+  --dn-sun: radial-gradient(circle at 35% 32%, #9b6be0, #5b2fa0 72%);
+  --dn-halo: rgba(91, 47, 160, 0.2);
+  --dn-glow: rgba(155, 107, 224, 0.8);
+  --dn-moon: radial-gradient(circle at 35% 32%, #ff5a5f, #c4161c 72%);
+  --dn-mhalo: rgba(196, 22, 28, 0.25);
+  --dn-mglow: #e0262b;
+  --dn-star: #f2c230;
   position: relative;
   flex: none;
   width: 52px;
   height: 26px;
   margin: 4px 6px 4px 0;
   border-radius: 999px;
-  overflow: hidden;
-  box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px #b88bd6;
+  box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px var(--dn-edge);
   transition: box-shadow 0.7s;
 }
-.dn-switch.dn-on { box-shadow: 0 0 0 1.5px #2a2730, 0 0 0 2.5px #f2c230; }
+.dn-switch.dn-on { --dn-edge: #f2c230; box-shadow: 0 0 0 1.5px #2a2730, 0 0 0 2.5px var(--dn-edge); }
+.dn-switch.dn-shiny {
+  --dn-sky: linear-gradient(135deg, #c9f2c4, #8fdc85);
+  --dn-edge: #4fbf45;
+  --dn-spark: #7a52c7;
+  --dn-sun: radial-gradient(circle at 35% 32%, #7fe86f, #2e9a24 72%);
+  --dn-halo: rgba(46, 154, 36, 0.22);
+  --dn-glow: rgba(127, 232, 111, 0.8);
+  --dn-moon: radial-gradient(circle at 35% 32%, #ffe680, #e0a400 72%);
+  --dn-mhalo: rgba(224, 164, 0, 0.3);
+  --dn-mglow: #ffd23f;
+  --dn-star: #3fb6f2;
+}
+.dn-switch.dn-shiny.dn-on { --dn-edge: #3fb6f2; }
+.dn-clip { position: absolute; inset: 0; border-radius: 999px; overflow: hidden; }
 .dn-day, .dn-night { position: absolute; inset: 0; transition: opacity 0.7s; }
-.dn-day { background: linear-gradient(135deg, #e3c4ef, #cda6e6); }
+.dn-day { background: var(--dn-sky); }
 .dn-night { background: linear-gradient(135deg, #23212b, #14131a); opacity: 0; }
 .dn-on .dn-night { opacity: 1; }
 .dn-cloud { position: absolute; border-radius: 999px; background: #fff; transition: translate 0.7s, opacity 0.5s; }
 .dn-on .dn-cloud { translate: 22px 0; opacity: 0; }
-.dn-spark { position: absolute; line-height: 1; transform-origin: center; transition: opacity 0.5s, transform 0.6s cubic-bezier(0.3, 1.6, 0.5, 1); }
-.dn-spark-day { color: #d63a3a; }
+.dn-spark { position: absolute; line-height: 1; transform-origin: center; transition: opacity 0.5s, transform 0.6s cubic-bezier(0.3, 1.6, 0.5, 1), color 0.5s; }
+.dn-spark-day { color: var(--dn-spark); }
 .dn-on .dn-spark-day { opacity: 0; transform: scale(0.2); }
-.dn-spark-night { color: #f2c230; opacity: 0; transform: scale(0.2); transition-delay: 0.3s; }
+.dn-spark-night { color: var(--dn-star); opacity: 0; transform: scale(0.2); transition-delay: 0.3s; }
 .dn-on .dn-spark-night { opacity: 1; transform: none; }
 .dn-knob {
   position: absolute;
@@ -119,15 +143,11 @@ input[type="search"]::-webkit-search-cancel-button {
   width: 20px;
   height: 20px;
   border-radius: 999px;
-  background: radial-gradient(circle at 35% 32%, #9b6be0, #5b2fa0 72%);
-  box-shadow: 0 0 0 2px rgba(91, 47, 160, 0.2), 0 0 6px rgba(155, 107, 224, 0.8);
+  background: var(--dn-sun);
+  box-shadow: 0 0 0 2px var(--dn-halo), 0 0 6px var(--dn-glow);
   transition: left 0.6s cubic-bezier(0.65, 0, 0.35, 1), background 0.6s, box-shadow 0.6s;
 }
-.dn-on .dn-knob {
-  left: 29px;
-  background: radial-gradient(circle at 35% 32%, #ff5a5f, #c4161c 72%);
-  box-shadow: 0 0 0 2px rgba(196, 22, 28, 0.25), 0 0 7px #e0262b;
-}
+.dn-on .dn-knob { left: 29px; background: var(--dn-moon); box-shadow: 0 0 0 2px var(--dn-mhalo), 0 0 7px var(--dn-mglow); }
 .dn-knob.dn-go { animation: dn-stretch 0.6s cubic-bezier(0.65, 0, 0.35, 1); }
 @keyframes dn-stretch { 45% { width: 28px; } }
 .dn-cover {
@@ -142,6 +162,18 @@ input[type="search"]::-webkit-search-cancel-button {
   transition: transform 0.6s cubic-bezier(0.65, 0, 0.35, 1);
 }
 .dn-on .dn-cover { transform: scale(1); }
+/* the shiny sparkle, centred on the sun or moon */
+.dn-fx { position: absolute; top: 13px; left: 13px; width: 0; height: 0; pointer-events: none; transition: left 0.6s cubic-bezier(0.65, 0, 0.35, 1); }
+.dn-on .dn-fx { left: 39px; }
+.dn-fx svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.dn-flash, .dn-ray, .dn-bit { opacity: 0; }
+.dn-burst .dn-flash { animation: dn-flash 0.5s ease-out 0.45s; }
+.dn-burst .dn-ray { animation: dn-ray 0.7s ease-out 0.5s; }
+.dn-burst .dn-bit { animation: dn-bit 1s cubic-bezier(0.2, 0.8, 0.3, 1) var(--d, 0.5s); }
+@keyframes dn-flash { 0% { opacity: 0; transform: scale(0.3); } 40% { opacity: 0.95; } 100% { opacity: 0; transform: scale(1.6); } }
+@keyframes dn-ray { 0% { opacity: 0; transform: rotate(var(--a)) scaleX(0.1); } 35% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) scaleX(1); } }
+@keyframes dn-bit { 0% { opacity: 0; transform: translate(0, 0) scale(0.2) rotate(0); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1) rotate(var(--r, 90deg)); } }
+.dn-flash, .dn-ray { transform-origin: 0 0; transform-box: view-box; }
 
 /* Switching the theme: everything fades between light and dark for a moment (fadeTheme), the switch keeps its own motion */
 .theme-fade, .theme-fade *:not(.dn-switch, .dn-switch *) {
@@ -150,4 +182,5 @@ input[type="search"]::-webkit-search-cancel-button {
 
 @media (prefers-reduced-motion: reduce) {
   .dn-switch, .dn-switch * { transition: none !important; animation: none !important; }
+  .dn-fx { display: none; }
 }

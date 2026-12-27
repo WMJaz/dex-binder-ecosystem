@@ -13,7 +13,7 @@ import MyDex from "./MyDex";
 import Preview from "./Preview";
 import { CardSheet, SearchBar, StickyStrip } from "./Collection";
 import { CollectionPicker } from "./Picker";
-import { fadeTheme } from "./ThemeSwitch";
+import { SHINY, fadeTheme } from "./ThemeSwitch";
 import Finder from "./Finder";
 import ComparePage from "./Compare";
 import { MAX as COMPARE_MAX, fromDetails, inList, loadCompare, saveCompare } from "./compare";
@@ -193,6 +193,15 @@ export default function App() {
     saveTrainer(name);
   };
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
+  // the Dark mode switch landed shiny (kept until the next flip); shinyBurst plays its sparkle
+  const [shiny, setShiny] = useState(() => {
+    try {
+      return localStorage.getItem("dexThemeShiny") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [shinyBurst, setShinyBurst] = useState(0);
   const wide = useWide();
   const online = useOnline();
   const [typesTry, setTypesTry] = useState(0); // the card-type fill-in (below) goes on after a round that found nothing
@@ -337,6 +346,13 @@ export default function App() {
 
   const toggleTheme = () => {
     fadeTheme(); // the whole app fades between the two (ThemeSwitch.jsx)
+    const lucky = Math.random() < SHINY; // 1 in 5 flips land shiny (only the switch's colors)
+    setShiny(lucky);
+    if (lucky) setShinyBurst((n) => n + 1);
+    try {
+      if (lucky) localStorage.setItem("dexThemeShiny", "1");
+      else localStorage.removeItem("dexThemeShiny");
+    } catch {}
     document.documentElement.classList.toggle("dark", !dark);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", !dark ? "#1a1012" : "#fff7f5"); // the browser bar matches the page
     try {
@@ -863,6 +879,8 @@ export default function App() {
       counts={{ labels: items.length, dex: cardCount, binder: collection.binders.length + 1, compare: compare.length || "" }}
       remind={remind}
       dark={dark}
+      shiny={shiny}
+      shinyBurst={shinyBurst}
       onGo={go}
       onBackup={() => setBackupOpen(true)}
       onTheme={toggleTheme}
@@ -1257,6 +1275,8 @@ export default function App() {
           counts={{ labels: items.length, dex: cardCount, binder: collection.binders.length + 1, compare: compare.length || "" }}
           remind={remind}
           dark={dark}
+          shiny={shiny}
+          shinyBurst={shinyBurst}
           onGo={(p) => {
             go(p);
             setMenuOpen(false);

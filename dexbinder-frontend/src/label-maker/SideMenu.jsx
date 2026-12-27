@@ -8,10 +8,10 @@ import { cn } from "cn";
 import { TrainerFooter } from "./Trainer";
 import { useBackLayer } from "./back";
 import { BackupMenuIcon, BinderMenuIcon, CoinsMenuIcon, CompareMenuIcon, DexMenuIcon, FinderMenuIcon, InstallMenuIcon, MoonMenuIcon, NotesMenuIcon, OfflineMenuIcon, SlabMenuIcon } from "./menuIcons";
-import { ThemeSwitch } from "./ThemeSwitch";
+import { ShinyMark, ThemeSwitch } from "./ThemeSwitch";
 
 // The app's pages and settings. The same list is the sidebar on a computer and the slide-out menu on a phone.
-export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, onCurrency, onOffline, onReleases, onInstall, installed, trainer, onTrainer, onDebug }) {
+export function NavList({ page, counts, remind, dark, shiny, shinyBurst, onGo, onBackup, onTheme, onCurrency, onOffline, onReleases, onInstall, installed, trainer, onTrainer, onDebug }) {
   const { code } = useCurrency();
   const debug = useScanDebug();
   const item = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold transition-colors hover:bg-muted";
@@ -53,9 +53,13 @@ export function NavList({ page, counts, remind, dark, onGo, onBackup, onTheme, o
           <MoonMenuIcon className="size-6 shrink-0" />
           <span className="flex-1">
             Dark mode
-            <span className="block text-xs font-normal text-muted-foreground">{dark ? "On" : "Off"}</span>
+            {shiny && <ShinyMark />}
+            <span className="block text-xs font-normal text-muted-foreground">
+              {dark ? "On" : "Off"}
+              {shiny && <span className="sr-only">, shiny</span>}
+            </span>
           </span>
-          <ThemeSwitch dark={dark} />
+          <ThemeSwitch dark={dark} shiny={shiny} burst={shinyBurst} />
         </button>
         <button type="button" onClick={onCurrency} className={item} aria-label={`Currency: ${code || "Default"}`}>
           <CoinsMenuIcon className="size-6 shrink-0" />
