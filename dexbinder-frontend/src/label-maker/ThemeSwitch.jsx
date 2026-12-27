@@ -4,7 +4,7 @@ import { cn } from "cn";
 // The side menu's day and night switch (V 1.11.6): a lilac sky with a violet sun for light mode, a charcoal sky with a
 // red moon and yellow stars for dark mode. The sun stretches as it slides across and becomes the moon (a dark circle
 // covers part of it), clouds drift off and stars come out. Only colors and simple shapes: no characters.
-// Shiny (V 1.11.7): each flip has a 1 in 5 chance (SHINY) of landing in rare colors instead: a green sun on a mint sky,
+// Shiny (V 1.11.7): each flip has a 1 in 5 chance (SHINY) of landing in rare colors instead: a blue sun on a green sky,
 // or a golden moon with blue stars. A shiny flip bursts with light rays, gold stars and blue twinkles (kept small on
 // the right, where the menu's edge is). A shiny stays
 // shiny (kept in "dexThemeShiny") until the next flip. Only the switch changes; the app keeps its own colors.

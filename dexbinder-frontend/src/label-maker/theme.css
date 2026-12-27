@@ -88,7 +88,7 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 
 /* ---- The side menu's day and night switch (ThemeSwitch.jsx). Colors only: a lilac day sky with a violet sun, a
-   charcoal night sky with a red moon and yellow stars; shiny (1 in 5 flips): a green sun on mint, a golden moon with
+   charcoal night sky with a red moon and yellow stars; shiny (1 in 5 flips): a blue sun (shiny Espeon eye) on green with the red gem dots, a golden moon with
    blue stars */
 .dn-switch {
   --dn-sky: linear-gradient(135deg, #e3c4ef, #cda6e6);
@@ -114,10 +114,11 @@ input[type="search"]::-webkit-search-cancel-button {
 .dn-switch.dn-shiny {
   --dn-sky: linear-gradient(135deg, #c9f2c4, #8fdc85);
   --dn-edge: #4fbf45;
-  --dn-spark: #7a52c7;
-  --dn-sun: radial-gradient(circle at 35% 32%, #7fe86f, #2e9a24 72%);
-  --dn-halo: rgba(46, 154, 36, 0.22);
-  --dn-glow: rgba(127, 232, 111, 0.8);
+  /* shiny Espeon: green coat for the sky, blue eye for the sun, the same red gem for the dot */
+  --dn-spark: #d63a3a;
+  --dn-sun: radial-gradient(circle at 35% 32%, #8f9dff, #3a44b5 72%);
+  --dn-halo: rgba(58, 68, 181, 0.22);
+  --dn-glow: rgba(143, 157, 255, 0.8);
   --dn-moon: radial-gradient(circle at 35% 32%, #ffe680, #e0a400 72%);
   --dn-mhalo: rgba(224, 164, 0, 0.3);
   --dn-mglow: #ffd23f;

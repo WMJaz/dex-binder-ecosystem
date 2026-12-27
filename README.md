@@ -79,7 +79,7 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   - Dark mode switch (`ThemeSwitch.jsx`, styles in `theme.css`): the side menu's Dark mode row is a switch (role
     switch, the whole row). Its picture: a violet sun on a lilac sky that slides across and becomes a red moon on a
     charcoal sky with yellow stars; colors and simple shapes only. `fadeTheme` fades the whole app for 0.35 s while
-    switching; reduce motion turns both off. Shiny (`SHINY`, 1 in 5 flips): a green sun on mint or a golden moon with
+    switching; reduce motion turns both off. Shiny (`SHINY`, 1 in 5 flips): a blue sun (shiny Espeon's eye) on green or a golden moon with
     blue stars, a sparkle burst and a star mark beside the label; kept in `dexThemeShiny` until the next flip
   - Pick from My collection (`Picker.jsx`, `CollectionPicker`): one window for a binder's My collection button,
     Price Compare and a label's From My collection button. One list, no headings: Favorites first, then your cards
