@@ -26,10 +26,10 @@ export function ThemeSwitch({ dark, shiny, burst }) {
   useEffect(() => {
     if (firstBurst.current) return void (firstBurst.current = false); // a kept shiny doesn't burst on opening
     if (!burst) return;
-    setSparkle(false);
-    const go = requestAnimationFrame(() => setSparkle(true));
+    // the sparkle's pieces are remade for each burst (key below), so a shiny flip right after another still plays
+    setSparkle(true);
     const done = setTimeout(() => setSparkle(false), 1800);
-    return () => (cancelAnimationFrame(go), clearTimeout(done));
+    return () => clearTimeout(done);
   }, [burst]);
   return (
     <span className={cn("dn-switch", dark && "dn-on", shiny && "dn-shiny", sparkle && "dn-burst")} aria-hidden="true" data-theme-switch={dark ? "dark" : "light"} data-shiny={shiny ? "1" : undefined}>
@@ -47,7 +47,7 @@ export function ThemeSwitch({ dark, shiny, burst }) {
         </span>
       </span>
       {/* the shiny sparkle: rays, gold stars and blue twinkles out from the sun or moon */}
-      <span className="dn-fx">
+      <span className="dn-fx" key={burst || 0}>
         <svg width="1" height="1">
           <circle className="dn-flash" r="14" fill="#fffbe0" />
           <g stroke="#ffe680" strokeWidth="2" strokeLinecap="round">
