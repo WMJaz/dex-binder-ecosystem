@@ -96,7 +96,7 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     Price Compare and a label's From My collection button. One list, no headings: Favorites first, then your cards
     newest first, then your Wishlist; cards already there dimmed with a tag. Empty states use `EmptyState` (`EmptyState.jsx`) with
     `EmptyBinderIcon` (`icons.jsx`; also for every search that finds nothing: My Binder, My Dex, Advance Finder, Find
-    card, the scanner; the label Preview tab uses the slab icon): no cards (Find a card, `onFind`), no match (Clear search), and a line when all are already there. A binder takes Wishlist cards as wanted cards
+    card, the scanner, shared binders; the label Preview tab uses the slab icon): no cards (Find a card, `onFind`), no match (Clear search), and a line when all are already there. A binder takes Wishlist cards as wanted cards
     (`binder.wants`: wish ids, kept apart from `binder.cards`; `settleWants` in `collection.js`, run on every change
     in `App.jsx`: a want answered by a card becomes that card in the binder, a wish taken off leaves the binder).
     Wanted cards show greyed at the end of the binder, uncounted, and in a shared link's Wanted section (`a`)

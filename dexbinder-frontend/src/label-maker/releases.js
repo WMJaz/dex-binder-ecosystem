@@ -11,7 +11,7 @@ export const RELEASES = [
       "Fixed: the Dark mode switch now slides smoothly. It moves first, then the new colors grow as a circle from the switch over the whole page",
       "On a shiny flip the sparkle plays first, then the circle",
       "Pick from My collection has proper empty states: an empty binder with a Find a card button when you have no cards, Clear search when nothing matches, and a note when every card is already there",
-      "Searches that find nothing now say so clearly, with a way out (Clear search, Clear filters, Search all my cards): My Binder, My Dex, Advance Finder and Find card. The label Preview tab has an Add label button when it's empty"],
+      "Searches that find nothing now say so clearly, with a way out (Clear search, Clear filters, Search all my cards): My Binder, My Dex, Advance Finder, Find card and shared binders. The label Preview tab has an Add label button when it's empty"],
   },
   {
     version: "1.11.8",

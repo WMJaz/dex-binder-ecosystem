@@ -9,13 +9,14 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
 import { cardDetails, loadCard } from "./cards";
 import { byNumber, cardFromLabel, formatPrice, matchCard } from "./collection";
-import { CardSheet, CardTile, GrowingGrid } from "./Collection";
+import { CardSheet, CardTile, ClearButtons, GrowingGrid } from "./Collection";
 import { qrSVG } from "./label";
 import { hideSplash } from "./LoadingScreen";
 import { loadTrainer } from "./Trainer";
 import { readShare, shareLink } from "./share";
 import { makePictures, pageCount } from "./pictures";
 import { versionBadge } from "./versions";
+import { EmptyState } from "./EmptyState";
 import { SHINY, SPARKLE_DELAY, THEME_DELAY, ThemeSwitch, applyTheme } from "./ThemeSwitch";
 import { useAlwaysShiny } from "./scandebug";
 import { BINDER, FilterChips, SortFilterButton, SortFilterSheet, binderFilters, filterCards, rarityOf, sortCards } from "./SortFilter";
@@ -412,7 +413,20 @@ export function SharedView() {
         <FilterChips page="binder" f={filters} onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))} />
       </div>
       {!online && <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">You're offline. The card pictures and details need internet.</p>}
-      {narrowed && !shown.length && !wantedShown.length && <p className="py-8 text-center text-sm text-muted-foreground">No cards match{query.trim() ? ` “${query.trim()}”` : ""}.</p>}
+      {narrowed && !shown.length && !wantedShown.length && (
+        <EmptyState
+          title={query.trim() ? `No card matches “${query.trim()}”` : "No cards match your filters"}
+          text={query.trim() && binderFilters(filters) ? "in this binder, with your filters on." : query.trim() ? "in this binder. Try a name, set or number." : "in this binder. Try fewer filters."}
+          data="shared"
+        >
+          <ClearButtons
+            query={query.trim()}
+            filtered={binderFilters(filters) > 0}
+            onClearSearch={() => setQuery("")}
+            onClearFilters={() => setFilters((f) => ({ ...BINDER, sort: f.sort }))}
+          />
+        </EmptyState>
+      )}
       <GrowingGrid items={shown} resetKey={`shared:${query}:${JSON.stringify(filters)}`}>
         {(c) => (
           <CardTile
