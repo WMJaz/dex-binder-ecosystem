@@ -34,9 +34,39 @@ export function setScanDebug(value) {
   notify();
 }
 export const useScanDebug = () => useSyncExternalStore(subscribe, () => on);
+
+// Debug mode's own switches (the Debug mode window), each kept in the browser; they only count while debug mode is on.
+// report: the scanner report shows (on unless turned off); shiny: the Dark mode switch is always shiny.
+const SETTINGS = { report: ["dexDebugReport", true], shiny: ["dexDebugShiny", false] };
+const settings = Object.fromEntries(
+  Object.entries(SETTINGS).map(([k, [key, dflt]]) => {
+    try {
+      const v = localStorage.getItem(key);
+      return [k, v === null ? dflt : v === "1"];
+    } catch {
+      return [k, dflt];
+    }
+  }),
+);
+export function setDebugSetting(name, value) {
+  settings[name] = Boolean(value);
+  try {
+    localStorage.setItem(SETTINGS[name][0], value ? "1" : "0");
+  } catch {
+    /* for this visit only */
+  }
+  if (name === "report" && !value) state = { list: [], at: 0 };
+  notify();
+}
+export const useDebugSetting = (name) => useSyncExternalStore(subscribe, () => settings[name]);
+const reporting = () => on && settings.report;
+// the scanner report shows: debug mode on and its Scanner report switch on
+export const useScanReportOn = () => useSyncExternalStore(subscribe, reporting);
+// the Dark mode switch is always shiny: debug mode on and its Always shiny switch on
+export const useAlwaysShiny = () => useSyncExternalStore(subscribe, () => on && settings.shiny);
 export const useScanReports = () => useSyncExternalStore(subscribe, () => state);
 export function publishReport(trace) {
-  if (!on || !trace) return;
+  if (!reporting() || !trace) return;
   trace.total = Math.round(performance.now() - trace.t0);
   const t = { ...trace };
   const same = t.group && state.list[0]?.group === t.group;
@@ -58,9 +88,9 @@ export function clearReport() {
   notify();
 }
 
-// A new trace for one scan; null when debug mode is off (every helper below accepts null and then does nothing)
+// A new trace for one scan; null when the report is off (every helper below accepts null and then does nothing)
 export function newTrace(kind) {
-  if (!on) return null;
+  if (!reporting()) return null;
   return { kind, at: new Date().toISOString(), t0: performance.now(), steps: [], images: {}, outline: null, quality: null, reads: {}, brought: [], candidates: [], decision: null, frames: [], notes: [] };
 }
 export const step = (tr, name) => tr && tr.steps.push([name, Math.round(performance.now() - tr.t0)]);

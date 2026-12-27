@@ -1,14 +1,16 @@
-// Debug mode (side menu › Debug mode, shown while debug mode is on: tap the version number five times). What debug
-// mode does (the scanner's report) and, view only, the status of every data list the app uses: docs/updates.json,
+// Debug mode (side menu › Debug mode, shown while debug mode is on: tap the version number five times). Its switches
+// (Scanner report; Always shiny for the Dark mode switch; scandebug.js) and, view only, the status of every data list the app uses: docs/updates.json,
 // written by Claude with tools/updates.mjs (the same as UPDATES.md on GitHub). Nothing here can change anything.
 // The weekly jobs' dates come from their own files, so they stay right between Claude's checks.
 import { useEffect, useState } from "react";
 import { Bug } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "cn";
+import { ShinyMark } from "./ThemeSwitch";
 import { version } from "./version.json";
-import { setScanDebug } from "./scandebug";
+import { setDebugSetting, setScanDebug, useDebugSetting } from "./scandebug";
 import { TabLoading } from "./LoadingScreen";
 
 const day = (iso) => {
@@ -48,6 +50,8 @@ function useUpdates(online) {
 
 export function DebugWindow({ online, onClose }) {
   const data = useUpdates(online);
+  const report = useDebugSetting("report");
+  const shiny = useDebugSetting("shiny");
   const build = document.querySelector('meta[name="dex-build"]')?.content;
   const off = () => {
     setScanDebug(false);
@@ -63,11 +67,24 @@ export function DebugWindow({ online, onClose }) {
           </DialogTitle>
         </div>
 
-        <section className="space-y-1 rounded-lg border p-3" aria-label="Scanner report" data-debug-scanner>
-          <h3 className="text-sm font-bold">Scanner report</h3>
-          <DialogDescription className="text-sm">
-            The scanner shows a report above its results in Find card and Advance Finder: what it saw, read and matched. Share it when a card scans wrong.
-          </DialogDescription>
+        <DialogDescription className="sr-only">Debug mode's switches and the status of the app's data lists.</DialogDescription>
+        <section className="divide-y rounded-lg border" aria-label="Debug switches" data-debug-switches>
+          <label className="flex items-start gap-3 p-3" data-debug-scanner>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-bold">Scanner report</span>
+              <span className="block text-sm text-muted-foreground">A report above the scan results in Find card and Advance Finder: what the scanner saw, read and matched. Share it when a card scans wrong.</span>
+            </span>
+            <Switch checked={report} onCheckedChange={(v) => setDebugSetting("report", v)} aria-label="Scanner report" className="mt-0.5" />
+          </label>
+          <label className="flex items-start gap-3 p-3" data-debug-shiny>
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-1 text-sm font-bold">
+                Always shiny <ShinyMark />
+              </span>
+              <span className="block text-sm text-muted-foreground">The Dark mode switch is always shiny, with the sparkle on every flip. Only while debug mode is on.</span>
+            </span>
+            <Switch checked={shiny} onCheckedChange={(v) => setDebugSetting("shiny", v)} aria-label="Always shiny" className="mt-0.5" />
+          </label>
         </section>
 
         <section className={cn("relative rounded-lg border p-3", online && !data && "min-h-[26rem] overflow-hidden")} aria-label="Updates" data-debug-updates>

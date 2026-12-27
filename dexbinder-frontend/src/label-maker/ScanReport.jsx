@@ -2,13 +2,13 @@ import { useState } from "react";
 import { Bug, ChevronDown, Share2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
-import { clearReport, shareReport, showReport, useScanDebug, useScanReports } from "./scandebug";
+import { clearReport, shareReport, showReport, useScanReportOn, useScanReports } from "./scandebug";
 import { version } from "./version.json";
 
 // The scanner debug report (scandebug.js), shown above the scan results in Find card and Advance Finder when debug
-// mode is on (tap the version in the side menu five times).
+// mode is on (tap the version in the side menu five times) and its Scanner report switch is on (the Debug mode window).
 export function ScanReport({ className }) {
-  const on = useScanDebug();
+  const on = useScanReportOn();
   const { list, at } = useScanReports();
   const tr = list[at] || null;
   const [saved, setSaved] = useState("");

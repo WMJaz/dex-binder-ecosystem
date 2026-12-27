@@ -66,9 +66,12 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     English name, cards waiting for TCGdex pictures) and writes both files; `log <item> "<text>"` adds a line after an
     update. When the owner says “check updates”, Claude runs the check, lists what's needed, does what they approve
     and logs it.
-  - Debug mode (`DebugWindow.jsx`, `SideMenu.jsx`): tap the version number in the side menu five times. The scanner
-    shows its report, the version line says Debug, and a Debug mode item appears under Install: what the scanner report
-    is, and the update status from `docs/updates.json`, view only (the weekly jobs' dates from their own files).
+  - Debug mode (`DebugWindow.jsx`, `SideMenu.jsx`): tap the version number in the side menu five times. The version
+    line says Debug, and a Debug mode item appears under Install with two switches (`scandebug.js`, kept in the browser,
+    counted only while debug mode is on): Scanner report (`dexDebugReport`, on unless turned off: the report above scan
+    results) and Always shiny (`dexDebugShiny`: the Dark mode switch is always shiny, sparkle on every flip; the real
+    roll is still kept), then the update status from `docs/updates.json`, view only (the weekly jobs' dates from their
+    own files).
   - Blurry previews (`previews.js`, `BlurPreview.jsx`): while a card picture loads, a soft picture of it shows in its
     place and the real one fades in over it (offline, a picture not kept yet keeps its preview). Each is a ThumbHash
     of about 21 bytes, made ahead of time for every card with a TCGdex picture (about 24,300, English and Japanese,

@@ -17,6 +17,7 @@ import { readShare, shareLink } from "./share";
 import { makePictures, pageCount } from "./pictures";
 import { versionBadge } from "./versions";
 import { SHINY, SPARKLE_DELAY, THEME_DELAY, ThemeSwitch, applyTheme } from "./ThemeSwitch";
+import { useAlwaysShiny } from "./scandebug";
 import { BINDER, FilterChips, SortFilterButton, SortFilterSheet, binderFilters, filterCards, rarityOf, sortCards } from "./SortFilter";
 
 const QR_MAX = 1200; // longer links make a QR code too dense to scan off a phone screen
@@ -275,17 +276,20 @@ export function SharedView() {
     }
   });
   const [shinyBurst, setShinyBurst] = useState(0);
+  const forceShiny = useAlwaysShiny();
+  const showShiny = shiny || forceShiny;
   const toggleTheme = () => {
-    const lucky = Math.random() < SHINY;
+    const lucky = Math.random() < SHINY; // 1 in 5 flips land shiny (only the switch's colors)
+    const shown = lucky || forceShiny; // debug mode's Always shiny: every flip shows it (the real roll is still kept)
     setShiny(lucky);
-    if (lucky) setShinyBurst((n) => n + 1);
+    if (shown) setShinyBurst((n) => n + 1);
     try {
       if (lucky) localStorage.setItem("dexThemeShiny", "1");
       else localStorage.removeItem("dexThemeShiny");
     } catch {
       /* not remembered */
     }
-    applyTheme(!dark, lucky ? SPARKLE_DELAY : THEME_DELAY); // the page follows once the switch has moved (ThemeSwitch.jsx)
+    applyTheme(!dark, shown ? SPARKLE_DELAY : THEME_DELAY); // the page follows once the switch has moved (ThemeSwitch.jsx)
     setDark(!dark);
   };
   useEffect(() => {
@@ -369,8 +373,8 @@ export function SharedView() {
             </span>
             <span className="flex items-center gap-2">
               {shared.sale && <span className="rounded bg-gold px-1.5 py-px text-[10px] font-extrabold tracking-wide text-[#3a2a00]">FOR SALE</span>}
-              <button type="button" role="switch" aria-checked={dark} aria-label={shiny ? "Dark mode, shiny" : "Dark mode"} title="Dark mode" onClick={toggleTheme} className="-my-2 -mr-1.5 flex items-center rounded-full py-1.5 pl-1.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" data-shared-theme>
-                <ThemeSwitch dark={dark} shiny={shiny} burst={shinyBurst} />
+              <button type="button" role="switch" aria-checked={dark} aria-label={showShiny ? "Dark mode, shiny" : "Dark mode"} title="Dark mode" onClick={toggleTheme} className="-my-2 -mr-1.5 flex items-center rounded-full py-1.5 pl-1.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" data-shared-theme>
+                <ThemeSwitch dark={dark} shiny={showShiny} burst={shinyBurst} />
               </button>
             </span>
           </div>

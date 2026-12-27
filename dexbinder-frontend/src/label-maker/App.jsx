@@ -14,6 +14,7 @@ import Preview from "./Preview";
 import { CardSheet, SearchBar, StickyStrip } from "./Collection";
 import { CollectionPicker } from "./Picker";
 import { SHINY, SPARKLE_DELAY, THEME_DELAY, applyTheme } from "./ThemeSwitch";
+import { useAlwaysShiny } from "./scandebug";
 import Finder from "./Finder";
 import ComparePage from "./Compare";
 import { MAX as COMPARE_MAX, fromDetails, inList, loadCompare, saveCompare } from "./compare";
@@ -202,6 +203,8 @@ export default function App() {
     }
   });
   const [shinyBurst, setShinyBurst] = useState(0);
+  const forceShiny = useAlwaysShiny();
+  const showShiny = shiny || forceShiny;
   const wide = useWide();
   const online = useOnline();
   const [typesTry, setTypesTry] = useState(0); // the card-type fill-in (below) goes on after a round that found nothing
@@ -346,13 +349,14 @@ export default function App() {
 
   const toggleTheme = () => {
     const lucky = Math.random() < SHINY; // 1 in 5 flips land shiny (only the switch's colors)
+    const shown = lucky || forceShiny; // debug mode's Always shiny: every flip shows it (the real roll is still kept)
     setShiny(lucky);
-    if (lucky) setShinyBurst((n) => n + 1);
+    if (shown) setShinyBurst((n) => n + 1);
     try {
       if (lucky) localStorage.setItem("dexThemeShiny", "1");
       else localStorage.removeItem("dexThemeShiny");
     } catch {}
-    applyTheme(!dark, lucky ? SPARKLE_DELAY : THEME_DELAY); // the page follows once the switch has moved (ThemeSwitch.jsx)
+    applyTheme(!dark, shown ? SPARKLE_DELAY : THEME_DELAY); // the page follows once the switch has moved (ThemeSwitch.jsx)
     setDark(!dark);
   };
 
@@ -874,7 +878,7 @@ export default function App() {
       counts={{ labels: items.length, dex: cardCount, binder: collection.binders.length + 1, compare: compare.length || "" }}
       remind={remind}
       dark={dark}
-      shiny={shiny}
+      shiny={showShiny}
       shinyBurst={shinyBurst}
       onGo={go}
       onBackup={() => setBackupOpen(true)}
@@ -1270,7 +1274,7 @@ export default function App() {
           counts={{ labels: items.length, dex: cardCount, binder: collection.binders.length + 1, compare: compare.length || "" }}
           remind={remind}
           dark={dark}
-          shiny={shiny}
+          shiny={showShiny}
           shinyBurst={shinyBurst}
           onGo={(p) => {
             go(p);
