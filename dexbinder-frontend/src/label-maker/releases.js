@@ -7,7 +7,8 @@ export const RELEASES = [
     title: "Shiny Dark mode switch",
     notes: ["Each flip of the Dark mode switch has a 1 in 5 chance of landing shiny: a green sun on a mint sky, or a golden moon with blue stars",
       "A shiny flip bursts with light rays, gold stars and blue twinkles, and a little star appears beside Dark mode",
-      "A shiny stays shiny until your next flip. Only the switch changes color; the app keeps its own colors"],
+      "A shiny stays shiny until your next flip. Only the switch changes color; the app keeps its own colors",
+      "Shared binder pages have the same day and night switch, shiny chance included"],
   },
   {
     version: "1.11.6",

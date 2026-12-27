@@ -1,6 +1,6 @@
 // Share a binder as a view-only link (share.js), and the page that link opens: the binder, read-only.
 import { useEffect, useMemo, useState } from "react";
-import { Check, Copy, Download, Eye, Images, Loader2, Lock, MessageCircle, Moon, Search, Share2, Sun } from "lucide-react";
+import { Check, Copy, Download, Eye, Images, Loader2, Lock, MessageCircle, Search, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -15,6 +15,7 @@ import { hideSplash } from "./LoadingScreen";
 import { loadTrainer } from "./Trainer";
 import { readShare, shareLink } from "./share";
 import { makePictures, pageCount } from "./pictures";
+import { SHINY, ThemeSwitch, fadeTheme } from "./ThemeSwitch";
 import { BINDER, FilterChips, SortFilterButton, SortFilterSheet, binderFilters, filterCards, rarityOf, sortCards } from "./SortFilter";
 
 const QR_MAX = 1200; // longer links make a QR code too dense to scan off a phone screen
@@ -258,7 +259,26 @@ export function SharedView() {
   const [sortOpen, setSortOpen] = useState(false);
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
   const stuck = useStuck();
+  // the same day and night switch as the side menu, shiny chance included (ThemeSwitch.jsx)
+  const [shiny, setShiny] = useState(() => {
+    try {
+      return localStorage.getItem("dexThemeShiny") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [shinyBurst, setShinyBurst] = useState(0);
   const toggleTheme = () => {
+    fadeTheme();
+    const lucky = Math.random() < SHINY;
+    setShiny(lucky);
+    if (lucky) setShinyBurst((n) => n + 1);
+    try {
+      if (lucky) localStorage.setItem("dexThemeShiny", "1");
+      else localStorage.removeItem("dexThemeShiny");
+    } catch {
+      /* not remembered */
+    }
     document.documentElement.classList.toggle("dark", !dark);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", !dark ? "#1a1012" : "#fff7f5");
     try {
@@ -349,9 +369,9 @@ export function SharedView() {
             </span>
             <span className="flex items-center gap-2">
               {shared.sale && <span className="rounded bg-gold px-1.5 py-px text-[10px] font-extrabold tracking-wide text-[#3a2a00]">FOR SALE</span>}
-              <Button variant="ghost" size="icon" className="-my-2 -mr-2 size-9 text-muted-foreground" onClick={toggleTheme} aria-label={dark ? "Light mode" : "Dark mode"} title={dark ? "Light mode" : "Dark mode"}>
-                {dark ? <Sun className="size-5" /> : <Moon className="size-5" />}
-              </Button>
+              <button type="button" role="switch" aria-checked={dark} aria-label={shiny ? "Dark mode, shiny" : "Dark mode"} title="Dark mode" onClick={toggleTheme} className="-my-2 -mr-1.5 flex items-center rounded-full py-1.5 pl-1.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" data-shared-theme>
+                <ThemeSwitch dark={dark} shiny={shiny} burst={shinyBurst} />
+              </button>
             </span>
           </div>
           <h1 className="text-xl leading-tight font-extrabold">{shared.name}</h1>
