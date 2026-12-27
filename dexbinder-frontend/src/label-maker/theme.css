@@ -185,3 +185,13 @@ input[type="search"]::-webkit-search-cancel-button {
   .dn-switch, .dn-switch * { transition: none !important; animation: none !important; }
   .dn-fx { display: none; }
 }
+
+/* The price boxes' save check (ForSale.jsx SaveButton): the circle, then the tick, draw themselves, with a small pop */
+.save-check circle { stroke-dasharray: 63; stroke-dashoffset: 63; animation: save-draw 0.45s ease-out forwards; }
+.save-check path { stroke-dasharray: 20; stroke-dashoffset: 20; animation: save-draw 0.3s ease-out 0.4s forwards; }
+.save-check { animation: save-pop 0.35s ease-out 0.65s; }
+@keyframes save-draw { to { stroke-dashoffset: 0; } }
+@keyframes save-pop { 50% { transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) {
+  .save-check, .save-check circle, .save-check path { animation: none; stroke-dashoffset: 0; }
+}

@@ -9,7 +9,9 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   GitHub Pages: My Binder, My Dex, the Slab Label Maker, card prices (PriceCharting, TCGplayer and Cardmarket,
   via TCGdex), backups and a Trainer name. Everything is saved only in the browser (localStorage), no server.
   - My Binder: binders of type Collection or For Sale (a price per card, only in that binder), a lock that
-    freezes a binder, sort and filter (card type, Pokémon type, language, rarity, 2+ copies), and sharing
+    freezes a binder, sort and filter (card type, Pokémon type, language, rarity, 2+ copies), and sharing.
+    The price boxes' `SaveButton` (`ForSale.jsx`): a greyed check while nothing changed, Save (or Remove for an
+    emptied saved price) once it has, and a check that draws itself (`.save-check` in `theme.css`) after saving
   - Favorites and Wishlist (`collection.js`: `fav` on a card, the `wish` list): two fixed binders after All
     collection, which can't be renamed or deleted. Favorite (★, the card window's button) puts a card you have first
     in every binder that holds it, whatever the sort. The Wishlist (♡) holds cards you don't have, with the version

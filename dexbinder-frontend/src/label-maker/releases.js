@@ -2,6 +2,15 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.11.8",
+    date: "2026-12-27",
+    title: "Friendlier price saving",
+    notes: ["In a For Sale binder, the price Save button shows a greyed check while nothing has changed, and turns into Save as soon as you type a new price",
+      "Tap Save and a check draws itself in the same spot, so you know the price is saved",
+      "Empty the box of a saved price and the button says Remove",
+      "Set prices works the same way: a greyed check when nothing changed, and a check before the list closes"],
+  },
+  {
     version: "1.11.7",
     date: "2026-12-27",
     title: "Shiny Dark mode switch",

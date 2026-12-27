@@ -2,7 +2,7 @@
 // (every card of the binder in one list). Prices belong to one binder only (collection.js).
 import { PreviewBehind } from "./BlurPreview";
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, Tag } from "lucide-react";
+import { BookOpen, Check, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -104,15 +104,59 @@ function CurrencySelect({ value, onChange, className }) {
   );
 }
 
+// The save button of the price boxes (V 1.11.8). mode: "save" (changes to save: red, says label), "idle" (nothing
+// changed: greyed out; a check when a price is already saved, else the label), "done" (just saved: green, a check
+// draws itself in the same spot). It keeps its width in every mode, so nothing moves.
+function SaveButton({ mode, label, savedLabel = "Saved", hasSaved, bad, className, onClick, type = "button" }) {
+  const done = mode === "done";
+  const idle = mode === "idle";
+  const showCheck = done || (idle && hasSaved);
+  return (
+    <Button
+      type={done || idle ? "button" : type}
+      disabled={idle || (mode === "save" && bad)}
+      aria-disabled={done || undefined}
+      aria-label={showCheck && !savedLabel.trim() ? "Saved" : undefined}
+      onClick={done ? undefined : onClick}
+      data-save-mode={mode}
+      className={cn("font-bold transition-colors duration-200", idle && "disabled:opacity-100 bg-muted text-muted-foreground", done && "bg-emerald-600 text-white hover:bg-emerald-600 dark:bg-emerald-500", className)}
+    >
+      {done ? (
+        <svg className="save-check size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M7.5 12.5l3 3 6-6.5" />
+        </svg>
+      ) : showCheck ? (
+        <Check className="size-5" strokeWidth={2.5} aria-hidden="true" />
+      ) : null}
+      {(done || showCheck) ? savedLabel.trim() && <span>{savedLabel}</span> : label}
+    </Button>
+  );
+}
+
+// Plays the "done" mode for a moment after a save
+function useJustSaved(ms = 1600) {
+  const [done, setDone] = useState(0);
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(() => setDone(0), ms);
+    return () => clearTimeout(t);
+  }, [done, ms]);
+  return [done > 0, () => setDone((n) => n + 1), () => setDone(0)];
+}
+
 // In the card window, when it was opened from a For Sale binder
 // locked: the binder is locked: the price is shown, not edited
 export function PriceBox({ card, binder, locked, onPrice, onCurrency }) {
   const saved = binder.prices?.[card.id];
   const [typed, setTyped] = useState(typeof saved === "number" ? String(saved) : "");
   const [note, setNote] = useState("");
+  const [justSaved, playSaved, stopSaved] = useJustSaved();
   const market = useMarket(card, true);
   const value = parsePrice(typed);
   const bad = Number.isNaN(value);
+  const savedValue = typeof saved === "number" ? saved : null;
+  const changed = bad || value !== savedValue;
   if (locked) {
     return (
       <div className="flex items-baseline justify-between gap-3 rounded-xl border-2 border-gold/70 bg-gold/10 p-3">
@@ -123,9 +167,10 @@ export function PriceBox({ card, binder, locked, onPrice, onCurrency }) {
   }
   const save = (e) => {
     e.preventDefault();
-    if (bad) return;
+    if (bad || !changed) return;
     onPrice(value);
     setNote(value === null ? "Price cleared." : `Saved: ${formatPrice(value, binder.currency)}`);
+    playSaved();
   };
   return (
     <form onSubmit={save} className="space-y-2 rounded-xl border-2 border-gold/70 bg-gold/10 p-3">
@@ -142,9 +187,17 @@ export function PriceBox({ card, binder, locked, onPrice, onCurrency }) {
           placeholder="No price yet"
           value={typed}
           aria-invalid={bad}
-          onChange={(e) => (setTyped(e.target.value), setNote(""))}
+          onChange={(e) => (setTyped(e.target.value), setNote(""), stopSaved())}
         />
-        <Button className="h-11 font-bold" disabled={bad}>Save</Button>
+        <SaveButton
+          type="submit"
+          mode={justSaved ? "done" : changed ? "save" : "idle"}
+          label={changed && value === null ? "Remove" : "Save"}
+          savedLabel=" "
+          hasSaved={savedValue !== null}
+          bad={bad}
+          className="h-11 w-[5.5rem] shrink-0"
+        />
       </div>
       {bad ? (
         <p className="text-xs text-destructive" role="alert">Use numbers only, like 450 or 12.50.</p>
@@ -155,7 +208,7 @@ export function PriceBox({ card, binder, locked, onPrice, onCurrency }) {
         </p>
       )}
       {typeof saved === "number" && !note && (
-        <button type="button" className="text-xs font-semibold text-destructive hover:underline" onClick={() => (setTyped(""), onPrice(null), setNote("Price cleared."))}>
+        <button type="button" className="text-xs font-semibold text-destructive hover:underline" onClick={() => (setTyped(""), onPrice(null), setNote("Price cleared."), playSaved())}>
           Clear the price
         </button>
       )}
@@ -206,14 +259,24 @@ function PriceRow({ card, typed, bad, currency, onType }) {
 export function SetPrices({ binder, cards, onSave, onCurrency, onClose }) {
   const [typed, setTyped] = useState(() => Object.fromEntries(cards.map((c) => [c.id, typeof binder.prices?.[c.id] === "number" ? String(binder.prices[c.id]) : ""])));
   const [tried, setTried] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
   const values = Object.fromEntries(cards.map((c) => [c.id, parsePrice(typed[c.id])]));
   const bad = cards.filter((c) => Number.isNaN(values[c.id]));
   const priced = cards.filter((c) => typeof values[c.id] === "number" && !Number.isNaN(values[c.id])).length;
+  const savedOf = (c) => (typeof binder.prices?.[c.id] === "number" ? binder.prices[c.id] : null);
+  const changed = cards.some((c) => values[c.id] !== savedOf(c));
+  const anySaved = cards.some((c) => savedOf(c) !== null);
+  // after saving, the check draws itself, then the list closes
+  useEffect(() => {
+    if (!justSaved) return;
+    const t = setTimeout(onClose, 900);
+    return () => clearTimeout(t);
+  }, [justSaved, onClose]);
   const done = () => {
     setTried(true);
-    if (bad.length) return;
+    if (bad.length || !changed) return;
     onSave(values);
-    onClose();
+    setJustSaved(true);
   };
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -243,8 +306,8 @@ export function SetPrices({ binder, cards, onSave, onCurrency, onClose }) {
             </p>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" className="h-12" onClick={onClose}>Cancel</Button>
-            <Button className="h-12 font-bold" onClick={done}>Save prices</Button>
+            <Button variant="outline" className="h-12" onClick={onClose}>{changed && !justSaved ? "Cancel" : "Close"}</Button>
+            <SaveButton mode={justSaved ? "done" : changed ? "save" : "idle"} label="Save prices" hasSaved={anySaved} className="h-12" onClick={done} />
           </div>
         </div>
       </DialogContent>
