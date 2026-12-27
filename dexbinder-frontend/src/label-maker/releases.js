@@ -5,7 +5,7 @@ export const RELEASES = [
     version: "1.11.10",
     date: "2026-12-27",
     title: "One way to fix a PriceCharting page",
-    notes: ["Find card no longer has a \u201cWrong page? Paste the card's link\u201d box. A wrong page is fixed where the card lives: the label's own PriceCharting link box, or \u201cWrong card? Fix it\u201d in the card window",
+    notes: ["Find card's \u201cWrong page? Paste the card's link\u201d box is replaced by \u201cWrong card? Fix it\u201d under the PriceCharting page, the same as in the card window. It saves right away, and the card you add or the label you make gets the fixed page",
       "Price Compare now has \u201cWrong card? Fix it\u201d too, under the PriceCharting page and in a card's window. It opens the same panel as the card window and saves right away",
       "A fixed page is remembered for that card and version, so Find card opens it next time"],
   },

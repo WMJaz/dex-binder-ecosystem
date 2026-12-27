@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookmarkPlus, Camera, ChevronLeft, CircleCheck, Eye, Heart, Loader2, RefreshCw, Search, Sparkles, X, ZoomIn } from "lucide-react";
+import { BookmarkPlus, Camera, ChevronLeft, CircleCheck, ExternalLink, Eye, Heart, Loader2, RefreshCw, Search, Sparkles, X, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -21,7 +21,8 @@ import { VersionChips } from "./VersionPicker";
 import { commonVersion, versionName, versionsOf } from "./versions";
 import { Preview, usePreview, useSlow } from "./BlurPreview";
 import Lightbox from "./Lightbox";
-import { chartingFix, versionLink } from "./pricecharting";
+import { chartingFix, chartingSearch, setChartingFix, versionLink } from "./pricecharting";
+import { FixLink } from "./Collection";
 import WhereToFind, { TabRow } from "./WhereToFind";
 
 const OFFLINE = "The card search did not answer. Check your internet, or paste the link below.";
@@ -97,8 +98,8 @@ function CardPicture({ src }) {
 // Search TCGdex (free card list), check the card, then "Use this Card".
 // A picked card has tabs: Details (first) | PriceCharting | TCGplayer | Cardmarket. On a computer the details stay
 // on the left and the three price tabs are on the right. PriceCharting always loads in the background: a label's
-// QR code is always its PriceCharting page, whichever tab is on screen. A wrong page is fixed where the card lives
-// (V 1.11.9): the label's own link box, the card window's or Price Compare's "Wrong card? Fix it".
+// QR code is always its PriceCharting page, whichever tab is on screen. A wrong page: "Wrong card? Fix it" under it
+// (the card window's FixLink panel), saved at once for that card and version; the card added then gets it.
 // owned(details): how many of this card you have and in which binders, or null (shown on Details).
 // collect (from My Collection): the final button is "Add to My Collection" instead of "Use this Card".
 //   { add(details) -> the card entry (with qty), binder: the binder's name if you are inside one of yours }
@@ -118,6 +119,8 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const [checkNote, setCheckNote] = useState(""); // its answer when nothing new turned up
   const [told, setTold] = useState([]); // new sets closed or shown in this window
   const [hits, setHits] = useState([]);
+  const [fixing, setFixing] = useState(false); // "Wrong card? Fix it" open on the PriceCharting tab
+  const [, setFixed] = useState(0); // a fix was saved: pickUrl reads it again
   const [empty, setEmpty] = useState(null); // nothing found: { kind: "search", text, filtered } | { kind: "scan" }
   const [nameRead, setNameRead] = useState(""); // a not-sure scan's name read on the card: "See every Milotic card"
   const [addedSlots, setAddedSlots] = useState(() => new Set()); // several scanned cards: the tiles already added
@@ -356,9 +359,14 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const typedName = enName.trim();
   const version = pick ? (picked.id === pick.card.id ? picked.key : commonVersion(versionsOf(pick.card))) : "";
   // the page of the version picked: one fixed by hand for it, or the card's (PriceCharting has reverse holo pages)
-  const pickUrl = pick?.needsName ? (typedName ? japaneseURL(pick.card.set.id, typedName, num(pick.card.localId)) : "") : pick && (chartingFix(pick.card.id, version) || versionLink(pick.url, version));
+  // a page fixed by hand for this card and version comes first
+  const fixedUrl = pick ? chartingFix(pick.card.id, version) : "";
+  const pickUrl = fixedUrl || (pick?.needsName ? (typedName ? japaneseURL(pick.card.set.id, typedName, num(pick.card.localId)) : "") : pick && versionLink(pick.url, version));
   const preview = pickUrl;
   const viewing = Boolean(chosen); // the page is open below the results
+
+  // another card (or none): the fix panel closes
+  useEffect(() => setFixing(false), [chosen]);
 
   // a new address starts loading from the beginning, so the loading screen shows again
   useEffect(() => setLoadedUrl(null), [preview]);
@@ -728,7 +736,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
               )}
               {right === "price" && pick?.searchLink && preview && (
                 <p className="shrink-0 border-b bg-[var(--gold)]/20 px-3 py-2 text-xs text-foreground">
-                  New set: this is a PriceCharting search. Tap your card there, or paste its link below. The exact page comes once the set gets its English name.
+                  New set: this is a PriceCharting search. Find your card there, then use "Wrong card? Fix it" below to keep its page. The exact page comes once the set gets its English name.
                 </p>
               )}
               <div className={cn("relative min-h-40 flex-1 bg-white", right !== "price" && "hidden")}>
@@ -752,7 +760,37 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
                 ) : (
                   (!preview || loadedUrl !== preview) && <TabLoading />
                 )}
+                {fixing && pick && (
+                  <div className="absolute inset-0 flex overflow-y-auto bg-background" data-find-fix>
+                    <FixLink
+                      card={{ name: details?.name || pick.card.name, number: String(pick.card.localId), set: pick.setName }}
+                      onCancel={() => setFixing(false)}
+                      onSave={(url) => {
+                        setChartingFix(pick.card.id, url, version);
+                        setFixed((n) => n + 1);
+                        setFixing(false);
+                        setMessage("This card's PriceCharting page is fixed. It opens next time too.");
+                      }}
+                    />
+                  </div>
+                )}
               </div>
+              {/* as in the card window: Wrong card? Fix it | Open in browser */}
+              {right === "price" && pick && !fixing && (
+                <div className="flex min-h-10 shrink-0 items-center justify-between gap-3 border-t px-3" data-find-fixrow>
+                  <button type="button" onClick={() => setFixing(true)} className="py-2 text-sm font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                    {preview ? "Wrong card? Fix it" : "Add its PriceCharting page"}
+                  </button>
+                  <a
+                    href={preview || chartingSearch(details?.name || pick.card.name, String(pick.card.localId), pick.setName)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-1 py-2 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+                  >
+                    Open in browser <ExternalLink className="size-3.5" />
+                  </a>
+                </div>
+              )}
             </div>
           </div>
         )}
