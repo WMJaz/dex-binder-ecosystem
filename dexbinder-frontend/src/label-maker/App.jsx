@@ -1199,6 +1199,8 @@ export default function App() {
           cards={collection.cards}
           wishes={collection.wish || []}
           onClose={() => setPicking(false)}
+          onFind={() => (setPicking(false), setFinding2("find"))}
+          online={online}
           onAdd={(ids, wishIds) => {
             if (ids.length) putInBinder(intoBinder.id, ids);
             if (wishIds.length) setCollection((c) => setWants(c, intoBinder.id, wishIds));
@@ -1239,6 +1241,8 @@ export default function App() {
           cards={collection.cards}
           wishes={collection.wish || []}
           onClose={() => setPickId(null)}
+          onFind={() => (setFindId(pickId), setPickId(null))}
+          online={online}
           onPick={(c) => {
             change(pickId, labelFromCard({ qty: 1, ...c }));
             setPickId(null);

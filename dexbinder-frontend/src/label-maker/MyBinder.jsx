@@ -38,7 +38,7 @@ function Cover({ cards }) {
 
 // Pick cards to put in a binder (the My collection button in the bottom bar, App.jsx): cards you have, and Wishlist
 // cards, which go in as wanted cards (binder.wants). The shared window of Picker.jsx
-export function AddCards({ binder, cards, wishes = [], onAdd, onClose }) {
+export function AddCards({ binder, cards, wishes = [], onAdd, onClose, onFind, online }) {
   return (
     <CollectionPicker
       kind="binder"
@@ -49,6 +49,8 @@ export function AddCards({ binder, cards, wishes = [], onAdd, onClose }) {
       already={(c, wish) => ((wish ? binder.wants || [] : binder.cards).includes(c.id) ? "In this binder" : "")}
       onAdd={({ cards: got, wishes: wanted }) => onAdd(got.map((c) => c.id), wanted.map((w) => w.id))}
       onClose={onClose}
+      onFind={onFind}
+      online={online}
     />
   );
 }

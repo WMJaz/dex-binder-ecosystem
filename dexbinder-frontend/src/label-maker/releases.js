@@ -9,7 +9,8 @@ export const RELEASES = [
       "On the Cards pictures the print sits at the bottom of the card; on the Price list it sits beside the name",
       "Cards whose version isn't set show no print tag",
       "Fixed: the Dark mode switch now slides smoothly. It moves first, then the new colors grow as a circle from the switch over the whole page",
-      "On a shiny flip the sparkle plays first, then the circle"],
+      "On a shiny flip the sparkle plays first, then the circle",
+      "Pick from My collection has proper empty states: an empty binder with a Find a card button when you have no cards, Clear search when nothing matches, and a note when every card is already there"],
   },
   {
     version: "1.11.8",

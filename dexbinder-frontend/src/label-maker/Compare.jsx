@@ -229,6 +229,8 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
           cards={collection.cards}
           wishes={collection.wish || []}
           list={list}
+          online={online}
+          onFind={() => (setPicking(false), onFind("find"))}
           onClose={() => setPicking(false)}
           onAdd={(entries) => {
             onAddMany(entries);
@@ -268,7 +270,7 @@ function Thumb({ e, onShot, className = "h-14 w-10" }) {
 
 // ---- Cards from your collection (and your Wishlist), ticked like adding cards to a binder (up to the free spaces):
 // the shared window of Picker.jsx
-function PickCards({ cards, wishes, list, onAdd, onClose }) {
+function PickCards({ cards, wishes, list, online, onFind, onAdd, onClose }) {
   const free = MAX - list.length;
   return (
     <CollectionPicker
@@ -281,6 +283,8 @@ function PickCards({ cards, wishes, list, onAdd, onClose }) {
       already={(c) => (inList(list, fromCollection(c)) ? "In the list" : "")}
       onAdd={({ cards: got, wishes: wanted }) => onAdd([...got, ...wanted].map(fromCollection))}
       onClose={onClose}
+      onFind={onFind}
+      online={online}
     />
   );
 }

@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/input";
 import { matchCard } from "./collection";
 import { CardTile, GrowingGrid } from "./Collection";
+import { EmptyBinderIcon } from "./icons";
 
 const newest = (list) => [...list].sort((a, b) => (b.added || 0) - (a.added || 0));
 
@@ -17,7 +18,8 @@ const newest = (list) => [...list].sort((a, b) => (b.added || 0) - (a.added || 0
 // max: how many can be ticked at most (Price Compare's free spaces); one: a single tap picks (onPick(item, wish))
 // onAdd({ cards, wishes }): the ticked cards you have and the ticked wishes
 // kind: what it is for (data-picker on the window: binder, compare, label)
-export function CollectionPicker({ kind, title, note, cards, wishes = [], already = () => "", max = Infinity, one, onAdd, onPick, onClose }) {
+// onFind: opens Find card in its place (the empty collection's button); online: Find card needs internet
+export function CollectionPicker({ kind, title, note, cards, wishes = [], already = () => "", max = Infinity, one, onAdd, onPick, onClose, onFind, online = true }) {
   const [chosen, setChosen] = useState([]); // "c:<id>" or "w:<id>"
   const [q, setQ] = useState("");
   const match = (list) => newest(list).filter((c) => matchCard(c, q));
@@ -55,6 +57,9 @@ export function CollectionPicker({ kind, title, note, cards, wishes = [], alread
       </div>
     );
   };
+  // every card is already there (In this binder / In the list): nothing left to add, said once above the greyed tiles
+  const tags = total ? [...cards.map((c) => already(c, false)), ...wishes.map((w) => already(w, true))] : [];
+  const allIn = tags.length && tags.every(Boolean) ? (kind === "compare" ? "All your cards are already in the list." : "All your cards are already in this binder.") : "";
   // one list, no headings: Favorites first, then your other cards, then your Wishlist (greyed, with ♡)
   const items = [...favs.map((c) => ({ c })), ...rest.map((c) => ({ c })), ...wished.map((c) => ({ c, wish: true }))];
   return (
@@ -67,7 +72,7 @@ export function CollectionPicker({ kind, title, note, cards, wishes = [], alread
         <div className="shrink-0 space-y-2 p-3">
           <DialogTitle className="truncate pr-10 text-base font-extrabold">{title}</DialogTitle>
           <DialogDescription className="text-xs">
-            {!total ? "Your collection is empty." : typeof note === "function" ? note(chosen.length, full) : note}
+            {!total ? "Your collection is empty." : allIn ? "Nothing left to add." : typeof note === "function" ? note(chosen.length, full) : note}
           </DialogDescription>
           {total > 6 && (
             <div className="relative">
@@ -77,8 +82,28 @@ export function CollectionPicker({ kind, title, note, cards, wishes = [], alread
           )}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-          {!total && <p className="text-sm text-muted-foreground">Add cards to your collection first, or use Find card.</p>}
-          {total > 0 && !found && <p className="text-sm text-muted-foreground">No card matches “{q}”.</p>}
+          {!total && (
+            <Empty title="No cards yet" text="Cards you add to your collection show up here." data="empty">
+              {onFind && (
+                <>
+                  <Button className="h-11 font-bold" disabled={!online} onClick={onFind}>
+                    <Search /> Find a card
+                  </Button>
+                  {!online && <p className="text-xs text-muted-foreground">Find card needs internet.</p>}
+                </>
+              )}
+            </Empty>
+          )}
+          {total > 0 && !found && (
+            <Empty search title={`No card matches “${q.trim()}”`} text="Try a name, set or number." data="no-match">
+              <Button variant="outline" className="h-11 font-bold" onClick={() => setQ("")}>Clear search</Button>
+            </Empty>
+          )}
+          {allIn && found > 0 && (
+            <p className="mb-2 rounded-lg bg-muted px-3 py-2 text-center text-sm font-semibold text-muted-foreground" data-picker-all-in>
+              {allIn}
+            </p>
+          )}
           <GrowingGrid items={items} resetKey={q}>
             {({ c, wish }) => tile(c, wish)}
           </GrowingGrid>
@@ -93,5 +118,17 @@ export function CollectionPicker({ kind, title, note, cards, wishes = [], alread
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// An empty state: the empty binder (or with a magnifying glass for no match), a title, a line and a button
+function Empty({ search, title, text, data, children }) {
+  return (
+    <div className="flex min-h-full flex-col items-center justify-center gap-1 px-6 py-10 text-center" data-picker-empty={data}>
+      <EmptyBinderIcon search={search} className="mb-3 w-32" />
+      <p className="text-base font-bold break-words">{title}</p>
+      <p className="text-sm text-muted-foreground">{text}</p>
+      {children && <div className="mt-3 flex flex-col items-center gap-1">{children}</div>}
+    </div>
   );
 }
