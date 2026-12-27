@@ -134,13 +134,19 @@ export function applyTheme(dark, delay = THEME_DELAY) {
   if (reduced()) return set();
   applyTheme.t = setTimeout(() => {
     if (!document.startViewTransition) return set();
+    // In shares of the screen, not px: on Android Chrome the new page's picture is sized in device pixels, so px put the
+    // circle off the switch and too small (it stopped short and the page then jumped). A % radius counts against
+    // hypot(width, height) / √2; a little extra makes sure the last corner is covered before it ends.
     const [x, y] = origin();
-    const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)); // to the farthest corner
+    const w = innerWidth;
+    const h = innerHeight;
+    const r = (Math.hypot(Math.max(x, w - x), Math.max(y, h - y)) / (Math.hypot(w, h) / Math.SQRT2)) * 100 + 2; // to the farthest corner
+    const at = `${((x / w) * 100).toFixed(2)}% ${((y / h) * 100).toFixed(2)}%`;
     const reveal = document.startViewTransition(set);
     reveal.ready
       .then(() =>
         document.documentElement.animate(
-          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+          { clipPath: [`circle(0% at ${at})`, `circle(${r.toFixed(2)}% at ${at})`] },
           { duration: REVEAL_MS, easing: "cubic-bezier(0.4, 0, 0.2, 1)", pseudoElement: "::view-transition-new(root)" },
         ),
       )
