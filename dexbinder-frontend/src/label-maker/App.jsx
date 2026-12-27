@@ -13,7 +13,7 @@ import MyDex from "./MyDex";
 import Preview from "./Preview";
 import { CardSheet, SearchBar, StickyStrip } from "./Collection";
 import { CollectionPicker } from "./Picker";
-import { SHINY, applyTheme } from "./ThemeSwitch";
+import { SHINY, SPARKLE_DELAY, THEME_DELAY, applyTheme } from "./ThemeSwitch";
 import Finder from "./Finder";
 import ComparePage from "./Compare";
 import { MAX as COMPARE_MAX, fromDetails, inList, loadCompare, saveCompare } from "./compare";
@@ -352,7 +352,7 @@ export default function App() {
       if (lucky) localStorage.setItem("dexThemeShiny", "1");
       else localStorage.removeItem("dexThemeShiny");
     } catch {}
-    applyTheme(!dark); // the page follows once the switch has moved (ThemeSwitch.jsx)
+    applyTheme(!dark, lucky ? SPARKLE_DELAY : THEME_DELAY); // the page follows once the switch has moved (ThemeSwitch.jsx)
     setDark(!dark);
   };
 

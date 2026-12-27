@@ -16,7 +16,7 @@ import { loadTrainer } from "./Trainer";
 import { readShare, shareLink } from "./share";
 import { makePictures, pageCount } from "./pictures";
 import { versionBadge } from "./versions";
-import { SHINY, ThemeSwitch, applyTheme } from "./ThemeSwitch";
+import { SHINY, SPARKLE_DELAY, THEME_DELAY, ThemeSwitch, applyTheme } from "./ThemeSwitch";
 import { BINDER, FilterChips, SortFilterButton, SortFilterSheet, binderFilters, filterCards, rarityOf, sortCards } from "./SortFilter";
 
 const QR_MAX = 1200; // longer links make a QR code too dense to scan off a phone screen
@@ -285,7 +285,7 @@ export function SharedView() {
     } catch {
       /* not remembered */
     }
-    applyTheme(!dark); // the page follows once the switch has moved (ThemeSwitch.jsx)
+    applyTheme(!dark, lucky ? SPARKLE_DELAY : THEME_DELAY); // the page follows once the switch has moved (ThemeSwitch.jsx)
     setDark(!dark);
   };
   useEffect(() => {

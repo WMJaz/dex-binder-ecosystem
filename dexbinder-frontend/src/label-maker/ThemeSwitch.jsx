@@ -103,12 +103,24 @@ export function ShinyMark() {
 }
 
 // Switching the theme (V 1.11.9): the switch moves first, and the page changes once it has arrived (THEME_DELAY), so the
-// switch's motion and the page's repaint never share frames. The page change is one cross-fade of the whole screen
-// (the browser's View Transitions, done on the graphics chip) where the browser has it, else instant. A second tap before
-// then just changes the target. Reduce motion: the page changes at once, no cross-fade.
+// switch's motion and the page's repaint never share frames. The new colors then grow as a circle from the switch over
+// the whole screen (the browser's View Transitions: a picture of the new page revealed by a growing clip, done on the
+// graphics chip). On a shiny flip the page waits for the sparkle too (SPARKLE_DELAY): slide, sparkle, then the circle.
+// Browsers without it change at once. A second tap before then just changes the target. Reduce motion:
+// the page changes at once, no circle.
 export const THEME_DELAY = 600;
+export const SPARKLE_DELAY = 1500; // the sparkle (0.45 s to about 1.5 s) has faded by then
+export const REVEAL_MS = 550;
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-export function applyTheme(dark) {
+// The middle of the switch that's on screen (the side menu's or the shared page's); the top right corner if none is
+function origin() {
+  for (const el of document.querySelectorAll(".dn-switch")) {
+    const r = el.getBoundingClientRect();
+    if (r.width && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight) return [r.left + r.width / 2, r.top + r.height / 2];
+  }
+  return [innerWidth - 40, 40];
+}
+export function applyTheme(dark, delay = THEME_DELAY) {
   const set = () => {
     document.documentElement.classList.toggle("dark", dark);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#1a1012" : "#fff7f5"); // the browser bar matches the page
@@ -120,5 +132,18 @@ export function applyTheme(dark) {
   }
   clearTimeout(applyTheme.t);
   if (reduced()) return set();
-  applyTheme.t = setTimeout(() => (document.startViewTransition ? document.startViewTransition(set) : set()), THEME_DELAY);
+  applyTheme.t = setTimeout(() => {
+    if (!document.startViewTransition) return set();
+    const [x, y] = origin();
+    const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)); // to the farthest corner
+    const reveal = document.startViewTransition(set);
+    reveal.ready
+      .then(() =>
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+          { duration: REVEAL_MS, easing: "cubic-bezier(0.4, 0, 0.2, 1)", pseudoElement: "::view-transition-new(root)" },
+        ),
+      )
+      .catch(() => {}); // skipped (a second change came first): the colors are already right
+  }, delay);
 }
