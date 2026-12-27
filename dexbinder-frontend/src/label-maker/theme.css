@@ -146,11 +146,13 @@ input[type="search"]::-webkit-search-cancel-button {
   border-radius: 999px;
   background: var(--dn-sun);
   box-shadow: 0 0 0 2px var(--dn-halo), 0 0 6px var(--dn-glow);
-  transition: left 0.6s cubic-bezier(0.65, 0, 0.35, 1), background 0.6s, box-shadow 0.6s;
+  /* moved with translate and stretched with scale only, so the motion runs on the graphics chip, not layout */
+  will-change: translate, scale;
+  transition: translate 0.6s cubic-bezier(0.65, 0, 0.35, 1), background 0.6s, box-shadow 0.6s;
 }
-.dn-on .dn-knob { left: 29px; background: var(--dn-moon); box-shadow: 0 0 0 2px var(--dn-mhalo), 0 0 7px var(--dn-mglow); }
+.dn-on .dn-knob { translate: 26px 0; background: var(--dn-moon); box-shadow: 0 0 0 2px var(--dn-mhalo), 0 0 7px var(--dn-mglow); }
 .dn-knob.dn-go { animation: dn-stretch 0.6s cubic-bezier(0.65, 0, 0.35, 1); }
-@keyframes dn-stretch { 45% { width: 28px; } }
+@keyframes dn-stretch { 45% { scale: 1.35 1; } }
 .dn-cover {
   position: absolute;
   top: -4px;
@@ -164,8 +166,8 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 .dn-on .dn-cover { transform: scale(1); }
 /* the shiny sparkle, centred on the sun or moon */
-.dn-fx { position: absolute; top: 13px; left: 13px; width: 0; height: 0; pointer-events: none; transition: left 0.6s cubic-bezier(0.65, 0, 0.35, 1); }
-.dn-on .dn-fx { left: 39px; }
+.dn-fx { position: absolute; top: 13px; left: 13px; width: 0; height: 0; pointer-events: none; transition: translate 0.6s cubic-bezier(0.65, 0, 0.35, 1); }
+.dn-on .dn-fx { translate: 26px 0; }
 .dn-fx svg { position: absolute; left: 0; top: 0; overflow: visible; }
 .dn-flash, .dn-ray, .dn-bit { opacity: 0; }
 .dn-burst .dn-flash { animation: dn-flash 0.5s ease-out 0.45s; }
@@ -176,14 +178,13 @@ input[type="search"]::-webkit-search-cancel-button {
 @keyframes dn-bit { 0% { opacity: 0; transform: translate(0, 0) scale(0.2) rotate(0); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1) rotate(var(--r, 90deg)); } }
 .dn-flash, .dn-ray { transform-origin: 0 0; transform-box: view-box; }
 
-/* Switching the theme: everything fades between light and dark for a moment (fadeTheme), the switch keeps its own motion */
-.theme-fade, .theme-fade *:not(.dn-switch, .dn-switch *) {
-  transition: background-color 0.35s ease, color 0.35s ease, border-color 0.35s ease, fill 0.35s ease, stroke 0.35s ease !important;
-}
+/* Switching the theme (applyTheme): once the switch has moved, the whole screen cross-fades in one go */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.35s; animation-timing-function: ease; }
 
 @media (prefers-reduced-motion: reduce) {
   .dn-switch, .dn-switch * { transition: none !important; animation: none !important; }
   .dn-fx { display: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
 
 /* The price boxes' save check (ForSale.jsx SaveButton): the circle, then the tick, draw themselves, with a small pop */

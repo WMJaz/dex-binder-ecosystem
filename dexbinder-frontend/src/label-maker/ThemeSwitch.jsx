@@ -102,11 +102,23 @@ export function ShinyMark() {
   );
 }
 
-// Switching the theme: the whole app fades between light and dark for a moment (not on reduce motion)
-export function fadeTheme() {
-  if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const root = document.documentElement;
-  root.classList.add("theme-fade");
-  clearTimeout(fadeTheme.t);
-  fadeTheme.t = setTimeout(() => root.classList.remove("theme-fade"), 450);
+// Switching the theme (V 1.11.9): the switch moves first, and the page changes once it has arrived (THEME_DELAY), so the
+// switch's motion and the page's repaint never share frames. The page change is one cross-fade of the whole screen
+// (the browser's View Transitions, done on the graphics chip) where the browser has it, else instant. A second tap before
+// then just changes the target. Reduce motion: the page changes at once, no cross-fade.
+export const THEME_DELAY = 600;
+const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+export function applyTheme(dark) {
+  const set = () => {
+    document.documentElement.classList.toggle("dark", dark);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#1a1012" : "#fff7f5"); // the browser bar matches the page
+  };
+  try {
+    localStorage.setItem("slabTheme", dark ? "dark" : "light"); // remembered at once, even if the page closes before the change
+  } catch {
+    /* not remembered */
+  }
+  clearTimeout(applyTheme.t);
+  if (reduced()) return set();
+  applyTheme.t = setTimeout(() => (document.startViewTransition ? document.startViewTransition(set) : set()), THEME_DELAY);
 }

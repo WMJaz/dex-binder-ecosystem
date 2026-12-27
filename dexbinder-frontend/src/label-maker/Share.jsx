@@ -16,7 +16,7 @@ import { loadTrainer } from "./Trainer";
 import { readShare, shareLink } from "./share";
 import { makePictures, pageCount } from "./pictures";
 import { versionBadge } from "./versions";
-import { SHINY, ThemeSwitch, fadeTheme } from "./ThemeSwitch";
+import { SHINY, ThemeSwitch, applyTheme } from "./ThemeSwitch";
 import { BINDER, FilterChips, SortFilterButton, SortFilterSheet, binderFilters, filterCards, rarityOf, sortCards } from "./SortFilter";
 
 const QR_MAX = 1200; // longer links make a QR code too dense to scan off a phone screen
@@ -276,7 +276,6 @@ export function SharedView() {
   });
   const [shinyBurst, setShinyBurst] = useState(0);
   const toggleTheme = () => {
-    fadeTheme();
     const lucky = Math.random() < SHINY;
     setShiny(lucky);
     if (lucky) setShinyBurst((n) => n + 1);
@@ -286,13 +285,7 @@ export function SharedView() {
     } catch {
       /* not remembered */
     }
-    document.documentElement.classList.toggle("dark", !dark);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", !dark ? "#1a1012" : "#fff7f5");
-    try {
-      localStorage.setItem("slabTheme", !dark ? "dark" : "light");
-    } catch {
-      /* not remembered */
-    }
+    applyTheme(!dark); // the page follows once the switch has moved (ThemeSwitch.jsx)
     setDark(!dark);
   };
   useEffect(() => {

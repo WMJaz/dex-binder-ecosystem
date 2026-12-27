@@ -7,7 +7,8 @@ export const RELEASES = [
     title: "Print on shared pictures",
     notes: ["Share as pictures now shows each card's print: Normal, Holo, Reverse, stamps and Prize Pack, in the same colors as in the app",
       "On the Cards pictures the print sits at the bottom of the card; on the Price list it sits beside the name",
-      "Cards whose version isn't set show no print tag"],
+      "Cards whose version isn't set show no print tag",
+      "Fixed: the Dark mode switch now slides smoothly. It moves first, then the whole page fades to the new colors in one go"],
   },
   {
     version: "1.11.8",

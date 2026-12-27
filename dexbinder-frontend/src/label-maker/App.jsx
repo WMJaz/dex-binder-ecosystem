@@ -13,7 +13,7 @@ import MyDex from "./MyDex";
 import Preview from "./Preview";
 import { CardSheet, SearchBar, StickyStrip } from "./Collection";
 import { CollectionPicker } from "./Picker";
-import { SHINY, fadeTheme } from "./ThemeSwitch";
+import { SHINY, applyTheme } from "./ThemeSwitch";
 import Finder from "./Finder";
 import ComparePage from "./Compare";
 import { MAX as COMPARE_MAX, fromDetails, inList, loadCompare, saveCompare } from "./compare";
@@ -345,7 +345,6 @@ export default function App() {
   }, [width, height, mx, my]);
 
   const toggleTheme = () => {
-    fadeTheme(); // the whole app fades between the two (ThemeSwitch.jsx)
     const lucky = Math.random() < SHINY; // 1 in 5 flips land shiny (only the switch's colors)
     setShiny(lucky);
     if (lucky) setShinyBurst((n) => n + 1);
@@ -353,11 +352,7 @@ export default function App() {
       if (lucky) localStorage.setItem("dexThemeShiny", "1");
       else localStorage.removeItem("dexThemeShiny");
     } catch {}
-    document.documentElement.classList.toggle("dark", !dark);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", !dark ? "#1a1012" : "#fff7f5"); // the browser bar matches the page
-    try {
-      localStorage.setItem("slabTheme", !dark ? "dark" : "light");
-    } catch {}
+    applyTheme(!dark); // the page follows once the switch has moved (ThemeSwitch.jsx)
     setDark(!dark);
   };
 
