@@ -448,74 +448,80 @@ export function FixLink({ card, current, defaultUrl, modified, onCancel, onSave,
   };
   const isModified = step === "saved" || (modified && step !== "reset");
   const shown = step === "saved" ? cardLink(value).url : step === "reset" ? defaultUrl : current;
-  return (
-    <div className="m-auto w-full max-w-sm space-y-3 p-5 text-sm">
-      <p className="text-base font-extrabold">Show the right PriceCharting page</p>
-      {shown && (
-        <div className={cn("rounded-lg border bg-muted/60 px-3 py-2 transition-colors duration-300", isModified && "border-amber-600/50")} data-fix-now={isModified ? "modified" : "default"}>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground">Now showing</span>
-            <span
-              className={cn(
-                "rounded-full px-2 py-0.5 text-xs font-bold transition-colors duration-300",
-                isModified ? "bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200" : "bg-muted text-muted-foreground"
-              )}
-            >
-              {isModified ? "✎ Modified" : "Default"}
-            </span>
-          </div>
-          <p className="mt-1 font-mono text-xs break-all">{short(shown)}</p>
-          {isModified && defaultUrl && !samePage(shown, defaultUrl) && <p className="mt-1 font-mono text-xs break-all text-muted-foreground">Default: {short(defaultUrl)}</p>}
-        </div>
-      )}
-      <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
-        <li>Find your card on PriceCharting.</li>
-        <li>Open it, copy its link, and paste it here.</li>
-      </ol>
-      <Button asChild variant="secondary" className="h-11 w-full font-bold">
-        <a href={chartingSearch(card.name, card.number, card.set)} target="_blank" rel="noreferrer">
-          <Search /> Find it on PriceCharting
-        </a>
+  const resetButton = modified && onReset && step !== "saved" && (
+    <div className="mt-2 flex justify-end">
+      <Button
+        variant="outline"
+        size="sm"
+        className={cn("h-9 font-bold text-primary", step === "reset" && "bg-muted text-muted-foreground")}
+        onClick={reset}
+        aria-disabled={busy || undefined}
+        data-fix-reset={step || "ready"}
+      >
+        {step === "reset" ? (
+          <>
+            <Check /> Back to default
+          </>
+        ) : (
+          <>
+            <RotateCcw className={cn(step === "rewind" && "fix-rewind")} /> Use default page
+          </>
+        )}
       </Button>
-      <Field
-        label="The card's PriceCharting link"
-        type="url"
-        inputMode="url"
-        value={value}
-        onChange={(e) => (setValue(e.target.value), setMsg(""))}
-        placeholder="https://www.pricecharting.com/game/…"
-        error={msg}
-        disabled={busy}
-      />
-      <p className="text-xs text-muted-foreground">The app remembers it for this card.</p>
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="outline" className="h-11" onClick={onCancel} disabled={busy}>Cancel</Button>
-        <SaveButton mode={step === "saved" ? "done" : value.trim() ? "save" : "idle"} label="Save" savedLabel=" " className="h-11" onClick={save} />
-      </div>
-      {modified && onReset && step !== "saved" && (
-        <Button
-          variant="outline"
-          className={cn("h-11 w-full font-bold text-primary", step === "reset" && "bg-muted text-muted-foreground")}
-          onClick={reset}
-          aria-disabled={busy || undefined}
-          data-fix-reset={step || "ready"}
-        >
-          {step === "reset" ? (
-            <>
-              <Check /> Back to default
-            </>
-          ) : (
-            <>
-              <RotateCcw className={cn(step === "rewind" && "fix-rewind")} /> Use default page
-            </>
-          )}
+    </div>
+  );
+  // The panel scrolls when it's taller than the space it has (a phone's card window): it starts at the top then,
+  // and is centered only when it fits (auto margins in a scrolling column)
+  return (
+    <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto" data-fix-scroll>
+      <div className="mx-auto my-auto w-full max-w-sm space-y-3 p-5 text-sm">
+        <p className="text-base font-extrabold">Show the right PriceCharting page</p>
+        {shown && (
+          <div className={cn("rounded-lg border bg-muted/60 px-3 py-2 transition-colors duration-300", isModified && "border-amber-600/50")} data-fix-now={isModified ? "modified" : "default"}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-muted-foreground">Now showing</span>
+              <span
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-xs font-bold transition-colors duration-300",
+                  isModified ? "bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200" : "bg-muted text-muted-foreground"
+                )}
+              >
+                {isModified ? "✎ Modified" : "Default"}
+              </span>
+            </div>
+            <p className="mt-1 font-mono text-[11px] leading-snug break-all">{short(shown)}</p>
+            {isModified && defaultUrl && !samePage(shown, defaultUrl) && <p className="mt-1 font-mono text-[11px] leading-snug break-all text-muted-foreground">Default: {short(defaultUrl)}</p>}
+            {resetButton}
+          </div>
+        )}
+        <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
+          <li>Find your card on PriceCharting.</li>
+          <li>Open it, copy its link, and paste it here.</li>
+        </ol>
+        <Button asChild variant="secondary" className="h-11 w-full font-bold">
+          <a href={chartingSearch(card.name, card.number, card.set)} target="_blank" rel="noreferrer">
+            <Search /> Find it on PriceCharting
+          </a>
         </Button>
-      )}
+        <Field
+          label="The card's PriceCharting link"
+          type="url"
+          inputMode="url"
+          value={value}
+          onChange={(e) => (setValue(e.target.value), setMsg(""))}
+          placeholder="https://www.pricecharting.com/game/…"
+          error={msg}
+          disabled={busy}
+        />
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="outline" className="h-11" onClick={onCancel} disabled={busy}>Cancel</Button>
+          <SaveButton mode={step === "saved" ? "done" : value.trim() ? "save" : "idle"} label="Save" savedLabel=" " className="h-11" onClick={save} />
+        </div>
+      </div>
     </div>
   );
 }
 
-// onResetLink(cardId, version, url): "Use default page" in Wrong card? Fix it (App: forgets the fix, your copies follow)
 export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, online = true, missing, note, sale, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo, onLink, onResetLink, onVersion, onFav }) {
   const [confirm, setConfirm] = useState(false);
   // "Wrong card? Fix it": the right PriceCharting page, pasted by hand (kept for this card in this browser)

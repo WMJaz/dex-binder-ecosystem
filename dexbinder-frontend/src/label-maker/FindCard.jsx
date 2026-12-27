@@ -765,7 +765,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
                   (!preview || loadedUrl !== preview) && <TabLoading />
                 )}
                 {fixing && pick && (
-                  <div className="absolute inset-0 flex overflow-y-auto bg-background" data-find-fix>
+                  <div className="absolute inset-0 flex flex-col bg-background" data-find-fix>
                     <FixLink
                       card={{ name: details?.name || pick.card.name, number: String(pick.card.localId), set: pick.setName }}
                       current={preview}
