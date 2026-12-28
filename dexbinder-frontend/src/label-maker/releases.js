@@ -9,7 +9,7 @@ export const RELEASES = [
       "After you say yes, a message at the bottom lets you undo it. A bar shows how long you have; touching the message pauses it",
       "New messages tell you when something worked: a new binder, a new label, a copied link, your Trainer name, and a card added in Find card (shown at the top there, clear of the buttons)",
       "In a card's window, Binders has its own section, with its binders as tags. Tap Edit to pick binders in a panel that slides up from the bottom (All collection is always ticked)",
-      "Take out of a binder is now called Remove from (binder name). A card in a locked binder shows Remove from collection greyed out with a lock",
+      "Take out of a binder is now called Remove from (binder name). A card in a locked binder shows Remove from collection greyed out with a lock, and a short line under it saying which binder locks it",
       "Sort and filter, Advance Finder filters, the card version, currency, binder type and Share now slide up from the bottom too. Swipe down or tap outside to close. On a computer they open in the middle",
       "Removing an empty label doesn't ask, but can still be undone",
       "Messages can be tapped (Undo) and swiped away while a window or panel is open"],

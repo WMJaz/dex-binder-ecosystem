@@ -793,6 +793,11 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                 >
                   {locks.length ? <Lock /> : <Trash2 />} Remove from collection
                 </Button>
+                {locks.length > 0 && (
+                  <p className="-mt-2 text-center text-xs text-muted-foreground" data-locked-note>
+                    {lockedIn(locks)}
+                  </p>
+                )}
                 {confirm && (
                   <ConfirmDialog title={`Remove “${card.name}”?`} action="Remove" onClose={() => setConfirm(false)} onConfirm={() => (setConfirm(false), onRemove())}>
                     It also leaves every binder and My Dex{card.qty > 1 ? `, with all ${card.qty} copies` : ""}. You can undo it for a few seconds.
@@ -928,6 +933,10 @@ export function NameDialog({ title, initial = "", action, taken, onSave, onClose
     </Dialog>
   );
 }
+
+// Under a greyed-out Remove from collection: Locked in “A” / “A” and “B” / “A” and 2 more (one line)
+const lockedIn = (locks) =>
+  `Locked in “${locks[0].name}”${locks.length === 2 ? ` and “${locks[1].name}”` : locks.length > 2 ? ` and ${locks.length - 1} more` : ""}`;
 
 // The card's binders (V 1.12.0): which ones it's in, as chips, and ✎ Edit, which opens a drawer to tick binders
 // (Panel.jsx: a Dialog on wide screens). A tick puts it in or takes it out at once; locked binders can't change.
