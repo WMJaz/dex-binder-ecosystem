@@ -2,6 +2,15 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.12.3",
+    date: "2026-12-29",
+    title: "A scanner that fits the screen",
+    notes: ["Capture Now and Choose a photo now stay at the bottom of the scanner, always on screen, even on small phones. The camera shrinks to make room instead of pushing the buttons away",
+      "Choose a photo is the square button beside Capture Now",
+      "\u201cScanner ready\u201d is now a small Ready tag on the camera. The tip about wrong answers shows by itself the first time, then sits behind the Tips tag on the camera",
+      "Advance Finder\u2019s scan now opens in a panel that slides up from the bottom on a phone. Tap X or drag the bar at the top down to close it. The matches still show in Advance Finder"],
+  },
+  {
     version: "1.12.2",
     date: "2026-12-28",
     title: "Choice bars that all look and work the same",

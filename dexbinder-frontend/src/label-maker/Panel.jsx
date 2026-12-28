@@ -23,7 +23,8 @@ export function useWide() {
 // action: a small button beside the title (e.g. Reset)
 // side="right": on a wide screen it slides in from the right edge (full height) instead of opening as a window in the
 // middle (V 1.12.2: the two filter panels). Phones always get the drawer from the bottom.
-export function Panel({ open = true, onClose, title, description, hideDescription, children, footer, action, className, bodyClassName, data, snapPoints, side }) {
+// close: an X in the phone drawer's header too (the window and the side panel always have one)
+export function Panel({ open = true, onClose, title, description, hideDescription, children, footer, action, className, bodyClassName, data, snapPoints, side, close }) {
   const wide = useWide();
   const change = (o) => !o && onClose?.();
   if (wide && side === "right")
@@ -73,7 +74,18 @@ export function Panel({ open = true, onClose, title, description, hideDescriptio
         <DrawerHeader className="shrink-0 border-b pb-3 text-left group-data-[vaul-drawer-direction=bottom]/drawer-content:text-left md:text-left">
           <div className="flex items-center gap-3">
             <DrawerTitle className="text-base font-extrabold">{title}</DrawerTitle>
-            {action && <div className="ml-auto">{action}</div>}
+            {(action || close) && (
+              <div className="-my-1 ml-auto flex items-center gap-1">
+                {action}
+                {close && (
+                  <DrawerClose asChild>
+                    <Button variant="ghost" size="icon" className="-mr-2 size-9" aria-label="Close">
+                      <X />
+                    </Button>
+                  </DrawerClose>
+                )}
+              </div>
+            )}
           </div>
           <DrawerDescription className={cn("text-left", (hideDescription || !description) && "sr-only")}>{description || title}</DrawerDescription>
         </DrawerHeader>

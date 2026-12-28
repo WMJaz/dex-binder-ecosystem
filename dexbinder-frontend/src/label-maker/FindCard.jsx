@@ -604,7 +604,8 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
 
         {/* Nothing picked: a grid of cards. Picked: a strip, with the PriceCharting page below */}
         {scan && !hits.length && !chosen && (
-          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          // a column the scanner fills (its buttons stay at the bottom); it scrolls only if the screen is tiny
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
             {empty?.kind === "scan" ? (
               <EmptyState title="No card found" text="Hold the card flat inside the frame, in good light, then try again." data="scan">
                 <Button className="h-11 font-bold" onClick={scanAgain}>

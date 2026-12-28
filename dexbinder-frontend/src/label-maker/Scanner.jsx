@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, CheckCircle2, ImageUp, Loader2 } from "lucide-react";
+import { Camera, CheckCircle2, ImageUp, Info, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { ScanTip } from "./ScanTip";
@@ -51,6 +51,14 @@ export default function Scanner({ onResult, onCards }) {
   const [error, setError] = useState(null); // { text, detail }
   const [cameraNote, setCameraNote] = useState("");
   const [cameraOn, setCameraOn] = useState(false);
+  // the tip on wrong answers: shown by itself the first time the scanner opens, then behind the Tips tag
+  const [tips, setTips] = useState(() => {
+    try {
+      if (localStorage.getItem("dexScanTipSeen")) return false;
+      localStorage.setItem("dexScanTipSeen", "1");
+    } catch { /* private mode: show it */ }
+    return true;
+  });
   const [working, setWorking] = useState(false); // Scan or Choose a photo was pressed: both buttons wait until it is done
   const [photo, setPhoto] = useState(false); // a photo is being read: the camera is closed and a loading screen shows
   const [fit, setFit] = useState(null); // a chosen photo waiting on the Fit the card screen: { bitmap, quad, found, info, tr }
@@ -914,8 +922,8 @@ export default function Scanner({ onResult, onCards }) {
   const fileButton = (
     <>
       <input ref={fileInput} type="file" accept="image/*" multiple={Boolean(onCards)} className="hidden" onChange={chosenFile} />
-      <Button type="button" variant="ghost" className="h-10 font-bold text-primary hover:text-primary" disabled={working} onClick={() => fileInput.current.click()}>
-        <ImageUp /> Choose a photo
+      <Button type="button" variant="outline" className="size-14 shrink-0 text-primary hover:text-primary [&_svg:not([class*='size-'])]:size-6" disabled={working} onClick={() => fileInput.current.click()} aria-label="Choose a photo" title="Choose a photo">
+        <ImageUp />
       </Button>
     </>
   );
@@ -957,10 +965,9 @@ export default function Scanner({ onResult, onCards }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-sm flex-col gap-3">
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <CheckCircle2 className="size-4 text-green-600" /> Scanner ready ({scanner.current?.cards.toLocaleString()} cards). Works with English and Japanese cards.
-      </p>
+    // V 1.12.2: fills the space it is given (Find card, the Advance Finder drawer): the camera grows or shrinks, and
+    // Capture Now with Choose a photo stay pinned at the bottom, so nothing is pushed off the screen
+    <div className="mx-auto flex min-h-0 w-full max-w-sm flex-1 flex-col gap-2" data-scanner>
       {done ? (
         <Notice icon={<CheckCircle2 className="text-green-600" />} title={done.text} text="Ready for the next cards.">
           <Button type="button" className="h-[60px] w-full font-bold" onClick={() => setDone(null)}>
@@ -994,32 +1001,55 @@ export default function Scanner({ onResult, onCards }) {
           onCamera={backToCamera}
         />
       ) : photo ? (
-        <div className="relative h-[min(50dvh,30rem)] w-full overflow-hidden rounded-xl border">
+        <div className="relative min-h-48 w-full flex-1 overflow-hidden rounded-xl border">
           <TabLoading kind="card" label="Reading your photo" note="Finding the card and looking it up. This takes a few seconds." />
         </div>
       ) : (
         <>
-          <div className="relative h-[min(50dvh,30rem)] w-full overflow-hidden rounded-xl bg-black">
+          <div className="relative min-h-48 w-full flex-1 overflow-hidden rounded-xl bg-black">
             <video ref={video} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" />
             <canvas ref={overlay} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" />
-            {cameraNote && <p className="absolute inset-x-3 top-3 rounded-md bg-black/70 p-2 text-center text-xs text-white">{cameraNote}</p>}
+            {/* small tags on the camera: the scanner is ready, and the tips (shown by themselves the first time) */}
+            <div className="absolute inset-x-2 top-2 flex items-start justify-between gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[11px] font-semibold text-white" data-scan-ready title={`Scanner ready: ${scanner.current?.cards.toLocaleString()} cards, English and Japanese`}>
+                <CheckCircle2 className="size-3.5 text-green-400" /> Ready
+                <span className="sr-only">: {scanner.current?.cards.toLocaleString()} cards, English and Japanese</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setTips((t) => !t)}
+                aria-expanded={tips}
+                className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[11px] font-semibold text-white"
+                data-scan-tips
+              >
+                <Info className="size-3.5" /> Tips
+              </button>
+            </div>
+            {cameraNote && <p className="absolute inset-x-3 top-11 rounded-md bg-black/70 p-2 text-center text-xs text-white">{cameraNote}</p>}
+            {tips && (
+              <div className="absolute inset-x-2 bottom-2">
+                <ScanTip className="bg-amber-50 pr-9 shadow-md dark:bg-amber-950" />
+                <button type="button" onClick={() => setTips(false)} className="absolute top-1 right-1 flex size-7 items-center justify-center rounded-full text-amber-800 dark:text-amber-300" aria-label="Hide the tip">
+                  <X className="size-4" />
+                </button>
+              </div>
+            )}
           </div>
-          <div className="min-h-11 text-center" role="status">
+          <div className="min-h-11 shrink-0 text-center" role="status">
             <p className={cn("text-sm font-bold", (stage === "matched" || stage === "allSure") && "text-green-600")}>{MESSAGE[stage].title(found)}</p>
             <p className="text-xs text-muted-foreground">{hint && stage !== "matched" ? hint : cameraOn ? MESSAGE[stage].text : "Fit the whole card inside the frame, flat, with light on it and no glare."}</p>
           </div>
-          <ScanTip />
         </>
       )}
       {fit || multi || done ? (
         <input ref={fileInput} type="file" accept="image/*" multiple={Boolean(onCards)} className="hidden" onChange={chosenFile} />
       ) : (
-        // stacked: Capture Now big (the text stays the usual size), Choose a photo as a light button under it
-        <div className="flex flex-col gap-1">
-          <Button type="button" className="h-[60px] font-bold" disabled={working || !cameraOn} onClick={snap}>
+        // one row, pinned at the bottom: Choose a photo (square) beside Capture Now
+        <div className="flex shrink-0 items-center gap-2" data-scan-buttons>
+          {fileButton}
+          <Button type="button" className="h-14 flex-1 font-bold" disabled={working || !cameraOn} onClick={snap}>
             <Camera /> Capture Now
           </Button>
-          {fileButton}
         </div>
       )}
     </div>

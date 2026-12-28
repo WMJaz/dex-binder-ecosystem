@@ -647,17 +647,19 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
       )}
 
       {scanning && (
-        <Dialog open onOpenChange={(o) => !o && setScanning(false)}>
-          <DialogContent className="flex max-h-[92dvh] flex-col gap-0 p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-none max-sm:translate-y-0 max-sm:rounded-none max-sm:rounded-t-2xl max-sm:border-x-0 max-sm:border-b-0">
-            <div className="border-b px-4 py-3 pr-12">
-              <DialogTitle className="text-base font-extrabold">Scan a card</DialogTitle>
-              <DialogDescription className="text-xs">English and Japanese cards. The closest matches show in Advance Finder.</DialogDescription>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
-              <Scanner onResult={onScan} onCards={onScanMany} />
-            </div>
-          </DialogContent>
-        </Dialog>
+        // V 1.12.2: a drawer from the bottom on a phone (drag the bar at the top, or X, to cancel), a window on a
+        // computer; the matches still show on the page
+        <Panel
+          onClose={() => setScanning(false)}
+          title="Scan a card"
+          description="English and Japanese cards. The closest matches show in Advance Finder."
+          data="finder-scan"
+          className="h-[92dvh] max-h-[92dvh] sm:h-[min(90dvh,46rem)]"
+          bodyClassName="flex flex-col p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]"
+          close
+        >
+          <Scanner onResult={onScan} onCards={onScanMany} />
+        </Panel>
       )}
 
       {ask && (
