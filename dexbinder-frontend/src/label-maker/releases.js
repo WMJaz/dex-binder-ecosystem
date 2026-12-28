@@ -2,6 +2,14 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.12.1",
+    date: "2026-12-28",
+    title: "Tabs that all look and work the same",
+    notes: ["Every row of tabs now uses one shared design: the red pill on a white track. That covers a card's window, Find card, Price Compare and the Slab Label Maker",
+      "Price Compare's TCGplayer / Cardmarket / PriceCharting bar and Find card's English / Japanese / Scan bar now match the other tabs",
+      "On a computer, the arrow keys move between tabs"],
+  },
+  {
     version: "1.12.0",
     date: "2026-12-28",
     title: "Clearer questions, messages and choices",

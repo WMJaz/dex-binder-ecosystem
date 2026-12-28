@@ -20,6 +20,7 @@ import { SetLine } from "./SetArt";
 import { binderFilters, filterCards, sortCards } from "./SortFilter";
 import { PriceBox, TypePicker } from "./ForSale";
 import WhereToFind, { TabRow } from "./WhereToFind";
+import { TabBar } from "./TabBar";
 import { cardLink } from "./label";
 import { chartingFix, chartingSearch, chartingSure, chartingURL, clearChartingFix, defaultLink, samePage, setChartingFix, versionLink } from "./pricecharting";
 import { SaveButton } from "./SaveButton";
@@ -615,7 +616,6 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
     if (MARKETS.some(([m]) => m === v)) setMarket(v);
     if (v === "price") setSeen(true);
   };
-  const tabClass = (on) => cn("h-9 rounded-full px-1 text-[13px] font-semibold tracking-tight transition-colors", on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted");
 
   const locks = binders.filter((b) => b.locked && b.cards.includes(card.id)); // locked binders this card is in
   const copies = lockedHere ? (
@@ -734,13 +734,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
               <TabRow tabs={[["details", "Details"], ["where", "Where to find"], ...MARKETS]} value={view} onChange={show} />
             </div>
             {/* Computer only: the left side's two tabs */}
-            <div role="tablist" aria-label="Card" className="hidden grid-cols-2 gap-1 rounded-full border bg-card p-1 sm:grid">
-              {[["details", "Details"], ["where", "Where to find"]].map(([v, name]) => (
-                <button key={v} type="button" role="tab" aria-selected={side === v} onClick={() => setSide(v)} className={tabClass(side === v)}>
-                  {name}
-                </button>
-              ))}
-            </div>
+            <TabBar label="Card" className="hidden sm:grid" tabs={[["details", "Details"], ["where", "Where to find"]]} value={side} onChange={setSide} />
 
             {/* Where to find: the phone's second tab; on a computer the left side's second tab */}
             <div className={cn("flex flex-1 flex-col", view !== "where" && "max-sm:hidden", side !== "where" && "sm:hidden")}>
@@ -821,13 +815,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
           <div className={cn("min-h-0 flex-1 flex-col sm:flex", isPrice ? "flex" : "max-sm:hidden")}>
             {/* Computer only: switch between the price pages */}
             <div className="hidden shrink-0 border-b p-2 sm:block">
-              <div role="tablist" aria-label="Prices" className="grid max-w-md grid-cols-3 gap-1 rounded-full border bg-card p-1">
-                {MARKETS.map(([v, name]) => (
-                  <button key={v} type="button" role="tab" aria-selected={market === v} onClick={() => show(v)} className={tabClass(market === v)}>
-                    {name}
-                  </button>
-                ))}
-              </div>
+              <TabBar label="Prices" className="max-w-md" tabs={MARKETS} value={market} onChange={show} />
             </div>
             {market !== "price" && (
               <div className="min-h-0 flex-1">

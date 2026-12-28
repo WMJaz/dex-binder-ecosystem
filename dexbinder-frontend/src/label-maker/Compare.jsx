@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { CardImage, ConfirmDialog, FixLink, StickyStrip } from "./Collection";
 import { HoldButton } from "./HoldButton";
+import { TabBar } from "./TabBar";
 import { chartingFix, defaultLink, samePage } from "./pricecharting";
 import { CollectionPicker } from "./Picker";
 import { VersionBadge } from "./VersionPicker";
@@ -450,13 +451,7 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
           )}
         </div>
         {!wide && (
-          <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Prices from" data-tour="compare-shops">
-            {SHOPS.map(([id, name]) => (
-              <Button key={id} variant={shop === id ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={shop === id} onClick={() => setShop(id)}>
-                {name}
-              </Button>
-            ))}
-          </div>
+          <TabBar label="Prices from" data-tour="compare-shops" tabs={SHOPS} value={shop} onChange={setShop} />
         )}
       </StickyStrip>
 

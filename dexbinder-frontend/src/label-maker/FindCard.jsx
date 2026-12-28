@@ -25,6 +25,7 @@ import { chartingFix, chartingSearch, clearChartingFix, madeURL, setChartingFix,
 import { FixLink } from "./Collection";
 import { notify } from "./notify";
 import WhereToFind, { TabRow } from "./WhereToFind";
+import { TabBar } from "./TabBar";
 
 const OFFLINE = "The card search did not answer. Check your internet, or paste the link below.";
 // The name read on a scanned card, as its matches show it ("Milotic" for Milotic ex and Milotic V too), for a search
@@ -417,7 +418,6 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   // collection, which draws this window again)
   const wishNow = collect?.wish && details ? collect.wish.state(details, version) : { state: "own" };
   const qr = useMemo(() => (preview && !collect ? qrSVG(preview) : ""), [preview, collect]); // drawing a QR code is slow: only when the link changes
-  const tabClass = (on) => cn("h-9 rounded-full px-1 text-[13px] font-semibold tracking-tight transition-colors", on ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted");
   const MARKETS = [["price", "PriceCharting"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
 
   // What's printed on the card and its legality: the picked card already has it (CardText.jsx)
@@ -517,16 +517,14 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
               {addedText(added, collect?.binder)}
             </p>
           )}
-          <div className={cn("grid grid-cols-3 gap-1 rounded-lg bg-muted p-1", viewing && "max-sm:hidden")} role="group" aria-label="Find a card by">
-            {[["en", "English"], ["ja", "Japanese"]].map(([value, name]) => (
-              <Button key={value} type="button" variant={!scan && lang === value ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={!scan && lang === value} onClick={() => changeLang(value)}>
-                {name}
-              </Button>
-            ))}
-            <Button type="button" variant={scan ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={scan} onClick={openScan}>
-              <Camera /> Scan
-            </Button>
-          </div>
+          {/* a tab row like every other (V 1.12.x): English | Japanese | Scan */}
+          <TabBar
+            label="Find a card by"
+            className={cn(viewing && "max-sm:hidden")}
+            tabs={[["en", "English"], ["ja", "Japanese"], ["scan", <><Camera /> Scan</>]]}
+            value={scan ? "scan" : lang}
+            onChange={(v) => (v === "scan" ? openScan() : changeLang(v))}
+          />
           <form hidden={scan} className={cn("flex gap-2", viewing && "max-sm:hidden")} onSubmit={(e) => { e.preventDefault(); search(); }}>
             <Input type="search" className="h-11 text-base md:text-sm" value={text} onChange={(e) => setText(e.target.value)} placeholder="Name and number, e.g. SCR 111" aria-label="Card name and number" />
             <Button className="h-11" aria-label="Search">
@@ -701,13 +699,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             {tabs && (
               <div className={cn("flex min-h-0 flex-col overflow-y-auto sm:border-r", pane === "details" || pane === "where" ? "flex-1" : "max-sm:hidden")}>
                 <div className="hidden p-3 pb-0 sm:block sm:px-4 sm:pt-4">
-                  <div role="tablist" aria-label="Card" className="grid grid-cols-2 gap-1 rounded-full border bg-card p-1">
-                    {[["details", "Details"], ["where", "Where to find"]].map(([v, name]) => (
-                      <button key={v} type="button" role="tab" aria-selected={side === v} onClick={() => setSide(v)} className={tabClass(side === v)}>
-                        {name}
-                      </button>
-                    ))}
-                  </div>
+                  <TabBar label="Card" tabs={[["details", "Details"], ["where", "Where to find"]]} value={side} onChange={setSide} />
                 </div>
                 <div className={cn(pane !== "details" && "max-sm:hidden", side !== "details" && "sm:hidden")}>{detailsPanel}</div>
                 <div className={cn("flex flex-1 flex-col p-3 sm:p-4", pane !== "where" && "max-sm:hidden", side !== "where" && "sm:hidden")}>
@@ -727,13 +719,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             <div className={cn("flex min-h-0 flex-1 flex-col", (pane === "details" || pane === "where") && "max-sm:hidden", !tabs && "sm:col-span-2")}>
               {tabs && (
                 <div className="hidden shrink-0 border-b p-2 sm:block">
-                  <div role="tablist" aria-label="Prices" className="grid max-w-md grid-cols-3 gap-1 rounded-full border bg-card p-1">
-                    {MARKETS.map(([v, name]) => (
-                      <button key={v} type="button" role="tab" aria-selected={market === v} onClick={() => show(v)} className={tabClass(market === v)}>
-                        {name}
-                      </button>
-                    ))}
-                  </div>
+                  <TabBar label="Prices" className="max-w-md" tabs={MARKETS} value={market} onChange={show} />
                 </div>
               )}
               {right !== "price" && (

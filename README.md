@@ -116,6 +116,11 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     - Toasts are shadcn's Sonner (`sonner.jsx`; shadcn's Toast is Base UI only), all through `notify`
       (`notify.jsx`): `undo` (8 s, with our own timer bar `.dex-toast-timer` in `theme.css`, paused while touched),
       `success` (4 s) and `info` (2.5 s). One at a time. App's `showToast` picks the kind when none is given.
+    - Hold to remove (`HoldButton.jsx`): a tap asks (ConfirmDialog, with a hold tip); holding 1.5 s does it at once.
+      Used by remove from collection / binder, delete binder, remove a filled-in label, clear Price Compare, remove
+      the offline card database. Backup Replace always asks.
+  - Tabs (V 1.12.1): every tab row is `TabBar` (`TabBar.jsx`) on shadcn Tabs (`components/ui/tabs.jsx`) in the app's
+    red-pill look; `scroll` makes the phone's sliding row (`TabRow` in `WhereToFind.jsx`).
     - Choices slide up in shadcn's Drawer (`drawer.jsx`, on vaul) through `Panel` (`Panel.jsx`), a Dialog on screens
       768 px and wider: the card's binders (chips + Edit), version, sort and filter, Advance Finder filters, currency,
       binder type (`TypePicker` in `ForSale.jsx`) and Share.

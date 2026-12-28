@@ -2,12 +2,13 @@
 // TCGdex), then every deck, box or collection, promo and Prize Pack that held the same card in any version, from the
 // lists built from Bulbapedia and saved on the app's site (where.js), newest first in each kind, 3 at a time. Credit to Bulbapedia at the bottom (CC BY-NC-SA).
 // Names, kinds and dates only: no product photos (they carry the Pokémon logo).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TabLoading } from "./LoadingScreen";
 import { ProductDrawing, ProductThumb } from "./ProductArt";
 import { cn } from "cn";
+import { TabBar } from "./TabBar";
 import { SetArt, artOf, useSetLogos } from "./SetArt";
 import { versionsOf } from "./versions";
 import { KIND_NAMES, WIKI_PAGE, loadWhere, whereFor } from "./where";
@@ -32,30 +33,9 @@ function notInPacks(setId, setName) {
   return "";
 }
 
-// The phone's tab row: full names, sliding sideways when they don't fit
+// The phone's tab row: full names, sliding sideways when they don't fit (V 1.12.x: the shared TabBar)
 export function TabRow({ tabs, value, onChange, label = "Show" }) {
-  const row = useRef(null);
-  // keep the chosen tab in view (it may be past the edge)
-  useEffect(() => {
-    const on = row.current?.querySelector('[aria-selected="true"]');
-    on?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [value]);
-  return (
-    <div ref={row} role="tablist" aria-label={label} className="flex gap-0.5 overflow-x-auto rounded-full border bg-card p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-tabrow>
-      {tabs.map(([v, name]) => (
-        <button
-          key={v}
-          type="button"
-          role="tab"
-          aria-selected={value === v}
-          onClick={() => onChange(v)}
-          className={cn("h-9 shrink-0 rounded-full px-3 text-[13px] font-semibold tracking-tight whitespace-nowrap transition-colors", value === v ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted")}
-        >
-          {name}
-        </button>
-      ))}
-    </div>
-  );
+  return <TabBar tabs={tabs} value={value} onChange={onChange} label={label} scroll data-tabrow />;
 }
 
 // card: { name, cardId, setId, set (its set's name), number, lang }; raw: its TCGdex details (versions, attacks)

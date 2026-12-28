@@ -1,5 +1,6 @@
 import { Toaster } from "@/components/ui/sonner";
 import { notify } from "./notify";
+import { TabBar } from "./TabBar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BookmarkCheck, Camera, CircleHelp, Menu, Plus, Printer, Scale, Search, Settings2 } from "lucide-react";
@@ -68,22 +69,7 @@ function loadView() {
 
 // The switch inside a main tab: Edit / Preview, or My Dex / My Binder
 function Views({ label, value, onChange, options, tour }) {
-  return (
-    <div data-tour={tour} role="tablist" aria-label={label} className="mt-1 mb-3 grid grid-cols-2 gap-1 rounded-full border bg-card p-1 sm:max-w-sm">
-      {options.map(([v, name]) => (
-        <button
-          key={v}
-          type="button"
-          role="tab"
-          aria-selected={value === v}
-          onClick={() => onChange(v)}
-          className={`h-9 rounded-full text-sm font-semibold transition-colors ${value === v ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted"}`}
-        >
-          {name}
-        </button>
-      ))}
-    </div>
-  );
+  return <TabBar label={label} data-tour={tour} className="mt-1 mb-3 sm:max-w-sm" tabs={options} value={value} onChange={onChange} />;
 }
 
 function loadItems() {
