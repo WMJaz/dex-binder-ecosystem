@@ -554,7 +554,7 @@ function PriceChartingTab({ rows, row, store, previewed, online, visible, active
   const has = previewed.has(row.e.id);
   return (
     <div className="space-y-2">
-      <div ref={strip} className="relative -mx-3 flex gap-2 overflow-x-auto px-3 pb-1" role="group" aria-label="Card on screen" data-tour="compare-chips">
+      <div ref={strip} className="relative -mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Card on screen" data-tour="compare-chips">
         {rows.map((r) => (
           <button
             key={r.e.id}

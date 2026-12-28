@@ -7,7 +7,10 @@ export const RELEASES = [
     title: "Tabs that all look and work the same",
     notes: ["Every row of tabs now uses one shared design: the red pill on a white track. That covers a card's window, Find card, Price Compare and the Slab Label Maker",
       "Price Compare's TCGplayer / Cardmarket / PriceCharting bar and Find card's English / Japanese / Scan bar now match the other tabs",
-      "On a computer, the arrow keys move between tabs"],
+      "On a computer, the arrow keys move between tabs",
+      "Fixed: in Find card the tabs touched the search box; there's a gap again",
+      "Price Compare's sliding row of cards and Share's picture styles no longer show a scrollbar (they still slide)",
+      "Find card's messages no longer mention pasting a link (that box was removed in 1.11.10)"],
   },
   {
     version: "1.12.0",

@@ -219,7 +219,7 @@ function Pictures({ binder, cards, opts, set }) {
       </p>
       {fresh ? (
         <>
-          <div className="flex gap-2 overflow-x-auto pb-1">
+          <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {made.urls.map((u, i) => (
               <img key={u} src={u} alt={`Picture ${i + 1} of ${made.urls.length}`} className="h-40 w-auto shrink-0 rounded-md border" />
             ))}

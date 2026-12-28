@@ -27,7 +27,7 @@ import { notify } from "./notify";
 import WhereToFind, { TabRow } from "./WhereToFind";
 import { TabBar } from "./TabBar";
 
-const OFFLINE = "The card search did not answer. Check your internet, or paste the link below.";
+const OFFLINE = "The card search did not answer. Check your internet and try again.";
 // The name read on a scanned card, as its matches show it ("Milotic" for Milotic ex and Milotic V too), for a search
 // of every card of that name: only when it was read (a match got the name's points), in the search's own language
 const MARKS = /\s+(ex|EX|GX|V|VMAX|VSTAR|V-UNION|LV\.X|BREAK|Prime|LEGEND|δ|Star|☆)$/;
@@ -628,7 +628,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             <EmptyState
               className="col-span-full"
               title={empty.text ? `No card matches “${empty.text}”` : "No cards match"}
-              text={empty.filtered ? "with this set or rarity. Try only the name, or paste the card's link below." : "Try only the name, check the spelling, or paste the card's link below."}
+              text={empty.filtered ? "with this set or rarity. Try only the name." : "Try only the name, or check the spelling."}
               data="find"
             >
               {empty.filtered && (
