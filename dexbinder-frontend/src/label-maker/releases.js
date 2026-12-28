@@ -10,7 +10,8 @@ export const RELEASES = [
       "New messages tell you when something worked: a new binder, a new label, a copied link, your Trainer name, and a card added in Find card (shown at the top there, clear of the buttons)",
       "In a card's window, its binders show as tags. Tap Edit to pick binders in a panel that slides up from the bottom",
       "Sort and filter, Advance Finder filters, the card version, currency, binder type and Share now slide up from the bottom too. Swipe down or tap outside to close. On a computer they open in the middle",
-      "Removing an empty label doesn't ask, but can still be undone"],
+      "Removing an empty label doesn't ask, but can still be undone",
+      "Messages can be tapped (Undo) and swiped away while a window or panel is open"],
   },
   {
     version: "1.11.10",

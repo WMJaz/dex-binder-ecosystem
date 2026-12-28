@@ -1,4 +1,5 @@
 import * as React from "react"
+import { toastGuard } from "./toast-guard"
 import { cn } from "cn"
 import { Drawer as DrawerPrimitive } from "vaul"
 
@@ -51,6 +52,7 @@ function DrawerContent({ className, children, ...props }) {
           className
         )}
         {...props}
+        {...toastGuard(props)}
       >
         <div className="mx-auto mt-3 hidden h-1.5 w-12 shrink-0 rounded-full bg-muted-foreground/30 group-data-[vaul-drawer-direction=bottom]/drawer-content:block" />
         {children}

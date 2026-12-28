@@ -1,4 +1,5 @@
 import * as React from "react"
+import { toastGuard } from "./toast-guard"
 import { cn } from "cn"
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 
@@ -45,6 +46,7 @@ function AlertDialogContent({ className, size = "default", ...props }) {
           className
         )}
         {...props}
+        {...toastGuard(props)}
       />
     </AlertDialogPortal>
   )

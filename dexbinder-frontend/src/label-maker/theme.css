@@ -223,3 +223,8 @@ input[type="search"]::-webkit-search-cancel-button {
 [data-sonner-toast].dex-toast-success [data-icon] { color: #22a06b; }
 [data-sonner-toast] [data-button] { font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .dex-toast-timer { display: none; } }
+
+/* V 1.12.0: an open window (Radix) turns off taps outside it, toasts included. Toasts take taps again, so Undo
+   works and they can be swiped away over Find card, a card's window or a drawer (toast-guard.js keeps the window
+   open). Only the toasts themselves: the empty space around them still lets taps through */
+[data-sonner-toaster] [data-sonner-toast] { pointer-events: auto !important; }
