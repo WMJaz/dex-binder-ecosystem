@@ -778,18 +778,21 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                 <div className="max-sm:hidden">{label}</div>
                 {inside && !lockedHere && (
                   <Button variant="secondary" className="h-11" onClick={onLeaveBinder}>
-                    Take out of “{inside.name}”
+                    Remove from “{inside.name}”
                   </Button>
                 )}
-                {locks.length ? (
-                  <p className="flex items-start gap-2 px-1 text-xs text-muted-foreground">
-                    <Lock className="mt-0.5 size-3.5 shrink-0" /> This card can't be removed while it is in {locks.map((b) => `“${b.name}”`).join(", ")}, which {locks.length > 1 ? "are" : "is"} locked.
-                  </p>
-                ) : (
-                  <Button variant="ghost" className="h-11 text-destructive" onClick={() => setConfirm(true)}>
-                    <Trash2 /> Remove from collection
-                  </Button>
-                )}
+                {/* in a locked binder: the button stays, greyed out with a lock (V 1.12.0; was a sentence) */}
+                <Button
+                  variant="ghost"
+                  className="h-11 text-destructive disabled:text-muted-foreground"
+                  disabled={locks.length > 0}
+                  data-remove-locked={locks.length > 0 || undefined}
+                  title={locks.length ? `Locked: it's in ${locks.map((b) => `“${b.name}”`).join(", ")}` : undefined}
+                  aria-label={locks.length ? `Remove from collection (locked: it's in ${locks.map((b) => `“${b.name}”`).join(", ")})` : undefined}
+                  onClick={() => setConfirm(true)}
+                >
+                  {locks.length ? <Lock /> : <Trash2 />} Remove from collection
+                </Button>
                 {confirm && (
                   <ConfirmDialog title={`Remove “${card.name}”?`} action="Remove" onClose={() => setConfirm(false)} onConfirm={() => (setConfirm(false), onRemove())}>
                     It also leaves every binder and My Dex{card.qty > 1 ? `, with all ${card.qty} copies` : ""}. You can undo it for a few seconds.
@@ -932,11 +935,11 @@ function BinderChips({ card, binders, onBinder }) {
   const [editing, setEditing] = useState(false);
   const inside = binders.filter((b) => b.cards.includes(card.id));
   return (
-    <div className="space-y-1.5" data-card-binders>
+    <section aria-label="Binders" className="space-y-2 border-t pt-3" data-card-binders>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold text-muted-foreground">Binders</p>
+        <h3 className="font-extrabold">Binders</h3>
         {binders.length > 0 && (
-          <Button variant="ghost" size="sm" className="-mr-2 h-9 font-bold text-primary hover:text-primary" onClick={() => setEditing(true)}>
+          <Button variant="ghost" size="sm" className="-my-1 -mr-2 h-9 font-bold text-primary hover:text-primary" onClick={() => setEditing(true)}>
             <Pencil /> Edit
           </Button>
         )}
@@ -954,7 +957,7 @@ function BinderChips({ card, binders, onBinder }) {
       {editing && (
         <Panel
           title={`Put “${card.name}” in binders`}
-          description={`It's always in ${ALL_NAME}. Tick the binders it belongs in.`}
+          description="Tick the binders it belongs in."
           onClose={() => setEditing(false)}
           data="binders"
           footer={
@@ -964,6 +967,23 @@ function BinderChips({ card, binders, onBinder }) {
           }
         >
           <div className="grid gap-2">
+            {/* every card you have is in All collection: shown ticked and locked, so the list matches the tags */}
+            <div
+              role="checkbox"
+              aria-checked="true"
+              aria-disabled="true"
+              aria-label={`${ALL_NAME}, always`}
+              className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-primary/40 bg-primary/5 px-3 py-2 text-left text-sm opacity-60"
+              data-all-row
+            >
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-md border-2 border-primary bg-primary text-primary-foreground">
+                <Check className="size-3.5" strokeWidth={3} />
+              </span>
+              <span className="min-w-0 flex-1 truncate font-semibold">{ALL_NAME}</span>
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                <Lock className="size-3" /> Always
+              </span>
+            </div>
             {binders.map((b) => {
               const on = b.cards.includes(card.id);
               return (
@@ -999,7 +1019,7 @@ function BinderChips({ card, binders, onBinder }) {
           </div>
         </Panel>
       )}
-    </div>
+    </section>
   );
 }
 
