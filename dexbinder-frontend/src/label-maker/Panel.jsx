@@ -4,7 +4,9 @@
 import { useEffect, useState } from "react";
 import { cn } from "cn";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+import { Button } from "@/components/ui/button";
+import { X } from "lucide-react";
 
 const WIDE = "(min-width: 768px)";
 export function useWide() {
@@ -19,9 +21,36 @@ export function useWide() {
 }
 
 // action: a small button beside the title (e.g. Reset)
-export function Panel({ open = true, onClose, title, description, hideDescription, children, footer, action, className, bodyClassName, data, snapPoints }) {
+// side="right": on a wide screen it slides in from the right edge (full height) instead of opening as a window in the
+// middle (V 1.12.2: the two filter panels). Phones always get the drawer from the bottom.
+export function Panel({ open = true, onClose, title, description, hideDescription, children, footer, action, className, bodyClassName, data, snapPoints, side }) {
   const wide = useWide();
   const change = (o) => !o && onClose?.();
+  if (wide && side === "right")
+    return (
+      <Drawer open={open} onOpenChange={change} direction="right" repositionInputs={false}>
+        <DrawerContent className={cn("flex flex-col sm:max-w-md", className)} data-panel={data} data-panel-kind="side">
+          <DrawerHeader className="shrink-0 border-b p-4 pr-3">
+            <div className="flex items-center gap-3">
+              <DrawerTitle className="text-base font-extrabold">{title}</DrawerTitle>
+              <div className="ml-auto flex items-center gap-1">
+                {action}
+                <DrawerClose asChild>
+                  <Button variant="ghost" size="icon" className="size-9" aria-label="Close">
+                    <X />
+                  </Button>
+                </DrawerClose>
+              </div>
+            </div>
+            <DrawerDescription className={cn("text-left", (hideDescription || !description) && "sr-only")}>{description || title}</DrawerDescription>
+          </DrawerHeader>
+          <div className={cn("min-h-0 flex-1 overflow-y-auto p-4", bodyClassName)} data-vaul-no-drag>
+            {children}
+          </div>
+          {footer && <DrawerFooter className="shrink-0 border-t p-3">{footer}</DrawerFooter>}
+        </DrawerContent>
+      </Drawer>
+    );
   if (wide)
     return (
       <Dialog open={open} onOpenChange={change}>

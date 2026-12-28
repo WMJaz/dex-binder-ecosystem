@@ -221,6 +221,7 @@ export function SortFilterSheet({ page, f, onChange, onReset, shown, rarities = 
       description={`Choose the order, and which ${dex ? "sets" : "cards"} to show.`}
       hideDescription
       data="sort-filter"
+      side="right"
       bodyClassName="space-y-5"
       action={
         (on > 0 || f.sort !== (defaultSort || (dex ? "newest" : "new"))) && (

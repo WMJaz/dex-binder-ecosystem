@@ -8,7 +8,8 @@ export const RELEASES = [
     notes: ["Every \u201cpick one\u201d bar now uses one shared design: the grey box with the chosen option in red. That covers My Dex\u2019s All / Have / Missing, Advance Finder\u2019s English / Japanese, Share\u2019s picture style and cards per picture, and the Slab Label Maker\u2019s Line 2 shows",
       "Line 2 shows (Set name / Set code) is now a box like the others, instead of a rounded pill",
       "Screen readers hear each option as a choice, and on a computer the arrow keys move between them",
-      "On a phone, a card\u2019s tab row (Details, Where to find, the shops) now fades at the edge with a small arrow when more tabs are hidden. Tap the arrow, or swipe, to see them"],
+      "On a phone, a card\u2019s tab row (Details, Where to find, the shops) now fades at the edge with a small arrow when more tabs are hidden. Tap the arrow, or swipe, to see them",
+      "On a computer or tablet, Sort and filter and Advance Finder\u2019s filters now slide in from the right, so the page stays in view beside them. Phones keep the panel from the bottom"],
   },
   {
     version: "1.12.1",

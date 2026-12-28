@@ -126,7 +126,7 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     red-pill look; `scroll` makes the phone's sliding row (`TabRow` in `WhereToFind.jsx`).
     - Choices slide up in shadcn's Drawer (`drawer.jsx`, on vaul) through `Panel` (`Panel.jsx`), a Dialog on screens
       768 px and wider: the card's binders (chips + Edit), version, sort and filter, Advance Finder filters, currency,
-      binder type (`TypePicker` in `ForSale.jsx`) and Share.
+      binder type (`TypePicker` in `ForSale.jsx`) and Share. `side="right"` makes a panel slide in from the right on wide screens instead (the two filter panels).
   - Price Compare (`Compare.jsx`, `compare.js`, side menu › Price Compare): a list of up to 5 cards, saved in this
     browser (not in backups), filled like the Slab Label Maker: Find card or Scan (Add to Compare) or ticked from My
     collection (an empty list has a "click here to add" link to Find card; a bar fixed at the bottom: Compare on top, then Find card and icon buttons for Scan and My collection, which hide when the list is full). Each entry is one version, so the same card can be in twice. Compare ranks them by price on a phone

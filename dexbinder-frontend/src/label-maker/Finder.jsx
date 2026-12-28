@@ -631,6 +631,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
           description="Choose what the cards must have."
           hideDescription
           data="finder-filters"
+          side="right"
           bodyClassName="px-3 py-3"
           action={count > 0 && <Button variant="link" className="h-8 px-0 font-semibold" onClick={() => setF({ ...EMPTY, name: f.name })}>Clear all</Button>}
           footer={
