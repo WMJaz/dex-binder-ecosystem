@@ -781,10 +781,10 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                     Remove from “{inside.name}”
                   </Button>
                 )}
-                {/* in a locked binder: the button stays, greyed out with a lock (V 1.12.0; was a sentence) */}
+                {/* a red outline (V 1.12.0); in a locked binder it stays, greyed out with a lock, with a short note under it */}
                 <Button
-                  variant="ghost"
-                  className="h-11 text-destructive disabled:text-muted-foreground"
+                  variant="outline"
+                  className="h-11 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive disabled:border-border disabled:text-muted-foreground disabled:opacity-100 dark:border-destructive/50 dark:disabled:border-border"
                   disabled={locks.length > 0}
                   data-remove-locked={locks.length > 0 || undefined}
                   title={locks.length ? `Locked: it's in ${locks.map((b) => `“${b.name}”`).join(", ")}` : undefined}
@@ -794,7 +794,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                   {locks.length ? <Lock /> : <Trash2 />} Remove from collection
                 </Button>
                 {locks.length > 0 && (
-                  <p className="-mt-2 text-center text-xs text-muted-foreground" data-locked-note>
+                  <p className="-mt-1 text-center text-xs text-muted-foreground" data-locked-note>
                     {lockedIn(locks)}
                   </p>
                 )}
