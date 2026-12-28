@@ -5,7 +5,7 @@ export const RELEASES = [
     version: "1.12.0",
     date: "2026-12-28",
     title: "Clearer questions, messages and choices",
-    notes: ["Big decisions now ask in one clear window first: deleting a binder, removing a card or a filled-in label, clearing Price Compare, replacing your data with a backup, and removing the offline card database",
+    notes: ["Big decisions now ask in one clear window first: deleting a binder, removing a card from your collection or from a binder, removing a filled-in label, clearing Price Compare, replacing your data with a backup, and removing the offline card database",
       "After you say yes, a message at the bottom lets you undo it. A bar shows how long you have; touching the message pauses it",
       "New messages tell you when something worked: a new binder, a new label, a copied link, your Trainer name, and a card added in Find card (shown at the top there, clear of the buttons)",
       "In a card's window, Binders has its own section, with its binders as tags. Tap Edit to pick binders in a panel that slides up from the bottom (All collection is always ticked)",

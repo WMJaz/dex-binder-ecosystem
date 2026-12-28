@@ -537,6 +537,7 @@ export function FixLink({ card, current, defaultUrl, modified, onCancel, onSave,
 
 export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, online = true, missing, note, sale, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo, onLink, onResetLink, onVersion, onFav }) {
   const [confirm, setConfirm] = useState(false);
+  const [leaving, setLeaving] = useState(false); // Remove from this binder asks first (V 1.12.0)
   // "Wrong card? Fix it": the right PriceCharting page, pasted by hand (kept for this card in this browser)
   const [fixing, setFixing] = useState(false);
   const [fixed, setFixed] = useState("");
@@ -777,7 +778,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
               <div className="grid gap-2">
                 <div className="max-sm:hidden">{label}</div>
                 {inside && !lockedHere && (
-                  <Button variant="secondary" className="h-11" onClick={onLeaveBinder}>
+                  <Button variant="secondary" className="h-11" onClick={() => setLeaving(true)}>
                     Remove from “{inside.name}”
                   </Button>
                 )}
@@ -797,6 +798,11 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                   <p className="-mt-1 text-center text-xs text-muted-foreground" data-locked-note>
                     {lockedIn(locks)}
                   </p>
+                )}
+                {leaving && inside && (
+                  <ConfirmDialog title={`Remove “${card.name}” from “${inside.name}”?`} action="Remove" onClose={() => setLeaving(false)} onConfirm={() => (setLeaving(false), onLeaveBinder())}>
+                    It stays in your collection{binders.filter((b) => b.id !== inside.id && b.cards.includes(card.id)).length ? " and its other binders" : ""}. You can undo it for a few seconds.
+                  </ConfirmDialog>
                 )}
                 {confirm && (
                   <ConfirmDialog title={`Remove “${card.name}”?`} action="Remove" onClose={() => setConfirm(false)} onConfirm={() => (setConfirm(false), onRemove())}>

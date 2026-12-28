@@ -1181,8 +1181,27 @@ export default function App() {
           onRemove={() => removeCard(openCard.id)}
           onFav={(on) => updateCard(openCard.id, { fav: on })}
           onLeaveBinder={() => {
-            putInBinder(cardOpen.binder, [openCard.id], false);
+            // asked first (CardSheet), then an Undo toast puts it back in the same spot
+            const id = openCard.id, name = openCard.name;
+            const b = colRef.current.binders.find((x) => x.id === cardOpen.binder);
+            const at = b ? b.cards.indexOf(id) : -1;
+            putInBinder(cardOpen.binder, [id], false);
             setCardOpen(null);
+            if (b && at >= 0)
+              showToast({
+                text: `Removed “${name}” from “${b.name}”`,
+                label: "Undo",
+                run: () =>
+                  setCollection((c) => ({
+                    ...c,
+                    binders: c.binders.map((x) => {
+                      if (x.id !== b.id || x.locked || x.cards.includes(id) || !c.cards.some((k) => k.id === id)) return x;
+                      const cards = [...x.cards];
+                      cards.splice(Math.min(at, cards.length), 0, id);
+                      return { ...x, cards };
+                    }),
+                  })),
+              });
           }}
         />
       )}
