@@ -4,6 +4,7 @@ import { BookmarkCheck, Camera, ChevronLeft, ChevronRight, ExternalLink, Eye, Gr
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { CardImage, ConfirmDialog, FixLink, StickyStrip } from "./Collection";
+import { HoldButton } from "./HoldButton";
 import { chartingFix, defaultLink, samePage } from "./pricecharting";
 import { CollectionPicker } from "./Picker";
 import { VersionBadge } from "./VersionPicker";
@@ -162,9 +163,9 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
             <p className="text-sm text-muted-foreground">
               {list.length} of {MAX} cards
             </p>
-            <Button variant="ghost" size="sm" className="h-9 text-muted-foreground" onClick={() => setClearing(true)}>
+            <HoldButton variant="ghost" size="sm" className="h-9 text-muted-foreground" onTap={() => setClearing(true)} onHold={onClear} holdText={null} doneText="Cleared">
               <Trash2 /> Clear list
-            </Button>
+            </HoldButton>
           </StickyStrip>
           <div role="list" aria-label="Cards to compare" className="divide-y rounded-xl border bg-card" data-tour="compare-list">
             <SortableLabels
@@ -243,6 +244,7 @@ export default function ComparePage({ list, collection, online, wide, onFind, on
       )}
       {clearing && (
         <ConfirmDialog
+          holdTip
           title="Clear the compare list?"
           action="Clear list"
           onConfirm={() => {

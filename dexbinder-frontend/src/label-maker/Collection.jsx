@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookmarkMinus, BookmarkPlus, Check, CircleCheck, ExternalLink, Heart, Loader2, Lock, Minus, Pencil, Plus, RotateCcw, Search, Star, Tag, Trash2, Wifi, WifiOff, X, ZoomIn } from "lucide-react";
+import { BookmarkMinus, BookmarkPlus, Check, CircleCheck, ExternalLink, Hand, Heart, Loader2, Lock, Minus, Pencil, Plus, RotateCcw, Search, Star, Tag, Trash2, Wifi, WifiOff, X, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -24,6 +24,7 @@ import { cardLink } from "./label";
 import { chartingFix, chartingSearch, chartingSure, chartingURL, clearChartingFix, defaultLink, samePage, setChartingFix, versionLink } from "./pricecharting";
 import { SaveButton } from "./SaveButton";
 import { Panel } from "./Panel";
+import { HoldButton } from "./HoldButton";
 import { useSetInfo } from "./cardstore";
 import { Preview, usePreview, useSlow } from "./BlurPreview";
 
@@ -778,34 +779,35 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
               <div className="grid gap-2">
                 <div className="max-sm:hidden">{label}</div>
                 {inside && !lockedHere && (
-                  <Button variant="secondary" className="h-11" onClick={() => setLeaving(true)}>
+                  <HoldButton variant="secondary" className="h-11" onTap={() => setLeaving(true)} onHold={onLeaveBinder}>
                     Remove from “{inside.name}”
-                  </Button>
+                  </HoldButton>
                 )}
                 {/* a red outline (V 1.12.0); in a locked binder it stays, greyed out with a lock, with a short note under it */}
-                <Button
+                <HoldButton
                   variant="outline"
                   className="h-11 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive disabled:border-border disabled:text-muted-foreground disabled:opacity-100 dark:border-destructive/50 dark:disabled:border-border"
                   disabled={locks.length > 0}
                   data-remove-locked={locks.length > 0 || undefined}
                   title={locks.length ? `Locked: it's in ${locks.map((b) => `“${b.name}”`).join(", ")}` : undefined}
                   aria-label={locks.length ? `Remove from collection (locked: it's in ${locks.map((b) => `“${b.name}”`).join(", ")})` : undefined}
-                  onClick={() => setConfirm(true)}
+                  onTap={() => setConfirm(true)}
+                  onHold={onRemove}
                 >
                   {locks.length ? <Lock /> : <Trash2 />} Remove from collection
-                </Button>
+                </HoldButton>
                 {locks.length > 0 && (
                   <p className="-mt-1 text-center text-xs text-muted-foreground" data-locked-note>
                     {lockedIn(locks)}
                   </p>
                 )}
                 {leaving && inside && (
-                  <ConfirmDialog title={`Remove “${card.name}” from “${inside.name}”?`} action="Remove" onClose={() => setLeaving(false)} onConfirm={() => (setLeaving(false), onLeaveBinder())}>
+                  <ConfirmDialog holdTip title={`Remove “${card.name}” from “${inside.name}”?`} action="Remove" onClose={() => setLeaving(false)} onConfirm={() => (setLeaving(false), onLeaveBinder())}>
                     It stays in your collection{binders.filter((b) => b.id !== inside.id && b.cards.includes(card.id)).length ? " and its other binders" : ""}. You can undo it for a few seconds.
                   </ConfirmDialog>
                 )}
                 {confirm && (
-                  <ConfirmDialog title={`Remove “${card.name}”?`} action="Remove" onClose={() => setConfirm(false)} onConfirm={() => (setConfirm(false), onRemove())}>
+                  <ConfirmDialog holdTip title={`Remove “${card.name}”?`} action="Remove" onClose={() => setConfirm(false)} onConfirm={() => (setConfirm(false), onRemove())}>
                     It also leaves every binder and My Dex{card.qty > 1 ? `, with all ${card.qty} copies` : ""}. You can undo it for a few seconds.
                   </ConfirmDialog>
                 )}
@@ -1040,7 +1042,8 @@ function BinderChips({ card, binders, onBinder }) {
 
 // Asking before something is lost (V 1.12.0: shadcn Alert Dialog). The red button says what happens; Cancel, the
 // phone's Back or Escape keep everything. icon: shown at the top (a trash can by default)
-export function ConfirmDialog({ title, children, action, onConfirm, onClose, icon, cancel = "Cancel" }) {
+// holdTip: the button that opened it can be held instead (HoldButton.jsx), so say so
+export function ConfirmDialog({ title, children, action, onConfirm, onClose, icon, cancel = "Cancel", holdTip }) {
   return (
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent size="sm" className="gap-4 p-5" data-confirm>
@@ -1050,6 +1053,11 @@ export function ConfirmDialog({ title, children, action, onConfirm, onClose, ico
           <AlertDialogDescription asChild>
             <div className="text-sm text-muted-foreground">{children}</div>
           </AlertDialogDescription>
+          {holdTip && (
+            <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground sm:justify-start" data-hold-tip>
+              <Hand className="size-3.5 shrink-0" /> Tip: hold the button to skip this question.
+            </p>
+          )}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className="h-auto min-h-11 whitespace-normal">{cancel}</AlertDialogCancel>

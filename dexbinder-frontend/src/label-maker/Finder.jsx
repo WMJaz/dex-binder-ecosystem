@@ -11,6 +11,7 @@ import { ScanTip } from "./ScanTip";
 import { codeFirst, withCode } from "./setcodes";
 import { CardTile, ClearButtons, ConfirmDialog, GrowingGrid, StickyStrip } from "./Collection";
 import { Panel } from "./Panel";
+import { HoldButton } from "./HoldButton";
 import { EmptyState } from "./EmptyState";
 import { Binder } from "./LoadingScreen";
 import { FinderMenuIcon } from "./menuIcons";
@@ -211,7 +212,7 @@ function Downloading({ what, got, total, onCancel }) {
 }
 
 // The database card at the top: download, update, remove
-function DatabaseCard({ lang, online, entry, kept, busy, onAsk, onRemove }) {
+function DatabaseCard({ lang, online, entry, kept, busy, onAsk, onRemove, onRemoveNow }) {
   const what = label(LANGS, lang);
   if (kept) {
     const newer = entry && entry.built > kept.built;
@@ -223,9 +224,9 @@ function DatabaseCard({ lang, online, entry, kept, busy, onAsk, onRemove }) {
             <p className="text-sm font-bold">Works offline</p>
             <p className="truncate text-xs text-muted-foreground">{kept.cards.toLocaleString()} {what} cards · from {day(kept.built)} · {mb(kept.bytes)}</p>
           </div>
-          <Button variant="ghost" size="icon" className="size-10 text-destructive" onClick={onRemove} aria-label={`Remove the ${what} card database`} title="Remove the download">
+          <HoldButton variant="ghost" size="icon" className="size-10 text-destructive" onTap={onRemove} onHold={onRemoveNow} aria-label={`Remove the ${what} card database`} title="Remove the download (hold to skip the question)">
             <Trash2 />
-          </Button>
+          </HoldButton>
         </div>
         {newer && (
           <div className="flex items-center gap-2 rounded-lg border border-gold bg-gold/20 py-1 pr-1 pl-3 text-sm">
@@ -276,7 +277,7 @@ function DbChip({ kept, entry, useDb, open, onClick }) {
   );
 }
 // ... and its details, shown when the chip is tapped
-function DbPanel({ lang, online, entry, kept, busy, useDb, onAsk, onRemove, onSwitch }) {
+function DbPanel({ lang, online, entry, kept, busy, useDb, onAsk, onRemove, onRemoveNow, onSwitch }) {
   const what = label(LANGS, lang);
   const newer = kept && entry && entry.built > kept.built;
   if (!kept)
@@ -300,7 +301,7 @@ function DbPanel({ lang, online, entry, kept, busy, useDb, onAsk, onRemove, onSw
       <div className="flex flex-wrap gap-2">
         {newer && <Button size="sm" className="h-9 font-bold" disabled={!online || busy} onClick={onAsk}><RefreshCw /> Update</Button>}
         {online && <Button size="sm" variant="secondary" className="h-9 font-semibold" onClick={onSwitch}>{useDb ? "Search online instead" : "Use the download"}</Button>}
-        <Button size="sm" variant="outline" className="h-9 font-semibold text-destructive" onClick={onRemove} aria-label={`Remove the ${what} card database`}><Trash2 /> Remove</Button>
+        <HoldButton size="sm" variant="outline" className="h-9 font-semibold text-destructive" onTap={onRemove} onHold={onRemoveNow} holdText="Keep holding…" aria-label={`Remove the ${what} card database`}><Trash2 /> Remove</HoldButton>
       </div>
     </div>
   );
@@ -525,7 +526,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
 
   return (
     <div className="space-y-3">
-      {wide && <div data-tour="finder-offline"><DatabaseCard lang={lang} online={online} entry={manifest?.[lang]} kept={keptHere} busy={Boolean(loading)} onAsk={askDownload} onRemove={() => setRemoving(true)} /></div>}
+      {wide && <div data-tour="finder-offline"><DatabaseCard lang={lang} online={online} entry={manifest?.[lang]} kept={keptHere} busy={Boolean(loading)} onAsk={askDownload} onRemove={() => setRemoving(true)} onRemoveNow={remove} /></div>}
       {res.note && <p className="text-sm text-destructive" role="alert">{res.note}</p>}
 
       {wide && tabsEl}
@@ -575,7 +576,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
           {!scanned && (<>
           {wide && sortEl}
           {!wide && dbOpen && (keptHere || manifest?.[lang]) && (
-            <DbPanel lang={lang} online={online} entry={manifest?.[lang]} kept={keptHere} busy={Boolean(loading)} useDb={useDb} onAsk={askDownload} onRemove={() => setRemoving(true)} onSwitch={() => setForceOnline(!forceOnline)} />
+            <DbPanel lang={lang} online={online} entry={manifest?.[lang]} kept={keptHere} busy={Boolean(loading)} useDb={useDb} onAsk={askDownload} onRemove={() => setRemoving(true)} onRemoveNow={remove} onSwitch={() => setForceOnline(!forceOnline)} />
           )}
           {wide && here && (
             <p className="text-xs text-muted-foreground">
@@ -691,7 +692,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
         </Dialog>
       )}
       {removing && (
-        <ConfirmDialog title={`Remove the ${what} card database?`} action="Remove" cancel="Keep it" onClose={() => setRemoving(false)} onConfirm={remove}>
+        <ConfirmDialog holdTip title={`Remove the ${what} card database?`} action="Remove" cancel="Keep it" onClose={() => setRemoving(false)} onConfirm={remove}>
           {`It frees ${mb(kept[lang]?.bytes || 0)}. Advance Finder then needs internet again. Your collection isn't touched.`}
         </ConfirmDialog>
       )}

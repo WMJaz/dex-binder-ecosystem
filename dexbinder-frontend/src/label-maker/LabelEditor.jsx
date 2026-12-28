@@ -11,6 +11,7 @@ import { setCode } from "./setcodes";
 import { versionName } from "./versions";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmDialog } from "./Collection";
+import { HoldButton } from "./HoldButton";
 
 // drag (from SortableLabels): ref, style, grip and hold handlers, and how to look:
 // compact = folded while any label is dragged, placeholder = the empty slot, overlay = the lifted copy under the finger
@@ -84,9 +85,9 @@ export default function LabelEditor({ item, index, tour, open: isOpen, owned, on
         <Button variant="ghost" size="icon" className="size-11" onClick={onDuplicate} aria-label="Duplicate label" title="Duplicate">
           <Copy />
         </Button>
-        <Button variant="ghost" size="icon" className="size-11 text-destructive" onClick={() => (filled ? setAsking(true) : onRemove())} aria-label="Remove label" title="Remove">
+        <HoldButton variant="ghost" size="icon" className="size-11 text-destructive" onTap={() => (filled ? setAsking(true) : onRemove())} onHold={onRemove} aria-label="Remove label" title={filled ? "Remove (hold to skip the question)" : "Remove"}>
           <Trash2 />
-        </Button>
+        </HoldButton>
       </div>
 
       {zoom && <Lightbox src={item.img} name={item.name} caption={[item.s1, item.s2].filter(Boolean).join(" · ")} onClose={() => setZoom(false)} />}
@@ -180,7 +181,7 @@ export default function LabelEditor({ item, index, tour, open: isOpen, owned, on
         </div>
       )}
       {asking && (
-        <ConfirmDialog title={`Remove “${item.name || `Label ${index + 1}`}”?`} action="Remove" onClose={() => setAsking(false)} onConfirm={() => (setAsking(false), onRemove())}>
+        <ConfirmDialog holdTip title={`Remove “${item.name || `Label ${index + 1}`}”?`} action="Remove" onClose={() => setAsking(false)} onConfirm={() => (setAsking(false), onRemove())}>
           What you filled in goes with it. You can undo it for a few seconds.
         </ConfirmDialog>
       )}

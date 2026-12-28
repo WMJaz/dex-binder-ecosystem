@@ -12,6 +12,7 @@ export const RELEASES = [
       "Take out of a binder is now called Remove from (binder name). A card in a locked binder shows Remove from collection greyed out with a lock, and a short line under it saying which binder locks it",
       "Sort and filter, Advance Finder filters, the card version, currency, binder type and Share now slide up from the bottom too. Swipe down or tap outside to close. On a computer they open in the middle",
       "Removing an empty label doesn't ask, but can still be undone",
+      "Hold to remove: hold a remove or delete button for 1.5 seconds to skip the question. It fills up as you hold; let go early and nothing happens. Undo still works. Backup Replace always asks",
       "Messages can be tapped (Undo) and swiped away while a window or panel is open"],
   },
   {

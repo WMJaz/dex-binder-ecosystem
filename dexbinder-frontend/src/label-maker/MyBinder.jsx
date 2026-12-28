@@ -3,6 +3,7 @@ import { CollectionPicker } from "./Picker";
 import { EmptyState } from "./EmptyState";
 import { ChevronLeft, FolderPlus, Lock, LockOpen, Pencil, Plus, Share2, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HoldButton } from "./HoldButton";
 import { Card } from "@/components/ui/card";
 import { cn } from "cn";
 import { ALL, ALL_NAME, FAV, FAV_NAME, FIXED_NAMES, WISH, WISH_NAME, formatPrice, matchCard } from "./collection";
@@ -218,9 +219,9 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
             <Button variant="ghost" size="icon" className="size-11" onClick={() => setDialog("edit")} aria-label="Edit binder (name and type)" title="Edit binder">
               <Pencil />
             </Button>
-            <Button variant="ghost" size="icon" className="size-11 text-destructive" onClick={() => setDialog("delete")} aria-label="Delete binder" title="Delete">
+            <HoldButton variant="ghost" size="icon" className="size-11 text-destructive" onTap={() => setDialog("delete")} onHold={() => (setOpen(null), onDelete(binder.id))} aria-label="Delete binder" title="Delete (hold to skip the question)">
               <Trash2 />
-            </Button>
+            </HoldButton>
           </>
         )}
       </StickyStrip>
@@ -298,6 +299,7 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
       )}
       {dialog === "delete" && (
         <ConfirmDialog
+          holdTip
           title={`Delete “${binder.name}”?`}
           action="Delete"
           onClose={() => setDialog(null)}
