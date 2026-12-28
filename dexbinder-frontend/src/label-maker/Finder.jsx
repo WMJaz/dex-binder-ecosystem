@@ -11,6 +11,7 @@ import { ScanTip } from "./ScanTip";
 import { codeFirst, withCode } from "./setcodes";
 import { CardTile, ClearButtons, ConfirmDialog, GrowingGrid, StickyStrip } from "./Collection";
 import { Panel } from "./Panel";
+import { ChoiceBar } from "./ChoiceBar";
 import { HoldButton } from "./HoldButton";
 import { EmptyState } from "./EmptyState";
 import { Binder } from "./LoadingScreen";
@@ -466,13 +467,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
   const filtersBody = <Filters f={f} set={set} db={useDb} lists={listsHere} lang={lang} />;
 
   const tabsEl = (
-      <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Language">
-        {LANGS.map(([k, n]) => (
-          <Button key={k} type="button" variant={lang === k ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={lang === k} onClick={() => (setLang(k), setScanned(null), setF((x) => ({ ...x, set: "", rarity: "", legal: "" })))}>
-            {n}
-          </Button>
-        ))}
-      </div>
+      <ChoiceBar label="Language" options={LANGS} value={lang} onChange={(k) => (setLang(k), setScanned(null), setF((x) => ({ ...x, set: "", rarity: "", legal: "" })))} />
   );
   const searchEl = (
           <div className="flex gap-2" data-tour="finder-search">

@@ -119,6 +119,9 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     - Hold to remove (`HoldButton.jsx`): a tap asks (ConfirmDialog, with a hold tip); holding 1.5 s does it at once.
       Used by remove from collection / binder, delete binder, remove a filled-in label, clear Price Compare, remove
       the offline card database. Backup Replace always asks.
+  - Choice bars (V 1.12.2): every "pick one of a few" bar is `ChoiceBar` (`ChoiceBar.jsx`) on shadcn Toggle Group
+    (`components/ui/toggle-group.jsx`) in the grey-box look; one option is always chosen. Rule: pill = tab (swaps
+    what you see), box = choice (a setting or filter on the same screen).
   - Tabs (V 1.12.1): every tab row is `TabBar` (`TabBar.jsx`) on shadcn Tabs (`components/ui/tabs.jsx`) in the app's
     red-pill look; `scroll` makes the phone's sliding row (`TabRow` in `WhereToFind.jsx`).
     - Choices slide up in shadcn's Drawer (`drawer.jsx`, on vaul) through `Panel` (`Panel.jsx`), a Dialog on screens

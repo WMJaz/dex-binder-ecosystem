@@ -12,6 +12,7 @@ import { versionName } from "./versions";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmDialog } from "./Collection";
 import { HoldButton } from "./HoldButton";
+import { ChoiceBar } from "./ChoiceBar";
 
 // drag (from SortableLabels): ref, style, grip and hold handlers, and how to look:
 // compact = folded while any label is dragged, placeholder = the empty slot, overlay = the lifted copy under the finger
@@ -118,26 +119,16 @@ export default function LabelEditor({ item, index, tour, open: isOpen, owned, on
           <div className="col-span-2 flex min-w-0 flex-col gap-1.5 sm:col-span-1">
             <Field label="Line 2" value={item.s1} onChange={set("s1")} placeholder="Set name" />
             {code && (
-              <div role="group" aria-label="Line 2 shows" className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
-                {[
-                  [false, "Set name", () => onChange({ s1: item.s1Name || "" }), !item.s1Name && usingCode],
-                  [true, `Set code (${code})`, () => onChange({ s1: code, s1Name: item.s1 }), false],
-                ].map(([forCode, text, pick, off]) => (
-                  <button
-                    key={text}
-                    type="button"
-                    aria-pressed={usingCode === forCode}
-                    disabled={off}
-                    onClick={() => usingCode !== forCode && pick()}
-                    className={cn(
-                      "h-8 truncate rounded-full px-2 text-xs font-semibold transition-colors disabled:opacity-50",
-                      usingCode === forCode ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-background"
-                    )}
-                  >
-                    {text}
-                  </button>
-                ))}
-              </div>
+              <ChoiceBar
+                label="Line 2 shows"
+                itemClassName="truncate text-xs"
+                value={usingCode}
+                options={[
+                  [false, "Set name", !item.s1Name && usingCode],
+                  [true, `Set code (${code})`, false],
+                ]}
+                onChange={(forCode) => (forCode ? onChange({ s1: code, s1Name: item.s1 }) : onChange({ s1: item.s1Name || "" }))}
+              />
             )}
           </div>
           <Field className="col-span-2 sm:col-span-1" label="Line 3" value={item.s2} onChange={set("s2")} placeholder="Number · year · language" />

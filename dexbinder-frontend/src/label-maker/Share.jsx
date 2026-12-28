@@ -4,6 +4,7 @@ import { Check, Copy, Download, Eye, Images, Loader2, Lock, MessageCircle, Searc
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Panel } from "./Panel";
+import { ChoiceBar } from "./ChoiceBar";
 import { notify } from "./notify";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -137,15 +138,7 @@ export function ShareSheet({ binder, cards, wanted = [], onLock, onClose }) {
 // ---- Share as pictures (pictures.js): for posting where a link isn't enough
 const fileName = (name) => name.replace(/[^\p{L}\p{N} ._-]/gu, "").replace(/\s+/g, " ").trim() || "Binder";
 function Segments({ label, value, options, onChange }) {
-  return (
-    <div className="grid gap-1 rounded-lg bg-muted p-1" style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }} role="group" aria-label={label}>
-      {options.map(([v, name]) => (
-        <Button key={v} type="button" variant={value === v ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={value === v} onClick={() => onChange(v)}>
-          {name}
-        </Button>
-      ))}
-    </div>
-  );
+  return <ChoiceBar label={label} value={value} options={options} onChange={onChange} />;
 }
 function Pictures({ binder, cards, opts, set }) {
   const [made, setMade] = useState(null); // { blobs, urls, sig }

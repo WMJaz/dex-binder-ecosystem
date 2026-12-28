@@ -3,6 +3,7 @@ import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { DexMenuIcon } from "./menuIcons";
 import { StickyStrip } from "./Collection";
 import { Button } from "@/components/ui/button";
+import { ChoiceBar } from "./ChoiceBar";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
@@ -263,13 +264,7 @@ function SetPage({ group, art, query, wished, onBack, onOpenCard, onOpenMissing,
       </Card>
       {group.setId ? (
         <div className="flex items-center gap-3 sm:justify-center">
-          <div className="grid flex-1 grid-cols-3 gap-1 rounded-lg bg-muted p-1 sm:max-w-sm" role="group" aria-label="Show" data-tour="set-show">
-            {SHOW.map(([v, name]) => (
-              <Button key={v} type="button" variant={show === v ? "default" : "ghost"} className="h-9 font-bold" aria-pressed={show === v} onClick={() => setShow(v)}>
-                {name}
-              </Button>
-            ))}
-          </div>
+          <ChoiceBar label="Show" data-tour="set-show" className="flex-1 sm:max-w-sm" options={SHOW} value={show} onChange={setShow} />
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">These cards were typed by hand, so the full set list is not known. Use “Find card” on a label to link a card to its set.</p>
