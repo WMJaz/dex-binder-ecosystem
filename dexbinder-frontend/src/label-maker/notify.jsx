@@ -8,11 +8,12 @@ import { toast } from "sonner";
 const TIME = { success: 4000, undo: 8000, info: 2500 };
 let shown = null;
 
-export function notify({ text, kind = "info", label, run, ms }) {
+// position: "top-center" for a full-screen window whose buttons sit at the bottom (Find card)
+export function notify({ text, kind = "info", label, run, ms, position }) {
   if (shown != null) toast.dismiss(shown);
   const duration = ms || TIME[kind] || TIME.info;
   const action = label && run ? { label, onClick: () => run() } : undefined;
-  const common = { duration, action, className: `dex-toast dex-toast-${kind}`, onDismiss: () => (shown = null), onAutoClose: () => (shown = null) };
+  const common = { duration, action, position, className: `dex-toast dex-toast-${kind}`, onDismiss: () => (shown = null), onAutoClose: () => (shown = null) };
   if (kind === "undo")
     shown = toast(text, {
       ...common,

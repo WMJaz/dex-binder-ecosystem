@@ -7,7 +7,7 @@ export const RELEASES = [
     title: "Clearer questions, messages and choices",
     notes: ["Big decisions now ask in one clear window first: deleting a binder, removing a card or a filled-in label, clearing Price Compare, replacing your data with a backup, and removing the offline card database",
       "After you say yes, a message at the bottom lets you undo it. A bar shows how long you have; touching the message pauses it",
-      "New messages tell you when something worked: a new binder, a new label, a copied link, your Trainer name",
+      "New messages tell you when something worked: a new binder, a new label, a copied link, your Trainer name, and a card added in Find card (shown at the top there, clear of the buttons)",
       "In a card's window, its binders show as tags. Tap Edit to pick binders in a panel that slides up from the bottom",
       "Sort and filter, Advance Finder filters, the card version, currency, binder type and Share now slide up from the bottom too. Swipe down or tap outside to close. On a computer they open in the middle",
       "Removing an empty label doesn't ask, but can still be undone"],

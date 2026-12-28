@@ -23,6 +23,7 @@ import { Preview, usePreview, useSlow } from "./BlurPreview";
 import Lightbox from "./Lightbox";
 import { chartingFix, chartingSearch, clearChartingFix, madeURL, setChartingFix, versionLink } from "./pricecharting";
 import { FixLink } from "./Collection";
+import { notify } from "./notify";
 import WhereToFind, { TabRow } from "./WhereToFind";
 
 const OFFLINE = "The card search did not answer. Check your internet, or paste the link below.";
@@ -108,6 +109,9 @@ function CardPicture({ src }) {
 //   version }, toggle(details, version) -> what to say }
 // startScan: open on the Scan tab (the camera button next to Find card in My Binder and My Dex)
 // onResetLink(cardId, version, url): "Use default page" in Wrong card? Fix it (App: forgets the fix, your copies follow)
+// "Added Milotic (Holo) · you have 1" (or the add's own note, e.g. for the Wishlist)
+const addedText = (a, binder) => `Added ${a.name}${a.version ? ` (${a.version})` : ""}${a.note ? ` · ${a.note}` : `${binder ? ` to ${binder}` : ""} · you have ${a.qty}`}`;
+
 export default function FindCard({ onUse, onClose, collect, owned, startScan = false, onResetLink }) {
   const [added, setAdded] = useState(null); // the last card added to the collection: { name, qty }
   const [lang, setLang] = useState("en"); // "en" English cards, "ja" Japanese cards
@@ -385,7 +389,10 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     const entry = collect.add({ ...details, link: link.url || "" });
     if (!entry) return;
     if (entry.skip) return setMessage(entry.skip); // not added (already there): say why, on this screen
-    setAdded({ name: entry.name, qty: entry.qty, version: versionName(entry.version), note: entry.note });
+    const done = { name: entry.name, qty: entry.qty, version: versionName(entry.version), note: entry.note };
+    setAdded(done);
+    // V 1.12.0: said in a success toast at the top (it was a bar there), clear of Add, Done and Capture Now
+    notify({ text: addedText(done, collect?.binder), kind: "success", position: "top-center" });
     // several scanned cards: back to their tiles, this one marked Added
     if (scan && chosenSlot.current != null && many) {
       const done = new Set(addedSlots).add(chosenSlot.current);
@@ -504,14 +511,10 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
         <div className="shrink-0 space-y-2 p-3">
           <DialogTitle className="pr-10 text-base font-extrabold">Find card</DialogTitle>
           <DialogDescription className="sr-only">{collect ? (collect.about || "Search for a card, or scan it, and add it to your collection.") : "Search for a card and use it on your label."}</DialogDescription>
+          {/* the toast is outside this window, so screen readers hear it here */}
           {added && (
-            <p className="flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-sm font-semibold text-primary" role="status">
-              <CircleCheck className="size-4 shrink-0" />
-              <span className="min-w-0 truncate">
-                Added {added.name}
-                {added.version ? ` (${added.version})` : ""}
-                {added.note ? ` · ${added.note}` : `${collect?.binder ? ` to ${collect.binder}` : ""} · you have ${added.qty}`}
-              </span>
+            <p className="sr-only" role="status" data-find-added>
+              {addedText(added, collect?.binder)}
             </p>
           )}
           <div className={cn("grid grid-cols-3 gap-1 rounded-lg bg-muted p-1", viewing && "max-sm:hidden")} role="group" aria-label="Find a card by">

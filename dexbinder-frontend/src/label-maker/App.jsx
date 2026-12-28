@@ -1054,7 +1054,7 @@ export default function App() {
         )}
       </main>
 
-      <Toaster position="bottom-center" offset={{ bottom: bare ? 16 : 96 }} mobileOffset={{ bottom: bare ? 16 : 96 }} />
+      <Toaster position="bottom-center" offset={{ bottom: bare ? 16 : 96, top: 12 }} mobileOffset={{ bottom: bare ? 16 : 96, top: 12 }} />
 
       <LoadingScreen show={Boolean(busy)} message={busy || ""} delay={0} />
 
