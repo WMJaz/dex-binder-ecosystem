@@ -2,7 +2,7 @@
 // `ms` fills the button and does it straight away (onHold), with no question: the text says "Keep holding to remove…",
 // then "✓ Removed" for a moment. Let go early, or move the finger (a scroll), and the fill drains back: nothing
 // happens, and no question opens either. Keyboard: Enter or Space is a tap. Disabled buttons can't be held.
-// holdText={null} keeps the button's own text while holding (small buttons); icon-only buttons fill from the bottom.
+// holdText={null} keeps the button's own text while holding. Icon-only buttons keep their icon and fill from the bottom.
 import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -72,13 +72,12 @@ export function HoldButton({ onTap, onHold, ms = 1500, holdText = "Keep holding 
     onTap?.(e);
   };
 
+  // icon-only buttons are too small for words: they keep their icon and only fill
   const label =
-    phase === "idle" || (phase === "hold" && holdText === null) ? (
+    icon || phase === "idle" || (phase === "hold" && holdText === null) ? (
       children
     ) : phase === "hold" ? (
       holdText
-    ) : icon ? (
-      <Check />
     ) : (
       <>
         <Check /> {doneText}
