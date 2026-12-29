@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { TipOver, TipsTag } from "./ScanTip";
 import { MoreBelow } from "./MoreBelow";
+import { notify } from "./notify";
 import { cropToCanvas, getScanner, isClear, makeVoter, numberText, scannerStatus } from "./scan";
 import { Binder, TabLoading } from "./LoadingScreen";
 import FitCard, { startCorners } from "./FitCard";
@@ -843,8 +844,11 @@ export default function Scanner({ onResult, onCards }) {
     } catch {
       out = null;
     }
-    // the page usually closes the scanner to show them; if it stays, say so with Scan more
-    if (alive.current && out?.text) setDone({ text: out.text });
+    // the page usually closes the scanner to show them; if it stays (Find card), a toast says what was added and the
+    // camera comes straight back (V 1.12.3: it was a screen with Scan more)
+    if (!alive.current) return;
+    if (out?.text) notify({ text: out.text, kind: "success", position: "top-center" });
+    setDone(null);
   };
 
   // Back to the camera on Check the cards: cards already checked on earlier photos are still added

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, CircleCheck, Download, MonitorSmartphone, Share, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { notify } from "./notify";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 // Installing the app (it is a website saved as an app, no app store).
@@ -106,7 +107,6 @@ export function InstallDialog({ state = "no", online = true, onClose, onSaveBack
   const [, rerender] = useState(0);
   const [steps, setSteps] = useState(false); // no prompt from the browser: show the menu steps instead
   const [saved, setSaved] = useState(false);
-  const [done, setDone] = useState(false);
   useEffect(() => {
     const fn = () => rerender((n) => n + 1);
     listeners.add(fn);
@@ -120,12 +120,16 @@ export function InstallDialog({ state = "no", online = true, onClose, onSaveBack
     p.prompt();
     const { outcome } = await p.userChoice.catch(() => ({ outcome: "dismissed" }));
     prompt = null; // a prompt can only be used once
-    if (outcome === "accepted") setDone(true);
+    if (outcome === "accepted") {
+      // V 1.12.3: the window closes and a toast says where to find the app
+      notify({ text: "Installed. Open Dex-Binder from your home screen or desktop.", kind: "success" });
+      return onClose();
+    }
     else rerender((n) => n + 1);
   };
 
   // Already installed: say so, and how to open it
-  if (state !== "no" && !again && !done) {
+  if (state !== "no" && !again) {
     const inApp = state === "app";
     return (
       <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -172,11 +176,7 @@ export function InstallDialog({ state = "no", online = true, onClose, onSaveBack
           <DialogDescription>No app store: it's this website, saved on your device as an app.</DialogDescription>
         </div>
 
-        {done ? (
-          <p className="rounded-lg bg-primary/10 p-3 text-sm font-semibold text-primary" role="status">
-            Installed. Find Dex-Binder on your home screen or desktop, and open it from there.
-          </p>
-        ) : apple ? (
+        {apple ? (
           <>
             <ul className="space-y-1.5">
               <Point>An app icon on your home screen</Point>
@@ -242,13 +242,13 @@ export function InstallDialog({ state = "no", online = true, onClose, onSaveBack
         )}
 
         <div className="grid gap-2">
-          {!apple && !done && !steps && (
+          {!apple && !steps && (
             <Button className="h-12 text-base font-bold" disabled={!online} onClick={install}>
               <Download /> Install
             </Button>
           )}
-          <Button variant={apple || done || steps ? "default" : "outline"} className="h-11 font-bold" onClick={onClose}>
-            {apple || done || steps ? "Got it" : "Not now"}
+          <Button variant={apple || steps ? "default" : "outline"} className="h-11 font-bold" onClick={onClose}>
+            {apple || steps ? "Got it" : "Not now"}
           </Button>
         </div>
       </DialogContent>

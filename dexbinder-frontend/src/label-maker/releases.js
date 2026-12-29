@@ -10,7 +10,9 @@ export const RELEASES = [
       "\u201cScanner ready\u201d is now a small Ready tag on the camera. The tip about wrong answers shows by itself the first time, then sits behind the Tips tag on the camera",
       "Advance Finder\u2019s scan now opens in a panel that slides up from the bottom on a phone. Tap X or drag the bar at the top down to close it. The matches still show in Advance Finder",
       "When the scanner isn\u2019t sure and asks you to fit the corners, Scan, Camera, Results and Add box now stay at the bottom, always on screen. The tip sits on the photo and hides when you touch it",
-      "On a screen too short for everything, \u201cMore below\u201d shows at the bottom edge until you scroll to the end"],
+      "On a screen too short for everything, \u201cMore below\u201d shows at the bottom edge until you scroll to the end",
+      "\u201cAdded to your collection\u201d (from My Dex) and \u201cJoined with your other copies\u201d (after changing a version) are now short messages at the bottom, instead of a box inside the card\u2019s window",
+      "After installing the app, the Install window closes by itself and a message says where to find it"],
   },
   {
     version: "1.12.2",

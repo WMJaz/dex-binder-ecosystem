@@ -564,7 +564,8 @@ export default function App() {
     const have = new Set(next.cards.filter((c) => c.setId === entry.setId && c.lang === entry.lang).map((c) => c.cardId)).size;
     const total = missingOpen.base.setCount || entry.setCount;
     setMissingOpen(null);
-    setCardOpen({ id: entry.id, note: `Added to your collection${total ? ` · ${have}/${total}` : ""}${wished ? " · taken off your Wishlist" : ""}` }); // now the owned view
+    setCardOpen({ id: entry.id }); // now the owned view
+    showToast({ text: `Added to your collection${total ? ` · ${have}/${total}` : ""}${wished ? " · taken off your Wishlist" : ""}`, kind: "success" }); // V 1.12.3: a toast, not a note in the window
   };
   const missingCard = (() => {
     if (!missingOpen) return null;
@@ -1135,7 +1136,6 @@ export default function App() {
 
       {openCard && (
         <CardSheet
-          note={cardOpen.note}
           key={openCard.id}
           card={openCard}
           binders={collection.binders}
@@ -1162,7 +1162,10 @@ export default function App() {
             colRef.current = r.collection;
             setCollection(r.collection);
             keepData();
-            if (r.joined) setCardOpen({ ...cardOpen, id: r.id, note: `Joined with your other ${versionName(version) || "copies"}: you have ${r.collection.cards.find((c) => c.id === r.id)?.qty}` });
+            if (r.joined) {
+              setCardOpen({ ...cardOpen, id: r.id });
+              showToast({ text: `Joined with your other ${versionName(version) || "copies"}: you have ${r.collection.cards.find((c) => c.id === r.id)?.qty}`, kind: "success" });
+            }
           }}
           onRemove={() => removeCard(openCard.id)}
           onFav={(on) => updateCard(openCard.id, { fav: on })}

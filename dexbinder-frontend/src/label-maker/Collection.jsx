@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookmarkMinus, BookmarkPlus, Check, CircleCheck, ExternalLink, Hand, Heart, Loader2, Lock, Minus, Pencil, Plus, RotateCcw, Search, Star, Tag, Trash2, Wifi, WifiOff, X, ZoomIn } from "lucide-react";
+import { BookmarkMinus, BookmarkPlus, Check, ExternalLink, Hand, Heart, Loader2, Lock, Minus, Pencil, Plus, RotateCcw, Search, Star, Tag, Trash2, Wifi, WifiOff, X, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -537,7 +537,7 @@ export function FixLink({ card, current, defaultUrl, modified, onCancel, onSave,
   );
 }
 
-export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, online = true, missing, note, sale, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo, onLink, onResetLink, onVersion, onFav }) {
+export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, online = true, missing, sale, onClose, onQty, onBinder, onLabel, onRemove, onLeaveBinder, onInfo, onLink, onResetLink, onVersion, onFav }) {
   const [confirm, setConfirm] = useState(false);
   const [leaving, setLeaving] = useState(false); // Remove from this binder asks first (V 1.12.0)
   // "Wrong card? Fix it": the right PriceCharting page, pasted by hand (kept for this card in this browser)
@@ -742,11 +742,6 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
             </div>
 
             <div className={cn("space-y-4", view !== "details" && "max-sm:hidden", side !== "details" && "sm:hidden")}>
-              {note && (
-                <p className="flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-sm font-semibold text-primary" role="status">
-                  <CircleCheck className="size-4 shrink-0" /> {note}
-                </p>
-              )}
               {lockedHere && !viewOnly && (
                 <p className="flex items-center gap-2 rounded-lg border border-gold bg-gold/20 px-3 py-2 text-sm font-semibold">
                   <Lock className="size-4 shrink-0" /> “{binders.find((b) => b.id === binderId)?.name}” is locked. Unlock it to change this card there.
