@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Panel } from "./Panel";
-import { cn } from "cn";
+import { Chip } from "./Chip";
 import { rarityFromCode, savedSetDates } from "./cards";
 import { byNumber } from "./collection";
 import { versionBadge } from "./versions";
@@ -173,23 +173,6 @@ export function FilterChips({ page, f, onChange }) {
   );
 }
 
-function Chip({ on, onClick, color, children }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      style={on && color ? { background: color[0], borderColor: color[0], color: color[1] } : undefined}
-      className={cn(
-        "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition-colors",
-        on ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"
-      )}
-    >
-      {color && !on && <span className="size-2.5 rounded-full ring-1 ring-foreground/25" style={{ background: color[0] }} aria-hidden="true" />}
-      {children}
-    </button>
-  );
-}
 function Group({ title, children }) {
   return (
     <fieldset className="space-y-2">

@@ -2,6 +2,12 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.12.4",
+    date: "2026-12-29",
+    title: "Tidier filter chips",
+    notes: ["The chips you tap to pick in Sort and filter, Advance Finder\u2019s filters and the Version row are now one shared part, built on the same design kit as the rest of the app. They look and work the same as before"],
+  },
+  {
     version: "1.12.3",
     date: "2026-12-29",
     title: "A scanner that fits the screen",

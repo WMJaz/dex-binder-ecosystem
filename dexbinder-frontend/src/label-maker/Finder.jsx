@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
+import { Chip } from "./Chip";
 import { ScanTip } from "./ScanTip";
 import { codeFirst, withCode } from "./setcodes";
 import { CardTile, ClearButtons, ConfirmDialog, GrowingGrid, StickyStrip } from "./Collection";
@@ -62,20 +63,6 @@ function rowOf(d, r) {
   return i < 0 ? null : d.rows.find((c) => c[0] === i && String(c[1]) === r.number) || null;
 }
 
-function Chip({ on, onClick, color, children }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      style={on && color ? { background: color[0], borderColor: color[0], color: color[1] } : undefined}
-      className={cn("inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted")}
-    >
-      {color && !on && <span className="size-2.5 rounded-full ring-1 ring-foreground/25" style={{ background: color[0] }} aria-hidden="true" />}
-      {children}
-    </button>
-  );
-}
 // One of a list (tap the chosen one again for "any")
 const pickOne = (list, value, set) => list.map(([k, name]) => <Chip key={k} on={value === k} onClick={() => set(value === k ? "" : k)}>{name}</Chip>);
 // Any of the types (several can be on)

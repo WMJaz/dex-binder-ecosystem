@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Panel } from "./Panel";
 import { cn } from "cn";
+import { Chip } from "./Chip";
 import { moneyOf, versionPrice } from "./MarketPrices";
 import { formatMoney, useCurrency, useMoneyText } from "./rates";
 import { EXTRAS, typedVersion, versionBadge, versionName, versionsOf } from "./versions";
@@ -140,15 +141,9 @@ export function VersionChips({ card, name, value, onChange }) {
   const other = value && !shown.some((v) => v.key === value); // picked from More…: shown as its own chip
   const price = versionPrice(card, value);
   const chip = (key, label) => (
-    <button
-      key={key}
-      type="button"
-      aria-pressed={value === key}
-      onClick={() => onChange(key)}
-      className={cn("h-9 max-w-full truncate rounded-full border px-3 text-xs font-bold transition-colors", value === key ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted")}
-    >
-      {label}
-    </button>
+    <Chip key={key} on={value === key} onClick={() => onChange(key)} className="max-w-full text-xs font-bold">
+      <span className="truncate">{label}</span>
+    </Chip>
   );
   return (
     <div className="space-y-1.5" role="group" aria-label="Version">

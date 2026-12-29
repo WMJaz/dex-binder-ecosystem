@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Bug, ChevronDown, Share2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
+import { Chip } from "./Chip";
 import { clearReport, shareReport, showReport, useScanReportOn, useScanReports } from "./scandebug";
 import { version } from "./version.json";
 
@@ -31,15 +32,14 @@ export function ScanReport({ className }) {
       {list.length > 1 && (
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Which photo" data-report-photos>
           {list.map((r, i) => (
-            <button
+            <Chip
               key={r.part ?? i}
-              type="button"
-              aria-pressed={i === at}
+              on={i === at}
               onClick={() => (setSaved(""), showReport(i))}
-              className={cn("h-8 rounded-full border px-3 text-xs font-bold", i === at ? "border-amber-600 bg-amber-200 text-amber-950 dark:border-amber-500 dark:bg-amber-800 dark:text-amber-50" : "border-amber-300 hover:bg-amber-100 dark:border-amber-800 dark:hover:bg-amber-900")}
+              className="h-8 border-amber-300 bg-transparent text-xs font-bold hover:bg-amber-100 data-[state=on]:border-amber-600 data-[state=on]:bg-amber-200 data-[state=on]:text-amber-950 data-[state=on]:hover:bg-amber-200 dark:border-amber-800 dark:hover:bg-amber-900 dark:data-[state=on]:border-amber-500 dark:data-[state=on]:bg-amber-800 dark:data-[state=on]:text-amber-50"
             >
               Photo {(r.part ?? i) + 1}
-            </button>
+            </Chip>
           ))}
           {list.length < (tr.parts || 0) && <span className="self-center text-muted-foreground">of {tr.parts}</span>}
         </div>
