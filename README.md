@@ -115,10 +115,14 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   - PriceCharting tab (V 1.12.5, `PricePanel` in `PricePage.jsx`): PriceCharting's pages refuse to be shown inside
     other sites (the frame shows "refused to connect"), so there is no frame any more. Find card, the card window and
     Price Compare show the card, its PriceCharting address, Go to PriceCharting (outline button, opens the browser)
-    and "Your PriceCharting prices": one US dollar price per grade (Ungraded, PSA 10 … PSA 1) that you read there,
-    with the day noted, converted to the picked currency. Kept per card and version in `dexPcPrices` (`pcprices.js`)
+    and, first, "Your PriceCharting prices": one US dollar price per grade (Ungraded, PSA 10 … PSA 1) that you read
+    there, with the day noted; the price in the picked currency big, the dollars small, and a note ("for easy
+    reference only…") once there are some. Manage prices (V 1.12.6) edits every grade at once: a tab per grade with its
+    price, a box with an icon-only Clear (HoldButton: tap asks, hold clears; applied on Save), Cancel | Save
+    (SaveButton's check) and Clear all prices (tap asks, hold clears at once, Undo). Shared binder links carry them
+    (`p` in share.js); the viewer sees "<Trainer>'s PriceCharting prices", read-only, in their own currency. Kept per card and version in `dexPcPrices` (`pcprices.js`)
     and in backups (`pcPrices`; Add keeps the newer price of a grade, Replace takes the file's, older backups leave
-    them as they are). Removing one has an Undo toast. The tab after it, "Under Construction" (`UnderConstruction`),
+    them as they are). The tab after it, "Under Construction" (`UnderConstruction`),
     is kept for graded prices, PSA charts and population (source not chosen yet). The Slab Label Maker's link box
     has an icon-only Check link button that opens the link typed.
   - Questions, messages and choices (V 1.12.0, shadcn on Radix, in `components/ui`):

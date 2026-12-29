@@ -865,7 +865,8 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                   <PricePanel
                     url={link}
                     sub={[card.set, card.number && `#${card.number}`, pageVersion && versionName(pageVersion)].filter(Boolean).join(" · ")}
-                    noteKey={priceKey({ lang: card.lang, cardId: card.cardId, version: pageVersion, link })}
+                    noteKey={viewOnly ? null : priceKey({ lang: card.lang, cardId: card.cardId, version: pageVersion, link })}
+                    shared={viewOnly ? { prices: card.pc, by: viewOnly.by } : undefined}
                   />
                 </div>
                 <div className="flex min-h-10 shrink-0 items-center justify-between gap-3 border-t px-4">

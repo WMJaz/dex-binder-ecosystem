@@ -57,22 +57,43 @@ export function priceKey({ lang, cardId, version, link }) {
 export const usePcPrices = (key) => useSyncExternalStore(subscribe, () => (key && all[key]) || NONE);
 const NONE = {};
 
-export function notePrice(key, grade, usd) {
-  if (!key || !GRADE_KEYS.has(grade) || !(usd > 0)) return;
-  save({ ...all, [key]: { ...all[key], [grade]: { usd: Math.round(usd * 100) / 100, at: Date.now() } } });
-}
-export function forgetPrice(key, grade) {
-  if (!key || !all[key]?.[grade]) return;
-  const { [grade]: gone, ...rest } = all[key];
+// Manage prices (V 1.12.6): every grade at once. typed: { grade: dollars } (a grade left out, or 0, has no price). A
+// price that didn't change keeps the day it was noted.
+export function setPrices(key, typed) {
+  if (!key) return;
+  const old = all[key] || {};
+  const g = {};
+  for (const [grade, v] of Object.entries(typed)) {
+    if (!GRADE_KEYS.has(grade) || !(v > 0 && v < 1e9)) continue;
+    const usd = Math.round(v * 100) / 100;
+    g[grade] = old[grade]?.usd === usd ? old[grade] : { usd, at: Date.now() };
+  }
   const next = { ...all };
-  if (Object.keys(rest).length) next[key] = rest;
+  if (Object.keys(g).length) next[key] = g;
   else delete next[key];
+  save(next);
+}
+// Clear all prices of a card and version; gives back what was there, for Undo (putPrices)
+export function clearPrices(key) {
+  const gone = key && all[key];
+  if (!gone) return null;
+  const next = { ...all };
+  delete next[key];
   save(next);
   return gone;
 }
-// Puts a removed price back as it was (Undo)
-export function putPrice(key, grade, note) {
-  if (key && goodNote(note)) save({ ...all, [key]: { ...all[key], [grade]: note } });
+export function putPrices(key, grades) {
+  const g = cleanPrices({ x: grades }).x;
+  if (key && g) save({ ...all, [key]: g });
+}
+export const pricesOf = (key) => (key && all[key]) || null;
+
+// Shared binder links (share.js): a card's prices, short. [[grade, usd, at], …] ↔ { grade: { usd, at } }
+export const packPrices = (g) => Object.entries(g || {}).map(([k, n]) => [k, n.usd, n.at]);
+export function unpackPrices(list) {
+  if (!Array.isArray(list)) return null;
+  const g = cleanPrices({ x: Object.fromEntries(list.filter((e) => Array.isArray(e) && e.length === 3).map(([k, usd, at]) => [k, { usd, at }])) }).x;
+  return g && Object.keys(g).length ? g : null;
 }
 
 // Backups: everything, as it is now; restoring replaces it, or adds to it (the newer price of a grade wins)

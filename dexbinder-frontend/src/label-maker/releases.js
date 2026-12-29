@@ -2,6 +2,16 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.12.6",
+    date: "2026-12-29",
+    title: "Manage prices",
+    notes: ["The PriceCharting tab now shows your prices first, then the link and Go to PriceCharting",
+      "Your prices show big in your currency, with the dollars small under them, and a note that they're for easy reference only",
+      "Manage prices edits every grade at once: tap a grade's tab (its price shows on the tab), type the price, then Save. The check draws itself",
+      "Clear a grade's price with the eraser beside the box, or Clear all prices. Tap to be asked first, or hold to clear at once. Clear all has Undo",
+      "When you share a binder, your PriceCharting prices go with it. The person opening it sees them read-only, in their own currency"],
+  },
+  {
     version: "1.12.5",
     date: "2026-12-29",
     title: "PriceCharting, the new way",
