@@ -92,6 +92,9 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     card, the app header), when nothing covers them, get their own layer for the change (Android Chrome drew them under
     the address bar in the page's picture when scrolled); reduce motion: at once. Shiny (`SHINY`, 1 in 5 flips): a blue sun (shiny Espeon's eye) on green or a golden moon with
     blue stars, a sparkle burst and a star mark beside the label; kept in `dexThemeShiny` until the next flip
+  - Sound (`sound.js`): a shiny flip plays a short sparkle sound (`sparkle.mp3`, made for the app, built into the page)
+    with the sparkle. The Sound switch in the Debug mode window turns it off (`dexSound` = "0"; stays as set
+    after debug mode is off); on by default
   - Pick from My collection (`Picker.jsx`, `CollectionPicker`): one window for a binder's My collection button,
     Price Compare and a label's From My collection button. One list, no headings: Favorites first, then your cards
     newest first, then your Wishlist; cards already there dimmed with a tag. Empty states use `EmptyState` (`EmptyState.jsx`) with

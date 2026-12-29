@@ -18,6 +18,7 @@ import { CardSheet, SearchBar, StickyStrip } from "./Collection";
 import { CollectionPicker } from "./Picker";
 import { SHINY, SPARKLE_DELAY, THEME_DELAY, applyTheme } from "./ThemeSwitch";
 import { useAlwaysShiny } from "./scandebug";
+import { playSparkle } from "./sound";
 import Finder from "./Finder";
 import ComparePage from "./Compare";
 import { MAX as COMPARE_MAX, fromDetails, inList, loadCompare, saveCompare } from "./compare";
@@ -327,7 +328,10 @@ export default function App() {
     const lucky = Math.random() < SHINY; // 1 in 5 flips land shiny (only the switch's colors)
     const shown = lucky || forceShiny; // debug mode's Always shiny: every flip shows it (the real roll is still kept)
     setShiny(lucky);
-    if (shown) setShinyBurst((n) => n + 1);
+    if (shown) {
+      setShinyBurst((n) => n + 1);
+      playSparkle(0.45); // with the sparkle, unless Sound is off
+    }
     try {
       if (lucky) localStorage.setItem("dexThemeShiny", "1");
       else localStorage.removeItem("dexThemeShiny");

@@ -12,6 +12,7 @@ import { ShinyMark } from "./ThemeSwitch";
 import { version } from "./version.json";
 import { setDebugSetting, setScanDebug, useDebugSetting } from "./scandebug";
 import { TabLoading } from "./LoadingScreen";
+import { setSound, useSound } from "./sound";
 
 const day = (iso) => {
   const t = Date.parse(iso || "");
@@ -52,6 +53,7 @@ export function DebugWindow({ online, onClose }) {
   const data = useUpdates(online);
   const report = useDebugSetting("report");
   const shiny = useDebugSetting("shiny");
+  const sound = useSound();
   const build = document.querySelector('meta[name="dex-build"]')?.content;
   const off = () => {
     setScanDebug(false);
@@ -84,6 +86,13 @@ export function DebugWindow({ online, onClose }) {
               <span className="block text-sm text-muted-foreground">The Dark mode switch is always shiny, with the sparkle on every flip. Only while debug mode is on.</span>
             </span>
             <Switch checked={shiny} onCheckedChange={(v) => setDebugSetting("shiny", v)} aria-label="Always shiny" className="mt-0.5" />
+          </label>
+          <label className="flex items-start gap-3 p-3" data-debug-sound>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-bold">Sound</span>
+              <span className="block text-sm text-muted-foreground">The little sparkle sound on a shiny Dark mode flip. Stays as set after debug mode is off.</span>
+            </span>
+            <Switch checked={sound} onCheckedChange={setSound} aria-label="Sound" className="mt-0.5" />
           </label>
         </section>
 
