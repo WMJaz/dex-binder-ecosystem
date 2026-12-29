@@ -127,6 +127,12 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     them as they are). The tab after it, "Under Construction" (`UnderConstruction`),
     is kept for graded prices, PSA charts and population (source not chosen yet). The Slab Label Maker's link box
     has an icon-only Check link button that opens the link typed.
+  - Fold handle (V 1.12.7, `Fold.jsx`, phones only): a handle on the line under the top part of the card window and
+    Find card folds it (`FoldRows`, a grid-rows transition) and the bottom buttons shrink into one row (`FoldBar`:
+    buttons placed absolutely, gliding; `Shrink` words keep the full names). The card window also folds by itself on
+    the price tabs and opens on Details / Where to find; its picture glides into the title bar (a moving copy measured
+    with the transitions' end) with a ×copies badge. Find card folds only by the handle; Back to results becomes a small
+    arrow. Computers never fold.
   - Collectr tab (V 1.12.7, `CollectrTab.jsx`, `collectr.js`, `FramePage.jsx`): Collectr's own page of the card in a
     frame, as the PriceCharting tab worked until V 1.12.5. Collectr's product number is TCGplayer's, which TCGdex gives
     per version (`tcgplayerNumber`), so the page is app.getcollectr.com/explore/product/<number>; a card without one

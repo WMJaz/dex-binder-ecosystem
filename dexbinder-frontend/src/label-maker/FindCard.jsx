@@ -29,6 +29,7 @@ import { FixLink } from "./Collection";
 import { notify } from "./notify";
 import WhereToFind, { TabRow } from "./WhereToFind";
 import { TabBar } from "./TabBar";
+import { FoldBar, FoldHandle, FoldRows, Shrink, useFold, usePhone } from "./Fold";
 
 const OFFLINE = "The card search did not answer. Check your internet and try again.";
 // The name read on a scanned card, as its matches show it ("Milotic" for Milotic ex and Milotic V too), for a search
@@ -374,6 +375,13 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const japanPage = pick?.needsName ? (typedName ? japaneseURL(pick.card.set.id, typedName, num(pick.card.localId)) : "") : pick?.url || "";
   const defaultUrl = !pick ? "" : chosenLang === "ja" ? (fixedUrl ? "" : japanPage) : versionLink(madeURL(pick.card), version);
   const viewing = Boolean(chosen); // the page is open below the results
+  // V 1.12.7 (phones): the handle folds Back to results and the line under it (never by itself here)
+  const fold = useFold();
+  const phone = usePhone();
+  const folded = viewing && fold.folded;
+  useEffect(() => {
+    if (!chosen) fold.set(false);
+  }, [chosen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // another card (or none): the fix panel closes
   useEffect(() => setFixing(false), [chosen]);
@@ -502,6 +510,37 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     </div>
   );
 
+  // Phone, a card open (V 1.12.7): the same buttons; folded, one row with Add wide and the Wishlist as a heart
+  const wishTone = wishNow.state === "on" && "border-[#ed93b1] bg-[#fbeaf0] text-[#72243e] hover:bg-[#f4c0d1] hover:text-[#72243e] dark:border-[#ed93b1] dark:bg-[#72243e]/40 dark:text-[#f4c0d1] dark:hover:bg-[#72243e]/60 dark:hover:text-[#f4c0d1]";
+  const subLines = collect ? [collect.full, collect.binder && `+ ${collect.binder}`, collect.locked && `“${collect.locked}” is locked: not added there`].filter(Boolean) : [];
+  const addTo = action.startsWith("Add to ") ? action.slice(3) : ""; // folded: "Add", the rest shrinks away
+  const barItems = !collect
+    ? [{ key: "use", h: 44, el: () => <Button className="size-full font-bold" disabled={!pick} onClick={use}>{action}</Button> }]
+    : [
+        { key: "add", h: subLines.length ? 32 + 16 * subLines.length : 44, fh: subLines.length ? 32 + 16 * subLines.length : 44, el: (f) => (
+          <Button className="size-full flex-col gap-0 py-1.5 font-bold" disabled={!pick || Boolean(collect.full)} onClick={use}>
+            <span className="flex items-center gap-2">
+              {collect.icon || <BookmarkPlus />}
+              <span>{addTo ? <>Add<Shrink folded={f}>&nbsp;{addTo.slice(1)}</Shrink></> : action}</span>
+            </span>
+            {subLines.map((t) => <span key={t} className="max-w-full truncate text-xs font-normal opacity-90">{t}</span>)}
+          </Button>
+        ) },
+        collect.wish && pick && wishNow.state !== "own" && { key: "wish", h: 44, el: (f) => (
+          <Button
+            variant="outline"
+            className={cn("size-full gap-0 px-0 font-bold", wishTone)}
+            aria-pressed={wishNow.state === "on"}
+            data-wish={wishNow.state}
+            onClick={() => setMessage(collect.wish.toggle(details, version))}
+          >
+            <Heart className={cn(wishNow.state === "on" && "fill-current text-[#993556] dark:text-[#ed93b1]")} />
+            <Shrink folded={f} gap>{wishNow.state === "on" ? "On your Wishlist" : "Add to Wishlist"}</Shrink>
+          </Button>
+        ) },
+        added && { key: "done", h: 44, w: 76, el: () => <Button variant="secondary" className="size-full font-bold" onClick={onClose}>Done</Button> },
+      ].filter(Boolean);
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -509,7 +548,25 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
         className="inset-0 m-auto flex h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:h-[92vh] sm:max-w-4xl sm:rounded-xl"
       >
         <div className="shrink-0 space-y-2 p-3">
-          <DialogTitle className="pr-10 text-base font-extrabold">Find card</DialogTitle>
+          <div className="flex items-center pr-10">
+            {/* folded: Back to results is this small arrow */}
+            {viewing && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon"
+                className={cn("h-8 shrink-0 overflow-hidden transition-[width,margin,opacity] duration-300 ease-[cubic-bezier(.3,.7,.2,1)] motion-reduce:transition-none sm:hidden", folded ? "mr-2 w-8 opacity-100" : "w-0 opacity-0")}
+                onClick={back}
+                aria-label="Back to results"
+                aria-hidden={!folded || undefined}
+                inert={!folded || undefined}
+                data-fold-back
+              >
+                <ChevronLeft />
+              </Button>
+            )}
+            <DialogTitle className="text-base font-extrabold">Find card</DialogTitle>
+          </div>
           <DialogDescription className="sr-only">{collect ? (collect.about || "Search for a card, or scan it, and add it to your collection.") : "Search for a card and use it on your label."}</DialogDescription>
           {/* the toast is outside this window, so screen readers hear it here */}
           {added && (
@@ -590,16 +647,20 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
               )}
             </div>
           )}
-          {viewing && (
-            <Button type="button" variant="secondary" className="h-10 sm:hidden" onClick={back}>
-              <ChevronLeft /> Back to results
-            </Button>
-          )}
-          <p className="text-xs text-muted-foreground" role="status">
-            {message}
-          </p>
-          {/* after a scan that wasn't sure: what usually causes it (the message says so; it changes with the next step) */}
-          {(message.startsWith("Not sure which one") || message.includes(" not sure: tap it")) && <ScanTip when="unsure" />}
+          <FoldRows folded={folded}>
+            <div className="space-y-2">
+              {viewing && (
+                <Button type="button" variant="secondary" className="h-10 sm:hidden" onClick={back}>
+                  <ChevronLeft /> Back to results
+                </Button>
+              )}
+              <p className="text-xs text-muted-foreground" role="status">
+                {message}
+              </p>
+              {/* after a scan that wasn't sure: what usually causes it (the message says so; it changes with the next step) */}
+              {(message.startsWith("Not sure which one") || message.includes(" not sure: tap it")) && <ScanTip when="unsure" />}
+            </div>
+          </FoldRows>
         </div>
 
         {/* Nothing picked: a grid of cards. Picked: a strip, with the PriceCharting page below */}
@@ -690,9 +751,10 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
 
         {viewing && (
           <div className="flex min-h-0 flex-1 flex-col border-t sm:grid sm:grid-cols-[340px_minmax(0,1fr)]">
-            {/* Phone: Details | Where to find | PriceCharting | TCGplayer | Cardmarket (full names; the row slides) */}
+            {/* Phone: the handle on this line (V 1.12.7), then Details | Where to find | the price pages */}
+            <FoldHandle folded={folded} onToggle={fold.toggle} line={false} />
             {tabs && (
-              <div className="shrink-0 border-b px-3 py-2 sm:hidden">
+              <div className="shrink-0 border-b px-3 pt-4 pb-2 sm:hidden">
                 <TabRow tabs={[["details", "Details"], ["where", "Where to find"], ...MARKETS]} value={view} onChange={show} />
               </div>
             )}
@@ -817,34 +879,38 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
           </div>
         )}
 
-        <div hidden={scan && !hits.length && !chosen} className="mt-auto flex shrink-0 flex-col gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:flex-row">
-          {collect ? (
-            <>
-              <Button className="h-auto min-h-11 shrink-0 flex-col gap-0 py-1.5 font-bold" disabled={!pick || Boolean(collect.full)} onClick={use}>
-                <span className="flex items-center gap-2">{collect.icon || <BookmarkPlus />} {action}</span>
-                {collect.full && <span className="text-xs font-normal opacity-90">{collect.full}</span>}
-                {collect.binder && <span className="text-xs font-normal opacity-90">+ {collect.binder}</span>}
-                {collect.locked && <span className="text-xs font-normal opacity-90">“{collect.locked}” is locked: not added there</span>}
-              </Button>
-              {collect.wish && pick && wishNow.state !== "own" && (
-                <Button
-                  variant="outline"
-                  className={cn("h-11 shrink-0 font-bold", wishNow.state === "on" && "border-[#ed93b1] bg-[#fbeaf0] text-[#72243e] hover:bg-[#f4c0d1] hover:text-[#72243e] dark:border-[#ed93b1] dark:bg-[#72243e]/40 dark:text-[#f4c0d1] dark:hover:bg-[#72243e]/60 dark:hover:text-[#f4c0d1]")}
-                  aria-pressed={wishNow.state === "on"}
-                  data-wish={wishNow.state}
-                  onClick={() => {
-                    setMessage(collect.wish.toggle(details, version));
-                  }}
-                >
-                  <Heart className={cn(wishNow.state === "on" && "fill-current text-[#993556] dark:text-[#ed93b1]")} /> {wishNow.state === "on" ? "On your Wishlist" : "Add to Wishlist"}
+        {phone && viewing ? (
+          <FoldBar folded={folded} items={barItems} />
+        ) : (
+          <div hidden={scan && !hits.length && !chosen} className="mt-auto flex shrink-0 flex-col gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:flex-row">
+            {collect ? (
+              <>
+                <Button className="h-auto min-h-11 shrink-0 flex-col gap-0 py-1.5 font-bold" disabled={!pick || Boolean(collect.full)} onClick={use}>
+                  <span className="flex items-center gap-2">{collect.icon || <BookmarkPlus />} {action}</span>
+                  {collect.full && <span className="text-xs font-normal opacity-90">{collect.full}</span>}
+                  {collect.binder && <span className="text-xs font-normal opacity-90">+ {collect.binder}</span>}
+                  {collect.locked && <span className="text-xs font-normal opacity-90">“{collect.locked}” is locked: not added there</span>}
                 </Button>
-              )}
-              {added && <Button variant="secondary" className="h-11 shrink-0 font-bold" onClick={onClose}>Done</Button>}
-            </>
-          ) : (
-            <Button className="h-11 shrink-0 font-bold" disabled={!pick} onClick={use}>{action}</Button>
-          )}
-        </div>
+                {collect.wish && pick && wishNow.state !== "own" && (
+                  <Button
+                    variant="outline"
+                    className={cn("h-11 shrink-0 font-bold", wishNow.state === "on" && "border-[#ed93b1] bg-[#fbeaf0] text-[#72243e] hover:bg-[#f4c0d1] hover:text-[#72243e] dark:border-[#ed93b1] dark:bg-[#72243e]/40 dark:text-[#f4c0d1] dark:hover:bg-[#72243e]/60 dark:hover:text-[#f4c0d1]")}
+                    aria-pressed={wishNow.state === "on"}
+                    data-wish={wishNow.state}
+                    onClick={() => {
+                      setMessage(collect.wish.toggle(details, version));
+                    }}
+                  >
+                    <Heart className={cn(wishNow.state === "on" && "fill-current text-[#993556] dark:text-[#ed93b1]")} /> {wishNow.state === "on" ? "On your Wishlist" : "Add to Wishlist"}
+                  </Button>
+                )}
+                {added && <Button variant="secondary" className="h-11 shrink-0 font-bold" onClick={onClose}>Done</Button>}
+              </>
+            ) : (
+              <Button className="h-11 shrink-0 font-bold" disabled={!pick} onClick={use}>{action}</Button>
+            )}
+          </div>
+        )}
         {zoom && pick && <Lightbox src={`${pick.card.image}/low.webp`} name={details.name} caption={[details.s1, details.s2].filter(Boolean).join(" · ")} onClose={() => setZoom(false)} />}
       </DialogContent>
     </Dialog>

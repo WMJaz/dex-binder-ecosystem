@@ -29,6 +29,7 @@ import { SaveButton } from "./SaveButton";
 import { Panel } from "./Panel";
 import { HoldButton } from "./HoldButton";
 import { useSetInfo } from "./cardstore";
+import { FoldBar, FoldHandle, FoldRows, Shrink, useFold } from "./Fold";
 import { Preview, usePreview, useSlow } from "./BlurPreview";
 
 // A card's picture with a loading shimmer, or its blurry preview when this device has it (previews.js), which the
@@ -625,10 +626,17 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
   const inside = binders.find((b) => b.id === binderId);
   const MARKETS = [["price", "PriceCharting"], ["collectr", "Collectr"], ["soon", "Under Construction"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
   const isPrice = MARKETS.some(([v]) => v === view);
+  // V 1.12.7 (phones): the top folds, by the handle on any tab, and by itself on the price tabs (Fold.jsx)
+  const sheet = useRef(null);
+  const bigPic = useRef(null);
+  const smallPic = useRef(null);
+  const fold = useFold({ big: bigPic, small: smallPic, box: sheet });
   const show = (v) => {
     setView(v);
     if (MARKETS.some(([m]) => m === v)) setMarket(v);
+    fold.set(MARKETS.some(([m]) => m === v));
   };
+  const badge = !missing && (!viewOnly || viewOnly.copies) ? card.qty : null; // copies, on the small picture
 
   const locks = binders.filter((b) => b.locked && b.cards.includes(card.id)); // locked binders this card is in
   const copies = lockedHere ? (
@@ -678,13 +686,72 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
     </>
   );
 
+  // Phone: the buttons at the bottom; folded, one row with Add (or the label) wide and the rest as icons
+  const folded = fold.folded;
+  const wishOn = missing?.wish && missing.wish.version !== null;
+  const barItems = viewOnly
+    ? []
+    : !missing
+      ? [{ key: "label", h: 48, el: (f) => (
+          <Button className="size-full text-base font-bold" onClick={() => onLabel()}>
+            <Tag /> <span>Make a label<Shrink folded={f}>&nbsp;for this card</Shrink></span>
+          </Button>
+        ) }]
+      : [
+          { key: "add", h: 48, el: (f) => (
+            <Button className="size-full text-base font-bold" disabled={!missing.ready} onClick={() => missing.onAdd(addVersion)}>
+              {missing.ready || !online ? <BookmarkPlus /> : <Loader2 className="animate-spin" />} <span>Add<Shrink folded={f}>&nbsp;to My Collection</Shrink></span>
+            </Button>
+          ) },
+          !online && !missing.ready && { key: "net", h: 16, out: true, el: () => <p className="w-full text-center text-xs text-muted-foreground">Adding needs internet.</p> },
+          missing.wish && { key: "wish", h: 44, el: (f) =>
+            wishOn ? (
+              <Button variant="outline" className="size-full gap-0 border-[#ed93b1] bg-[#fbeaf0] px-0 text-[#72243e] hover:bg-[#f4c0d1] hover:text-[#72243e] dark:border-[#ed93b1] dark:bg-[#72243e]/40 dark:text-[#f4c0d1] dark:hover:bg-[#72243e]/60 dark:hover:text-[#f4c0d1] font-bold" onClick={() => missing.wish.onUnwish()} aria-pressed="true" data-wish="on">
+                <Heart className="fill-current text-[#993556] dark:text-[#ed93b1]" />
+                <Shrink folded={f} gap>On your Wishlist{missing.wish.version ? ` (${versionName(missing.wish.version)})` : ""} · Remove</Shrink>
+              </Button>
+            ) : (
+              <Button variant="outline" className="size-full gap-0 px-0 font-bold" onClick={() => missing.wish.onWish(addVersion)} aria-pressed="false" data-wish="off">
+                <Heart />
+                <Shrink folded={f} gap>Add to Wishlist{addVersion ? ` (${versionName(addVersion)})` : ""}</Shrink>
+              </Button>
+            ) },
+          { key: "label", h: 44, el: (f) => (
+            <Button variant="secondary" className="size-full gap-0 px-0 font-bold" disabled={!missing.ready} onClick={() => onLabel(addVersion)}>
+              <Tag /> <Shrink folded={f} gap>Make a label for this card</Shrink>
+            </Button>
+          ) },
+          missing.inBinder && { key: "out", h: 44, out: true, el: () => (
+            <Button variant="ghost" className="size-full font-semibold text-destructive hover:text-destructive" onClick={() => missing.inBinder.onRemove()} data-wanted-out>
+              <BookmarkMinus /> Remove from “{missing.inBinder.name}”
+            </Button>
+          ) },
+        ].filter(Boolean);
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
+        ref={sheet}
         onOpenAutoFocus={(e) => e.preventDefault()}
         className="inset-0 m-auto flex h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:h-[92vh] sm:max-w-5xl sm:rounded-xl"
       >
         <div className="flex shrink-0 items-center gap-2 px-4 pt-3 pb-2 pr-12">
+          {/* folded (phone): the card's picture, small, with your copies on it */}
+          <span
+            ref={smallPic}
+            aria-hidden="true"
+            data-fold-small
+            className={cn("relative shrink-0 transition-[width,height,margin] duration-300 ease-[cubic-bezier(.3,.7,.2,1)] motion-reduce:transition-none sm:hidden", folded ? "h-[50px] w-9" : "-mr-2 h-0 w-0")}
+          >
+            <span className="absolute inset-0 overflow-hidden rounded-[5px] border bg-muted">
+              <CardImage key={card.img || "none"} src={card.img || ""} name={card.name} number={card.number} />
+            </span>
+            {badge != null && folded && (
+              <span className="absolute -right-2 -bottom-1.5 rounded-full border-2 border-background bg-primary px-1.5 py-0.5 text-[11px] leading-none font-extrabold text-primary-foreground tabular-nums" data-fold-qty>
+                ×{badge}
+              </span>
+            )}
+          </span>
           <div className="min-w-0 flex-1">
             <DialogTitle className="truncate text-lg leading-tight font-extrabold">{card.name}</DialogTitle>
             <DialogDescription className="truncate text-sm">{[card.set || "No set", card.s2].filter(Boolean).join(" · ")}</DialogDescription>
@@ -707,9 +774,12 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
         <div className="flex min-h-0 flex-1 flex-col sm:grid sm:grid-cols-[300px_minmax(0,1fr)] sm:border-t">
           {/* Left: the card and what you do with it */}
           <div className={cn("flex min-h-0 flex-col gap-3 px-4 pb-3 sm:overflow-y-auto sm:border-r sm:pt-4", isPrice ? "shrink-0" : "flex-1 overflow-y-auto", view === "where" && "max-sm:pb-0", side === "where" && "sm:pb-0")}>
+            <FoldRows folded={folded}>
             <div className="flex items-center gap-3 sm:flex-col sm:items-stretch">
               {card.img ? (
                 <button
+                  ref={bigPic}
+                  data-fold-pic
                   type="button"
                   onClick={() => setZoom(true)}
                   className="relative block aspect-[63/88] w-20 shrink-0 cursor-zoom-in overflow-hidden rounded-md border bg-muted sm:mx-auto sm:w-full sm:max-w-[220px]"
@@ -721,7 +791,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                   </span>
                 </button>
               ) : (
-                <span className="relative block aspect-[63/88] w-20 shrink-0 overflow-hidden rounded-md border bg-muted sm:mx-auto sm:w-full sm:max-w-[220px]">
+                <span ref={bigPic} data-fold-pic className="relative block aspect-[63/88] w-20 shrink-0 overflow-hidden rounded-md border bg-muted sm:mx-auto sm:w-full sm:max-w-[220px]">
                   <CardImage src="" name={card.name} number={card.number} />
                 </span>
               )}
@@ -741,8 +811,10 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                 </div>
               )}
             </div>
+            </FoldRows>
 
-            {/* Phone only: Details, Where to find and the price pages (full names; the row slides sideways) */}
+            {/* Phone only: the handle that folds the top (V 1.12.7), then Details, Where to find and the price pages */}
+            <FoldHandle folded={folded} onToggle={fold.toggle} className="-mx-4 mb-1" />
             <div className="-mx-4 shrink-0 border-b px-4 pb-3 sm:hidden">
               <TabRow tabs={[["details", "Details"], ["where", "Where to find"], ...MARKETS]} value={view} onChange={show} />
             </div>
@@ -917,7 +989,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
         </div>
 
         {/* Phone: the main action stays at the bottom */}
-        {!viewOnly && <div className="grid shrink-0 gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:hidden">{missing ? addButtons : label}</div>}
+        {barItems.length > 0 && <FoldBar folded={folded} items={barItems} className="sm:hidden" />}
 
         {zoom && <Lightbox src={card.img} name={card.name} caption={[card.set, card.s2].filter(Boolean).join(" · ")} onClose={() => setZoom(false)} />}
       </DialogContent>
