@@ -15,7 +15,27 @@ import { GRADES, clearPrices, gradeName, putPrices, setPrices, usePcPrices } fro
 // (its label's QR code) and a Go to PriceCharting button (the browser). The same panel is in Find card, the card
 // window and Price Compare. name / sub: the card's name and its set, number and version; noteKey: pcprices.js's
 // priceKey. shared (V 1.12.6): someone else's shared binder: { prices, by } — their prices, read-only (none: no section).
-export function PricePanel({ url, name, sub, noteKey, shared, className }) {
+// The card's PriceCharting link (V 1.12.6): the same box as Wrong card? Fix it's (FixLink in Collection.jsx). modified:
+// a page fixed by hand (✎ Modified, amber edge), else Default; tag={false}: no tag (someone else's shared binder).
+// extra: under the address (Fix it: the default page, Use default page).
+export function LinkBox({ url, modified, tag = true, extra, fix, className }) {
+  return (
+    <div className={cn("rounded-lg border bg-muted/60 px-3 py-2 transition-colors duration-300", modified && "border-amber-600/50", className)} data-fix-now={fix ? (modified ? "modified" : "default") : undefined} data-pc-link={modified ? "modified" : "default"} data-pc-address={fix ? undefined : true}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs text-muted-foreground">Link to PriceCharting</span>
+        {tag && (
+          <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold transition-colors duration-300", modified ? "bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200" : "bg-muted text-muted-foreground")}>
+            {modified ? "✎ Modified" : "Default"}
+          </span>
+        )}
+      </div>
+      <p className="mt-1 font-mono text-[11px] leading-snug break-all" data-pc-url>{shortAddress(url)}</p>
+      {extra}
+    </div>
+  );
+}
+
+export function PricePanel({ url, name, sub, noteKey, shared, modified, className }) {
   const prices = shared ? shared.prices : null;
   const showPrices = shared ? Boolean(prices && Object.keys(prices).length) : Boolean(noteKey);
   return (
@@ -29,9 +49,7 @@ export function PricePanel({ url, name, sub, noteKey, shared, className }) {
         )}
         {showPrices && (shared ? <SharedPrices prices={prices} by={shared.by} /> : <NotedPrices noteKey={noteKey} />)}
         <div className={cn("space-y-3", showPrices && "border-t pt-4")}>
-          <p className="rounded-lg bg-muted px-3 py-2 font-mono text-xs break-all text-muted-foreground" data-pc-address>
-            {shortAddress(url)}
-          </p>
+          <LinkBox url={url} modified={!shared && modified} tag={!shared} />
           <Button asChild variant="outline" className="h-11 w-full font-bold hover:bg-muted hover:text-foreground">
             <a href={url} target="_blank" rel="noreferrer" data-pc-go>
               Go to PriceCharting <ExternalLink />

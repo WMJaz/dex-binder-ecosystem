@@ -9,7 +9,7 @@ import { Field } from "./fields";
 import { ALL_NAME, byNumber, matchCard } from "./collection";
 import { Input } from "@/components/ui/input";
 import Lightbox from "./Lightbox";
-import { PricePanel, UnderConstruction } from "./PricePage";
+import { LinkBox, PricePanel, UnderConstruction } from "./PricePage";
 import { priceKey } from "./pcprices";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices, loadPricing } from "./MarketPrices";
@@ -423,7 +423,7 @@ function browserLink(card, link) {
 }
 
 // The box for a card's right PriceCharting page: search for it there, copy its link, paste it here. Also Find card's
-// and Price Compare's "Wrong card? Fix it" (one way to fix a page everywhere). V 1.11.10: "Now showing" (the page in
+// and Price Compare's "Wrong card? Fix it" (one way to fix a page everywhere). V 1.11.10: "Link to PriceCharting" (LinkBox: the page in
 // use, Default or ✎ Modified), the price boxes' Save (a check that draws itself), and "Use default page" (the arrow
 // winds back) when it's Modified. current: the page in use; defaultUrl: the app's own page ("" unknown); modified:
 // a page fixed by hand is in use; onReset: back to the default page (none when it can't be made)
@@ -433,6 +433,7 @@ export function FixLink({ card, current, defaultUrl, modified, onCancel, onSave,
   const [value, setValue] = useState("");
   const [msg, setMsg] = useState("");
   const [step, setStep] = useState(""); // "saved" | "rewind" | "reset": the animation playing
+  const [asking, setAsking] = useState(false); // Use default page's question
   // what waits for the animation to finish; closing the window first still saves (or resets) at once
   const pending = useRef(new Map());
   useEffect(
@@ -463,13 +464,17 @@ export function FixLink({ card, current, defaultUrl, modified, onCancel, onSave,
   };
   const isModified = step === "saved" || (modified && step !== "reset");
   const shown = step === "saved" ? cardLink(value).url : step === "reset" ? defaultUrl : current;
+  // Use default page (V 1.12.6): a tap asks first; holding 1.5 s switches back at once (HoldButton)
   const resetButton = modified && onReset && step !== "saved" && (
     <div className="mt-2 flex justify-end">
-      <Button
+      <HoldButton
         variant="outline"
         size="sm"
         className={cn("h-9 font-bold text-primary", step === "reset" && "bg-muted text-muted-foreground")}
-        onClick={reset}
+        onTap={() => !busy && setAsking(true)}
+        onHold={reset}
+        holdText="Keep holding to reset…"
+        doneText="Default"
         aria-disabled={busy || undefined}
         data-fix-reset={step || "ready"}
       >
@@ -482,7 +487,12 @@ export function FixLink({ card, current, defaultUrl, modified, onCancel, onSave,
             <RotateCcw className={cn(step === "rewind" && "fix-rewind")} /> Use default page
           </>
         )}
-      </Button>
+      </HoldButton>
+      {asking && (
+        <ConfirmDialog holdTip icon={<RotateCcw />} title="Use the default PriceCharting page?" action="Use default" onClose={() => setAsking(false)} onConfirm={() => (setAsking(false), reset())}>
+          Your fixed link is replaced with the app's own page for this card and version. Your copies in My Collection and Price Compare follow. Labels you made keep their link.
+        </ConfirmDialog>
+      )}
     </div>
   );
   // The panel scrolls when it's taller than the space it has (a phone's card window): it starts at the top then,
@@ -492,22 +502,17 @@ export function FixLink({ card, current, defaultUrl, modified, onCancel, onSave,
       <div className="mx-auto my-auto w-full max-w-sm space-y-3 p-5 text-sm">
         <p className="text-base font-extrabold">Link the right PriceCharting page</p>
         {shown && (
-          <div className={cn("rounded-lg border bg-muted/60 px-3 py-2 transition-colors duration-300", isModified && "border-amber-600/50")} data-fix-now={isModified ? "modified" : "default"}>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-muted-foreground">Now linked</span>
-              <span
-                className={cn(
-                  "rounded-full px-2 py-0.5 text-xs font-bold transition-colors duration-300",
-                  isModified ? "bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200" : "bg-muted text-muted-foreground"
-                )}
-              >
-                {isModified ? "✎ Modified" : "Default"}
-              </span>
-            </div>
-            <p className="mt-1 font-mono text-[11px] leading-snug break-all">{short(shown)}</p>
-            {isModified && defaultUrl && !samePage(shown, defaultUrl) && <p className="mt-1 font-mono text-[11px] leading-snug break-all text-muted-foreground">Default: {short(defaultUrl)}</p>}
-            {resetButton}
-          </div>
+          <LinkBox
+            fix
+            url={shown}
+            modified={isModified}
+            extra={
+              <>
+                {isModified && defaultUrl && !samePage(shown, defaultUrl) && <p className="mt-1 font-mono text-[11px] leading-snug break-all text-muted-foreground">Default: {short(defaultUrl)}</p>}
+                {resetButton}
+              </>
+            }
+          />
         )}
         <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
           <li>Find your card on PriceCharting.</li>
@@ -866,6 +871,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                     url={link}
                     sub={[card.set, card.number && `#${card.number}`, pageVersion && versionName(pageVersion)].filter(Boolean).join(" · ")}
                     noteKey={viewOnly ? null : priceKey({ lang: card.lang, cardId: card.cardId, version: pageVersion, link })}
+                    modified={pageModified}
                     shared={viewOnly ? { prices: card.pc, by: viewOnly.by } : undefined}
                   />
                 </div>

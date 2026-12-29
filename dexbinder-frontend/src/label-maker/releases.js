@@ -9,7 +9,9 @@ export const RELEASES = [
       "Your prices show big in your currency, with the dollars small under them, and a note that they're for easy reference only",
       "Manage prices edits every grade at once: tap a grade's tab (its price shows on the tab), type the price, then Save. The check draws itself",
       "Clear a grade's price with the eraser beside the box, or Clear all prices. Tap to be asked first, or hold to clear at once. Clear all has Undo",
-      "When you share a binder, your PriceCharting prices go with it. The person opening it sees them read-only, in their own currency"],
+      "When you share a binder, your PriceCharting prices go with it. The person opening it sees them read-only, in their own currency",
+      "The PriceCharting link now sits in the same box as in Wrong card? Fix it, titled Link to PriceCharting, with Default or \u270e Modified",
+      "Use default page asks first when you tap it. Hold it to switch back at once"],
   },
   {
     version: "1.12.5",

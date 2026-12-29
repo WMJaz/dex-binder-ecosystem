@@ -516,17 +516,23 @@ function PriceChartingTab({ rows, row, visible, onPick, onLink, onResetLink }) {
           )}
         </div>
       ) : (
-        <PricePanel url={row.e.link} name={row.e.name} sub={[sub(row.e), row.e.version && versionName(row.e.version)].filter(Boolean).join(" · ")} noteKey={priceKey(row.e)} />
+        <PricePanel url={row.e.link} name={row.e.name} sub={[sub(row.e), row.e.version && versionName(row.e.version)].filter(Boolean).join(" · ")} noteKey={priceKey(row.e)} modified={fixedByHand(row.e)} />
       )}
       {row.e.link && fixing !== row.e.id && onLink && <FixRow url={row.e.link} onFix={() => setFixing(row.e.id)} />}
     </div>
   );
 }
 
+// A card in the list whose PriceCharting page was fixed by hand (✎ Modified)
+function fixedByHand(e) {
+  const def = defaultLink(e);
+  return def ? Boolean(e.link) && !samePage(e.link, def) : Boolean(chartingFix(e.cardId, e.version));
+}
+
 // Wrong card? Fix it for a card in the list: the card window's panel, with its page now and the default one
 function FixPanel({ e, onLink, onResetLink, onDone }) {
   const def = defaultLink(e);
-  const modified = def ? Boolean(e.link) && !samePage(e.link, def) : Boolean(chartingFix(e.cardId, e.version));
+  const modified = fixedByHand(e);
   return (
     <FixLink
       card={e}
@@ -769,7 +775,7 @@ function CardWindow({ open, rows, at, money, online, onMove, onClose, onDetails,
           ) : (
             r.e.link && (
               <>
-                <PricePanel url={r.e.link} noteKey={priceKey(r.e)} className="mx-4" />
+                <PricePanel url={r.e.link} noteKey={priceKey(r.e)} modified={fixedByHand(r.e)} className="mx-4" />
                 <div className="mx-4 mb-3">{onLink && <FixRow url={r.e.link} onFix={() => setFixing(r.e.id)} />}</div>
               </>
             )

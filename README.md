@@ -109,7 +109,7 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     "Wrong card? Fix it" in the card window, in Find card's PriceCharting tab and in Price Compare (tab and card
     window), all with `FixLink` (`Collection.jsx`), saved at once and remembered per card and version
     (`setChartingFix`); the card added from Find card gets the fixed page. Find card has no paste box any more.
-    The panel shows "Now linked" (Default, the page `madeURL`/`defaultLink` make, or ✎ Modified), Save is
+    The panel shows "Link to PriceCharting" (Default, the page `madeURL`/`defaultLink` make, or ✎ Modified), Save is
     `SaveButton` (`SaveButton.jsx`, shared with the price boxes), and "Use default page" (`clearChartingFix`; App's
     `resetLink` sends your copies in My Collection and Price Compare back too; labels stay).
   - PriceCharting tab (V 1.12.5, `PricePanel` in `PricePage.jsx`): PriceCharting's pages refuse to be shown inside
@@ -120,7 +120,9 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     reference only…") once there are some. Manage prices (V 1.12.6) edits every grade at once: a tab per grade with its
     price, a box with an icon-only Clear (HoldButton: tap asks, hold clears; applied on Save), Cancel | Save
     (SaveButton's check) and Clear all prices (tap asks, hold clears at once, Undo). Shared binder links carry them
-    (`p` in share.js); the viewer sees "<Trainer>'s PriceCharting prices", read-only, in their own currency. Kept per card and version in `dexPcPrices` (`pcprices.js`)
+    (`p` in share.js); the viewer sees "<Trainer>'s PriceCharting prices", read-only, in their own currency.
+    The link sits in `LinkBox` (PricePage.jsx), the same box Fix it uses: "Link to PriceCharting" with Default or
+    ✎ Modified. Fix it's Use default page is a HoldButton: a tap asks (ConfirmDialog), holding resets at once. Kept per card and version in `dexPcPrices` (`pcprices.js`)
     and in backups (`pcPrices`; Add keeps the newer price of a grade, Replace takes the file's, older backups leave
     them as they are). The tab after it, "Under Construction" (`UnderConstruction`),
     is kept for graded prices, PSA charts and population (source not chosen yet). The Slab Label Maker's link box

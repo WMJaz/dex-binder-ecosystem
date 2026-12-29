@@ -747,6 +747,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
                       name={details?.name || pick.card.name}
                       sub={[pick.setName, `#${pick.card.localId}`, version && versionName(version)].filter(Boolean).join(" · ")}
                       noteKey={priceKey({ lang: chosenLang, cardId: chosen, version })}
+                      modified={Boolean(fixedUrl)}
                     />
                   </div>
                 ) : pick ? (
