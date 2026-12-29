@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createRoot } from "react-dom/client";
 import { BookmarkCheck, Camera, ChevronLeft, ChevronRight, ExternalLink, Eye, GripVertical, Info, Loader2, Plus, RefreshCw, Scale, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
@@ -16,15 +15,16 @@ import { formatMoney, rateDay, refreshRates, useCurrency } from "./rates";
 import { MAX, fromCollection, inList } from "./compare";
 import Lightbox from "./Lightbox";
 import SortableLabels from "./SortableLabels";
-import { PricePage } from "./PricePage";
+import { PricePanel, UnderConstruction } from "./PricePage";
+import { priceKey } from "./pcprices";
 import { useBackLayer } from "./back";
 import { CompareMenuIcon } from "./menuIcons";
 
 // Price Compare: up to five cards, side by side. The list is filled like the Slab Label Maker's: Find card, Scan, or
 // cards from your collection. Compare shows them ranked by price (phone) or as columns (computer), with TCGplayer's
 // and Cardmarket's prices (from TCGdex) in the currency picked in the side menu. PriceCharting's prices can't be read
-// by the app (another site's page, its API is paid), so its pages are shown instead: in a card's window (Preview) and
-// in the PriceCharting tab, the same page in both (the page store below).
+// by the app (another site's page, its API is paid), and its pages no longer open inside other apps (V 1.12.5): the
+// PriceCharting tab and a card's window show its address, a button to it and the prices you noted from it.
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
 const keyOf = (e) => `${e.lang}/${e.cardId}`;
@@ -295,76 +295,12 @@ function PickCards({ cards, wishes, list, online, onFind, onAdd, onClose }) {
   );
 }
 
-// ---- PriceCharting pages, each loaded once and shown wherever it is needed: in a card's window or in the
-// PriceCharting tab. A page lives in its own box (its own small React root, so its currency strip keeps what was
-// typed) that is moved between those places with moveBefore, which keeps a loaded page as it is (Chrome 133 on);
-// browsers without it load the page again after a move. Unused boxes wait in a hidden holder. The store belongs to
-// one compare screen: a changed list starts a new one.
-const moveTo = (parent, node) => {
-  if (node.parentNode === parent) return;
-  if (parent.moveBefore && node.isConnected && parent.isConnected) parent.moveBefore(node, null);
-  else parent.appendChild(node);
-};
-function usePageStore() {
-  const store = useRef(null);
-  if (!store.current) {
-    const s = { pages: new Map(), holder: null };
-    // the holder's ref: kept even while React swaps refs, so a page leaving its place always has somewhere to wait
-    s.keep = (el) => {
-      if (el) s.holder = el;
-    };
-    store.current = s;
-  }
-  useEffect(() => {
-    const pages = store.current.pages;
-    return () => {
-      // after this render: a root can't be unmounted while React is rendering
-      const roots = [...pages.values()].map((p) => p.root);
-      pages.clear();
-      setTimeout(() => roots.forEach((r) => r.unmount()));
-    };
-  }, []);
-  return store.current;
-}
-function pageBox(store, id, url) {
-  let p = store.pages.get(id);
-  if (p && p.url !== url) {
-    // its page was fixed (Wrong card? Fix it): the same box shows the new address
-    p.root.render(<PricePage url={url} />);
-    p.url = url;
-  }
-  if (!p) {
-    const el = document.createElement("div");
-    el.className = "h-full w-full";
-    el.dataset.page = id;
-    const root = createRoot(el);
-    root.render(<PricePage url={url} />);
-    p = { el, root, url };
-    store.pages.set(id, p);
-    if (store.holder) moveTo(store.holder, el);
-  }
-  return p;
-}
-// Where a card's page shows. active: this place has it now (only one place at a time)
-function PageSlot({ store, id, url, active, className }) {
-  const slot = useRef(null);
-  useLayoutEffect(() => {
-    if (!active || !slot.current) return;
-    const p = pageBox(store, id, url);
-    moveTo(slot.current, p.el);
-    const here = slot.current;
-    return () => {
-      if (store.holder && p.el.parentNode === here && store.pages.get(id) === p) moveTo(store.holder, p.el);
-    };
-  }, [active, id, url, store]);
-  return <div ref={slot} data-page className={className} />;
-}
-
 // ---- Compare
 const SHOPS = [
   ["tcg", "TCGplayer"],
   ["cm", "Cardmarket"],
   ["pc", "PriceCharting"],
+  ["soon", "Under Construction"],
 ];
 
 function Money({ p, big, center }) {
@@ -382,17 +318,13 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
   const got = usePrices(list, online, again);
   const money = useCompareMoney();
   const [shop, setShop] = useState("tcg");
-  // The card window: the card on it (its id, kept after closing) and whether it is open. It stays on the page once
-  // opened, only hidden, so the PriceCharting pages in it never load twice.
+  // The card window: the card on it (its id, kept after closing) and whether it is open
   const [current, setCurrent] = useState(null);
   const [open, setOpen] = useState(false);
-  const [previewed, setPreviewed] = useState(() => new Set()); // cards whose PriceCharting page was asked for
-  const store = usePageStore();
   const [pcCard, setPcCard] = useState(list[0]?.id); // the card shown in the PriceCharting tab
-  const show = (id, preview = false) => {
+  const show = (id) => {
     setCurrent(id);
     setOpen(true);
-    if (preview) setPreviewed((ids) => new Set(ids).add(id));
   };
   useEffect(() => {
     refreshRates(false, true); // rates for comparing, also on Default (US dollars)
@@ -409,12 +341,8 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
     return { e, status: e.cardId ? g?.status || "loading" : "none", s, tcg, cm, low };
   });
   const priceOf = (r) => (shop === "tcg" ? r.tcg : shop === "cm" ? r.cm : null);
-  // PriceCharting tab: the chosen card (in the list's order), its page loaded at once (no Preview here)
+  // PriceCharting tab: the chosen card (in the list's order)
   const pcRow = rows.find((r) => r.e.id === pcCard) || rows[0];
-  const pcLoad = shop === "pc" && !wide && pcRow?.e.link && online && !previewed.has(pcRow.e.id) ? pcRow.e.id : null;
-  useEffect(() => {
-    if (pcLoad) setPreviewed((ids) => new Set(ids).add(pcLoad));
-  }, [pcLoad]);
   const ranked = [...rows].sort((a, b) => (priceOf(b)?.amount ?? -1) - (priceOf(a)?.amount ?? -1));
   const priced = ranked.filter((r) => priceOf(r));
   const max = priced[0] ? priceOf(priced[0]).amount : 0;
@@ -435,7 +363,6 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
 
   return (
     <div className={cn("mx-auto space-y-3", wide ? "max-w-5xl" : "max-w-xl")}>
-      <div hidden ref={store.keep} />
       {/* Edit list (and, on a phone, the shop tabs) stay at the top while the cards scroll */}
       <StickyStrip className="space-y-3" wrap={wide ? undefined : "pb-2 mb-1!"}>
         <div className="flex items-center gap-2">
@@ -451,16 +378,20 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
           )}
         </div>
         {!wide && (
-          <TabBar label="Prices from" data-tour="compare-shops" tabs={SHOPS} value={shop} onChange={setShop} />
+          <TabBar label="Prices from" data-tour="compare-shops" tabs={SHOPS} value={shop} onChange={setShop} scroll />
         )}
       </StickyStrip>
 
       {wide ? (
-        <CompareTable rows={rows} money={money} onOpen={show} onShot={onShot} previewed={previewed} />
+        <CompareTable rows={rows} money={money} onOpen={show} onShot={onShot} />
       ) : (
         <>
           {shop === "pc" ? (
-            <PriceChartingTab rows={rows} row={pcRow} store={store} previewed={previewed} online={online} visible={visible} active={!(open && current === pcRow?.e.id)} onPick={setPcCard} onLink={onLink} onResetLink={onResetLink} />
+            <PriceChartingTab rows={rows} row={pcRow} visible={visible} onPick={setPcCard} onLink={onLink} onResetLink={onResetLink} />
+          ) : shop === "soon" ? (
+            <div className="flex rounded-xl border bg-card">
+              <UnderConstruction />
+            </div>
           ) : (
           <>
           <ul className="divide-y rounded-xl border bg-card">
@@ -477,7 +408,6 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
                         {tag && (
                           <span className={cn("shrink-0 rounded px-1.5 text-[10px] font-bold", tag === "lowest" ? "bg-[#EAF3DE] text-[#27500A]" : "bg-[#FCEBEB] text-[#791F1F]")}>{tag}</span>
                         )}
-                        {previewed.has(r.e.id) && <LoadedTag />}
                       </span>
                       <span className="block truncate text-xs text-muted-foreground">
                         {sub(r.e)}
@@ -505,7 +435,7 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
           )}
         </>
       )}
-      {(wide || shop !== "pc") && note}
+      {(wide || (shop !== "pc" && shop !== "soon")) && note}
 
       {at >= 0 && (
         <CardWindow
@@ -514,9 +444,6 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
           at={at}
           money={money}
           online={online}
-          previewed={previewed}
-          store={store}
-          onPreview={(id) => setPreviewed((ids) => new Set(ids).add(id))}
           onMove={(i) => setCurrent(order[i].e.id)}
           onClose={() => setOpen(false)}
           onDetails={onDetails}
@@ -532,7 +459,7 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
 // ---- The PriceCharting tab: a chip per card on top (the list's order), the chosen card's page below. The page
 // loads as soon as its card is chosen; it is the same page as in the card's window. active: false while that
 // window shows the page instead.
-function PriceChartingTab({ rows, row, store, previewed, online, visible, active, onPick, onLink, onResetLink }) {
+function PriceChartingTab({ rows, row, visible, onPick, onLink, onResetLink }) {
   const [fixing, setFixing] = useState(null); // the card whose page is being fixed (FixLink)
   // the chosen card's chip is always in view: when the tab opens (it starts scrolled to the left), when the screen
   // comes back from Edit list, and when another chip is tapped
@@ -551,7 +478,6 @@ function PriceChartingTab({ rows, row, store, previewed, online, visible, active
     if (!visible) shown.current = false;
   }, [visible]);
   if (!row) return null;
-  const has = previewed.has(row.e.id);
   return (
     <div className="space-y-2">
       <div ref={strip} className="relative -mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Card on screen" data-tour="compare-chips">
@@ -573,13 +499,9 @@ function PriceChartingTab({ rows, row, store, previewed, online, visible, active
               {r.e.name}
               {r.e.version && rows.filter((x) => x.e.name === r.e.name).length > 1 ? ` · ${versionName(r.e.version)}` : ""}
             </span>
-            {previewed.has(r.e.id) && r.e.id !== row.e.id && <span className="size-2 shrink-0 rounded-full bg-[#3f9b3f]" aria-label="page loaded" />}
           </button>
         ))}
       </div>
-      <p className="truncate text-xs text-muted-foreground">
-        {[sub(row.e), row.e.version && versionName(row.e.version)].filter(Boolean).join(" · ")}
-      </p>
       {fixing === row.e.id ? (
         <div className="rounded-xl border" data-compare-fix>
           <FixPanel e={row.e} onLink={onLink} onResetLink={onResetLink} onDone={() => setFixing(null)} />
@@ -593,14 +515,8 @@ function PriceChartingTab({ rows, row, store, previewed, online, visible, active
             </Button>
           )}
         </div>
-      ) : has ? (
-        active ? (
-          <PageSlot key={row.e.id} store={store} id={row.e.id} url={row.e.link} active className="h-[65dvh] min-h-96 overflow-hidden rounded-xl border" />
-        ) : (
-          <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Showing in the card's window.</p>
-        )
       ) : (
-        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{online ? "Loading…" : "PriceCharting needs internet."}</p>
+        <PricePanel url={row.e.link} name={row.e.name} sub={[sub(row.e), row.e.version && versionName(row.e.version)].filter(Boolean).join(" · ")} noteKey={priceKey(row.e)} />
       )}
       {row.e.link && fixing !== row.e.id && onLink && <FixRow url={row.e.link} onFix={() => setFixing(row.e.id)} />}
     </div>
@@ -638,8 +554,6 @@ function FixRow({ url, onFix }) {
   );
 }
 
-// A card whose PriceCharting page is loaded and waiting in its window
-const LoadedTag = () => <span className="shrink-0 rounded bg-[#EAF3DE] px-1.5 text-[10px] font-bold text-[#27500A]">page loaded</span>;
 
 function statusText(r, online) {
   if (r.status === "none") return "No price";
@@ -650,7 +564,7 @@ function statusText(r, online) {
 
 // ---- Computer: the cards as columns, every price as a row. The lowest of each row is green, the highest red.
 // onOpen(id, preview): the card window; preview also loads its PriceCharting page there
-function CompareTable({ rows, money, onOpen, onShot, previewed }) {
+function CompareTable({ rows, money, onOpen, onShot }) {
   const lines = [
     ["TCGplayer market", (r) => r.tcg],
     ["TCGplayer low", (r) => r.s.tcg && money.show(r.s.tcg.low, r.s.tcg.unit, "TCGplayer")],
@@ -673,7 +587,6 @@ function CompareTable({ rows, money, onOpen, onShot, previewed }) {
                     <span className="text-xs text-muted-foreground">{sub(r.e)}</span>
                   </button>
                   {r.e.version && <VersionBadge version={r.e.version} />}
-                  {previewed.has(r.e.id) && <LoadedTag />}
                 </div>
               </th>
             ))}
@@ -722,8 +635,8 @@ function CompareTable({ rows, money, onOpen, onShot, previewed }) {
             {rows.map((r) => (
               <td key={r.e.id} className="p-2 text-center">
                 {r.e.link ? (
-                  <button type="button" onClick={() => onOpen(r.e.id, true)} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
-                    <Eye className="size-3.5" /> Preview
+                  <button type="button" onClick={() => onOpen(r.e.id)} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+                    <Eye className="size-3.5" /> View
                   </button>
                 ) : (
                   <span className="text-xs text-muted-foreground">—</span>
@@ -738,11 +651,10 @@ function CompareTable({ rows, money, onOpen, onShot, previewed }) {
   );
 }
 
-// ---- The card window: one card's every price, its PriceCharting page on Preview, Back / Next (or a swipe) to the
-// next card in the order of the list behind it. Not a Dialog: it stays on the page when closed (hidden). Its page
-// comes from the page store (made on the card's first Preview, or in the PriceCharting tab), so a card never
-// previewed loads nothing and none loads twice. Closing gives the focus back to what opened it.
-function CardWindow({ open, rows, at, money, online, previewed, store, onPreview, onMove, onClose, onDetails, onShot, onLink, onResetLink }) {
+// ---- The card window: one card's every price, its PriceCharting address and the prices you noted from it, Back /
+// Next (or a swipe) to the next card in the order of the list behind it. Not a Dialog: it stays on the page when
+// closed (hidden). Closing gives the focus back to what opened it.
+function CardWindow({ open, rows, at, money, online, onMove, onClose, onDetails, onShot, onLink, onResetLink }) {
   const r = rows[at];
   const [fixing, setFixing] = useState(null); // the card whose page is being fixed (FixLink)
   const box = useRef(null);
@@ -784,7 +696,6 @@ function CardWindow({ open, rows, at, money, online, previewed, store, onPreview
     ["Cardmarket 30-day avg", c && money.show(c.avg30, c.unit)],
     ["Cardmarket lowest", c && money.show(c.low, c.unit)],
   ];
-  const seen = previewed.has(r.e.id);
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-3" hidden={!open} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div
@@ -847,26 +758,18 @@ function CardWindow({ open, rows, at, money, online, previewed, store, onPreview
                 ) : (
                   <span className="text-xs text-muted-foreground">No page</span>
                 )
-              ) : seen ? (
-                <span className="text-xs font-semibold text-muted-foreground">Shown below</span>
-              ) : (
-                <Button size="sm" className="h-9 font-bold" disabled={!online} onClick={() => onPreview(r.e.id)}>
-                  <Eye /> Preview
-                </Button>
-              )}
+              ) : null}
             </div>
-            {r.e.link && !seen && !online && <p className="pb-2 text-xs text-muted-foreground">Preview needs internet.</p>}
           </div>
-          {/* this card's page, once asked for: the same one the PriceCharting tab shows (never loaded twice) */}
+          {/* its PriceCharting address and the prices you noted from it (the same as the PriceCharting tab) */}
           {fixing === r.e.id ? (
             <div className="mx-4 mb-3 rounded-lg border" data-compare-fix>
-              <FixPanel e={r.e} onLink={onLink} onResetLink={onResetLink} onDone={() => (onPreview(r.e.id), setFixing(null))} />
+              <FixPanel e={r.e} onLink={onLink} onResetLink={onResetLink} onDone={() => setFixing(null)} />
             </div>
           ) : (
-            r.e.link &&
-            seen && (
+            r.e.link && (
               <>
-                <PageSlot key={r.e.id} store={store} id={r.e.id} url={r.e.link} active={open} className="mx-4 h-[60dvh] min-h-80 overflow-hidden rounded-lg border" />
+                <PricePanel url={r.e.link} noteKey={priceKey(r.e)} className="mx-4" />
                 <div className="mx-4 mb-3">{onLink && <FixRow url={r.e.link} onFix={() => setFixing(r.e.id)} />}</div>
               </>
             )

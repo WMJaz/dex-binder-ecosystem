@@ -2,6 +2,18 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.12.5",
+    date: "2026-12-29",
+    title: "PriceCharting, the new way",
+    notes: ["PriceCharting no longer lets its pages open inside other apps, so the PriceCharting tab now shows the card\u2019s PriceCharting link with a Go to PriceCharting button that opens it in your browser",
+      "New: Your PriceCharting prices. Read a price there, tap Add price, pick the grade (Ungraded, PSA 10 down to PSA 1) and type it in dollars. It shows in your currency too, with the day you noted it, and stays with that card and version",
+      "Tap a noted price to change or remove it. One price per grade, and your backups include them",
+      "Price Compare: the PriceCharting tab and each card\u2019s window show the same link and prices. On a computer, View in the table opens them",
+      "Wrong card? Fix it works the same and changes where Go to PriceCharting, Open in browser and the label\u2019s QR code lead",
+      "A new Under Construction tab sits after PriceCharting, for what\u2019s coming next",
+      "Slab Label Maker: a small button beside the PriceCharting link box opens the link, so you can check it\u2019s the right card"],
+  },
+  {
     version: "1.12.4",
     date: "2026-12-29",
     title: "Tidier filter chips",

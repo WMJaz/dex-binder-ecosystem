@@ -19,6 +19,7 @@ import { CollectionPicker } from "./Picker";
 import { SHINY, SPARKLE_DELAY, THEME_DELAY, applyTheme } from "./ThemeSwitch";
 import { useAlwaysShiny } from "./scandebug";
 import { playSparkle } from "./sound";
+import { allPrices, restorePrices } from "./pcprices";
 import Finder from "./Finder";
 import ComparePage from "./Compare";
 import { MAX as COMPARE_MAX, fromDetails, inList, loadCompare, saveCompare } from "./compare";
@@ -723,7 +724,8 @@ export default function App() {
     keepData();
   };
   const restore = (backup, mode) => {
-    const before = { items, sheet, collection, info: backupInfo, trainer };
+    const before = { items, sheet, collection, info: backupInfo, trainer, prices: allPrices() };
+    if (backup.pcPrices) restorePrices(backup.pcPrices, mode); // the prices noted from PriceCharting (older backups have none)
     // The Trainer name: Replace takes the backup's. Add keeps this device's, or takes the backup's if there is none.
     // A backup without a name (made before names existed) leaves it as it is.
     if (backup.trainer && (mode === "replace" || !trainer)) setTrainer(backup.trainer);
@@ -757,6 +759,7 @@ export default function App() {
         setBackupInfo(before.info);
         saveBackupInfo(before.info);
         setTrainer(before.trainer);
+        restorePrices(before.prices, "replace");
       },
     });
   };

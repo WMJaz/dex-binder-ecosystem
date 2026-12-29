@@ -9,7 +9,8 @@ import { Field } from "./fields";
 import { ALL_NAME, byNumber, matchCard } from "./collection";
 import { Input } from "@/components/ui/input";
 import Lightbox from "./Lightbox";
-import { PricePage } from "./PricePage";
+import { PricePanel, UnderConstruction } from "./PricePage";
+import { priceKey } from "./pcprices";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices, loadPricing } from "./MarketPrices";
 import { CardText, LegalTags, useCardText } from "./CardText";
@@ -393,7 +394,7 @@ function PriceChartingOffline() {
       <div className="space-y-1 text-center">
         <WifiOff className="mx-auto size-7 text-muted-foreground" />
         <p className="font-extrabold">PriceCharting needs internet</p>
-        <p className="text-sm text-muted-foreground">When you're back online, this tab shows the card's PriceCharting page with:</p>
+        <p className="text-sm text-muted-foreground">When you're back online, this tab links the card's PriceCharting page, which has:</p>
       </div>
       <ul className="space-y-2 rounded-lg border bg-card p-3">
         {PC_HAS.map(([what, hint]) => (
@@ -405,7 +406,6 @@ function PriceChartingOffline() {
           </li>
         ))}
       </ul>
-      <p className="text-center text-xs text-muted-foreground">It opens here by itself once you're online.</p>
     </div>
   );
 }
@@ -490,11 +490,11 @@ export function FixLink({ card, current, defaultUrl, modified, onCancel, onSave,
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto" data-fix-scroll>
       <div className="mx-auto my-auto w-full max-w-sm space-y-3 p-5 text-sm">
-        <p className="text-base font-extrabold">Show the right PriceCharting page</p>
+        <p className="text-base font-extrabold">Link the right PriceCharting page</p>
         {shown && (
           <div className={cn("rounded-lg border bg-muted/60 px-3 py-2 transition-colors duration-300", isModified && "border-amber-600/50")} data-fix-now={isModified ? "modified" : "default"}>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-muted-foreground">Now showing</span>
+              <span className="text-xs text-muted-foreground">Now linked</span>
               <span
                 className={cn(
                   "rounded-full px-2 py-0.5 text-xs font-bold transition-colors duration-300",
@@ -605,16 +605,12 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
   const [view, setView] = useState("details"); // phone: which tab is on screen (details | where | a price page)
   const [side, setSide] = useState("details"); // computer: the left side's tab (details | where)
   const [market, setMarket] = useState("price"); // the price page on screen: price (PriceCharting) | tcg | cm
-  // A page only loads once it is on screen: on a computer the right side always shows one, on a phone after its tab
-  const [wide] = useState(() => window.matchMedia("(min-width: 640px)").matches);
-  const [seen, setSeen] = useState(wide);
   const inside = binders.find((b) => b.id === binderId);
-  const MARKETS = [["price", "PriceCharting"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
+  const MARKETS = [["price", "PriceCharting"], ["soon", "Under Construction"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
   const isPrice = MARKETS.some(([v]) => v === view);
   const show = (v) => {
     setView(v);
     if (MARKETS.some(([m]) => m === v)) setMarket(v);
-    if (v === "price") setSeen(true);
   };
 
   const locks = binders.filter((b) => b.locked && b.cards.includes(card.id)); // locked binders this card is in
@@ -810,18 +806,23 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
           <div className={cn("min-h-0 flex-1 flex-col sm:flex", isPrice ? "flex" : "max-sm:hidden")}>
             {/* Computer only: switch between the price pages */}
             <div className="hidden shrink-0 border-b p-2 sm:block">
-              <TabBar label="Prices" className="max-w-md" tabs={MARKETS} value={market} onChange={show} />
+              <TabBar label="Prices" className="max-w-xl" tabs={MARKETS} value={market} onChange={show} />
             </div>
-            {market !== "price" && (
+            {market === "soon" && (
+              <div className="flex min-h-0 flex-1 overflow-y-auto">
+                <UnderConstruction />
+              </div>
+            )}
+            {(market === "tcg" || market === "cm") && (
               <div className="min-h-0 flex-1">
                 <MarketPrices key={market} site={market} card={missing ? { ...card, version: addVersion } : card} online={online} />
               </div>
             )}
-            {/* PriceCharting stays loaded while another tab is on screen, so coming back doesn't load it again */}
+            {/* PriceCharting (V 1.12.5): its address, a button to it and the prices you noted from it (PricePage.jsx) */}
             <div className={cn("flex min-h-0 flex-1 flex-col", market !== "price" && "hidden")}>
             {missing && !missing.ready && !missing.error && online ? (
               <div className="relative min-h-0 flex-1"><TabLoading /></div>
-            ) : !online && (card.link || missing) ? (
+            ) : !online && missing && !link ? (
               <PriceChartingOffline />
             ) : fixing ? (
               <FixLink
@@ -860,7 +861,13 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
               </div>
             ) : (
               <>
-                <div className="min-h-0 flex-1">{seen && <PricePage url={link} />}</div>
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+                  <PricePanel
+                    url={link}
+                    sub={[card.set, card.number && `#${card.number}`, pageVersion && versionName(pageVersion)].filter(Boolean).join(" · ")}
+                    noteKey={priceKey({ lang: card.lang, cardId: card.cardId, version: pageVersion, link })}
+                  />
+                </div>
                 <div className="flex min-h-10 shrink-0 items-center justify-between gap-3 border-t px-4">
                   {viewOnly ? <span /> : (
                     <button type="button" onClick={() => setFixing(true)} className="py-2 text-sm font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">

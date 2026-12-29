@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { PreviewBehind } from "./BlurPreview";
-import { BookmarkCheck, BookmarkPlus, ChevronDown, Copy, GripVertical, Search, Trash2 } from "lucide-react";
+import { BookmarkCheck, BookmarkPlus, ChevronDown, Copy, ExternalLink, GripVertical, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "cn";
@@ -21,6 +21,7 @@ export default function LabelEditor({ item, index, tour, open: isOpen, owned, on
   const style = STYLES[item.style] || STYLES.classic;
   const set = (key) => (e) => onChange({ [key]: e.target.value });
   const warning = cardLink(item.link).msg;
+  const checkUrl = cardLink(item.link).url; // Check link: only a PriceCharting card page
   const [zoom, setZoom] = useState(false);
   // a label with something in it asks first (V 1.12.0); an empty one goes at once (both with Undo)
   const [asking, setAsking] = useState(false);
@@ -154,7 +155,21 @@ export default function LabelEditor({ item, index, tour, open: isOpen, owned, on
             </>
           )}
           <div className="col-span-2">
-            <Field label="PriceCharting link (makes the QR code)" type="url" value={item.link || ""} onChange={set("link")} placeholder="https://www.pricecharting.com/game/…" />
+            {/* V 1.12.5: Check link opens the link typed in the browser, to see that it's the right card */}
+            <div className="flex items-end gap-2">
+              <Field className="flex-1" label="PriceCharting link (makes the QR code)" type="url" value={item.link || ""} onChange={set("link")} placeholder="https://www.pricecharting.com/game/…" />
+              {checkUrl ? (
+                <Button asChild variant="outline" size="icon" className="size-11 shrink-0 bg-card">
+                  <a href={checkUrl} target="_blank" rel="noreferrer" aria-label="Check link" title="Check link" data-check-link>
+                    <ExternalLink />
+                  </a>
+                </Button>
+              ) : (
+                <Button variant="outline" size="icon" className="size-11 shrink-0 bg-card" disabled aria-label="Check link" title="Check link" data-check-link>
+                  <ExternalLink />
+                </Button>
+              )}
+            </div>
             {warning && <p className="mt-1 text-xs text-destructive">{warning}</p>}
           </div>
           <Field className="col-span-2" label="Note at the bottom (leave empty to hide)" value={item.note} onChange={set("note")} placeholder="e.g. Ungraded" />

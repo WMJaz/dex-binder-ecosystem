@@ -77,11 +77,11 @@ export const PAGE_TIPS = {
     { at: "compare-list", title: "Your compare list", body: "It stays saved. Drag ⋮⋮ to change the order, tap ✕ to take a card out." },
     { at: "compare-go", title: "Compare", body: "See the cards ranked by price, from TCGplayer and Cardmarket, in your currency." },
     // the compare screen
-    { at: "compare-shops", title: "Where the prices come from", body: "TCGplayer and Cardmarket rank your cards by price. PriceCharting shows each card's PriceCharting page." },
-    { at: "compare-card", title: "A card's every price", body: "Tap a card for all its prices, View details and a Preview of its PriceCharting page. Tap its picture to see it big." },
+    { at: "compare-shops", title: "Where the prices come from", body: "TCGplayer and Cardmarket rank your cards by price. PriceCharting links each card to its PriceCharting page, with the prices you noted there." },
+    { at: "compare-card", title: "A card's every price", body: "Tap a card for all its prices, View details and its PriceCharting link. Tap its picture to see it big." },
     { at: "compare-total", title: "Total", body: "What all the cards cost together at this shop." },
-    { at: "compare-chips", title: "PriceCharting pages", body: "Tap a card to see its page. Each page loads once and stays, here and in the card's window." },
-    { at: "compare-table", title: "Every price side by side", body: "Each card is a column. In each row the lowest price is green and the highest red. Preview loads a card's PriceCharting page." },
+    { at: "compare-chips", title: "PriceCharting links", body: "Tap a card to see its PriceCharting link. Go to PriceCharting opens it; add the prices you read there to keep them." },
+    { at: "compare-table", title: "Every price side by side", body: "Each card is a column. In each row the lowest price is green and the highest red. View opens a card with its PriceCharting link." },
   ],
   labels: [
     { at: "label-first", title: "Your labels", body: "Each one is a label. Tap it to open it, then use Find card to fill it in for you." },

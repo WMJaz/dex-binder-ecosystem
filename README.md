@@ -109,9 +109,18 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     "Wrong card? Fix it" in the card window, in Find card's PriceCharting tab and in Price Compare (tab and card
     window), all with `FixLink` (`Collection.jsx`), saved at once and remembered per card and version
     (`setChartingFix`); the card added from Find card gets the fixed page. Find card has no paste box any more.
-    The panel shows "Now showing" (Default, the page `madeURL`/`defaultLink` make, or ✎ Modified), Save is
+    The panel shows "Now linked" (Default, the page `madeURL`/`defaultLink` make, or ✎ Modified), Save is
     `SaveButton` (`SaveButton.jsx`, shared with the price boxes), and "Use default page" (`clearChartingFix`; App's
     `resetLink` sends your copies in My Collection and Price Compare back too; labels stay).
+  - PriceCharting tab (V 1.12.5, `PricePanel` in `PricePage.jsx`): PriceCharting's pages refuse to be shown inside
+    other sites (the frame shows "refused to connect"), so there is no frame any more. Find card, the card window and
+    Price Compare show the card, its PriceCharting address, Go to PriceCharting (outline button, opens the browser)
+    and "Your PriceCharting prices": one US dollar price per grade (Ungraded, PSA 10 … PSA 1) that you read there,
+    with the day noted, converted to the picked currency. Kept per card and version in `dexPcPrices` (`pcprices.js`)
+    and in backups (`pcPrices`; Add keeps the newer price of a grade, Replace takes the file's, older backups leave
+    them as they are). Removing one has an Undo toast. The tab after it, "Under Construction" (`UnderConstruction`),
+    is kept for graded prices, PSA charts and population (source not chosen yet). The Slab Label Maker's link box
+    has an icon-only Check link button that opens the link typed.
   - Questions, messages and choices (V 1.12.0, shadcn on Radix, in `components/ui`):
     - Alert Dialog (`alert-dialog.jsx`) through `ConfirmDialog` (`Collection.jsx`) for every big decision: delete a
       binder, remove a card, remove a filled-in label, clear Price Compare, Replace with a backup, remove the offline
@@ -133,18 +142,15 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   - Price Compare (`Compare.jsx`, `compare.js`, side menu › Price Compare): a list of up to 5 cards, saved in this
     browser (not in backups), filled like the Slab Label Maker: Find card or Scan (Add to Compare) or ticked from My
     collection (an empty list has a "click here to add" link to Find card; a bar fixed at the bottom: Compare on top, then Find card and icon buttons for Scan and My collection, which hide when the list is full). Each entry is one version, so the same card can be in twice. Compare ranks them by price on a phone
-    (TCGplayer market / Cardmarket trend switch, bars, total; a PriceCharting tab with a chip per card that loads its page at once; a card opens every shop's price, Back and Next
+    (TCGplayer market / Cardmarket trend switch, bars, total; a PriceCharting tab with a chip per card and that card's PriceCharting panel; a card opens every shop's price, Back and Next
     or a swipe go to the next one) and shows them as columns on a computer (every price as a row, the lowest of a row
     green and the highest red, totals). Prices come from TCGdex (`shopPrices` in `MarketPrices.jsx`) in the picked
     currency, or US dollars on Default with Cardmarket's euros converted. The card window (not a Dialog: it stays on
-    the page, hidden, once opened) has View details (the card's own window: yours, or Not in your collection) and
-    Preview, which loads the card's PriceCharting page below its prices. Each page asked for keeps its own box (and
-    currency strip, its own React root) that moves between the window and the PriceCharting tab with moveBefore (no
-    reload; browsers without it load the page again after a move), for as long as the compare screen lives: closing, Back / Next, another shop and Edit list don't
-    reload it; a changed list starts the compare screen afresh. Card pictures open the Lightbox
+    the page, hidden, once opened) has View details (the card's own window: yours, or Not in your collection) and the card's PriceCharting panel
+    below its prices (the table's View opens it). Card pictures open the Lightbox
   - Currency (`rates.js`, `Currency.jsx`, side menu › Currency): TCGplayer and Cardmarket prices shown in the picked
     currency (PHP, USD, JPY, EUR, GBP, CAD, AUD, SGD, KRW, MXN), with the shop's own price small under it; the
-    PriceCharting tab gets a strip with the US dollar rate. "Default" converts nothing. Prices typed in For Sale binders
+    prices you noted from PriceCharting show in it too. "Default" converts nothing. Prices typed in For Sale binders
     are never converted. Rates come from Frankfurter (api.frankfurter.dev, free, no key; currency-api on jsDelivr if it
     can't be reached), asked at most twice a day, only when a currency is picked or the Currency picker is open (each row
     shows what $1 is worth), and kept in the browser

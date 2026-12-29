@@ -16,6 +16,8 @@ import { EmptyState } from "./EmptyState";
 import { ScanReport } from "./ScanReport";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices } from "./MarketPrices";
+import { PricePanel, UnderConstruction } from "./PricePage";
+import { priceKey } from "./pcprices";
 import { CardText, LegalTags, useCardText } from "./CardText";
 import { VersionChips } from "./VersionPicker";
 import { commonVersion, versionName, versionsOf } from "./versions";
@@ -137,7 +139,6 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   // the version to add or label (versions.js): the most common one until another is picked
   const [picked, setPicked] = useState({ id: null, key: "" });
   const [enName, setEnName] = useState(""); // English name typed for a card that has none (Trainer, Energy)
-  const [loadedUrl, setLoadedUrl] = useState(null); // the preview that has finished loading
   const [message, setMessage] = useState(startScan ? "Scan a card. It works for English and Japanese cards." : "Type a card name, or choose a set or rarity.");
   const searchNo = useRef(0);
   const pickNo = useRef(0);
@@ -148,7 +149,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const [zoom, setZoom] = useState(false);
   const show = (v) => {
     setView(v);
-    if (v === "price" || v === "tcg" || v === "cm") setMarket(v);
+    if (v === "price" || v === "soon" || v === "tcg" || v === "cm") setMarket(v);
   };
 
   const choose = async (card, language = lang) => {
@@ -160,7 +161,6 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     setSide("details");
     setMarket("price");
     setPick(null);
-    setLoadedUrl(null);
     setEnName("");
     try {
       const details = await loadCard(card.id, language);
@@ -378,7 +378,6 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   useEffect(() => setFixing(false), [chosen]);
 
   // a new address starts loading from the beginning, so the loading screen shows again
-  useEffect(() => setLoadedUrl(null), [preview]);
 
   const use = () => {
     const link = { url: pickUrl };
@@ -418,7 +417,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   // collection, which draws this window again)
   const wishNow = collect?.wish && details ? collect.wish.state(details, version) : { state: "own" };
   const qr = useMemo(() => (preview && !collect ? qrSVG(preview) : ""), [preview, collect]); // drawing a QR code is slow: only when the link changes
-  const MARKETS = [["price", "PriceCharting"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
+  const MARKETS = [["price", "PriceCharting"], ["soon", "Under Construction"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
 
   // What's printed on the card and its legality: the picked card already has it (CardText.jsx)
   const cardInfo = useCardText(chosen, chosenLang, true, pick?.card || NO_CARD);
@@ -716,14 +715,19 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
                 </div>
               </div>
             )}
-            {/* The price pages. PriceCharting stays loaded behind the other tabs: the label's QR code is its page */}
+            {/* The price tabs. PriceCharting: its address (the label's QR code) and the prices you noted from it */}
             <div className={cn("flex min-h-0 flex-1 flex-col", (pane === "details" || pane === "where") && "max-sm:hidden", !tabs && "sm:col-span-2")}>
               {tabs && (
                 <div className="hidden shrink-0 border-b p-2 sm:block">
-                  <TabBar label="Prices" className="max-w-md" tabs={MARKETS} value={market} onChange={show} />
+                  <TabBar label="Prices" className="max-w-xl" tabs={MARKETS} value={market} onChange={show} />
                 </div>
               )}
-              {right !== "price" && (
+              {right === "soon" && (
+                <div className="flex min-h-0 flex-1 overflow-y-auto">
+                  <UnderConstruction />
+                </div>
+              )}
+              {(right === "tcg" || right === "cm") && (
                 <div className="min-h-0 flex-1">
                   <MarketPrices key={`${right}-${chosenLang}-${chosen}`} site={right} card={priceCard} />
                 </div>
@@ -733,26 +737,24 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
                   New set: this is a PriceCharting search. Find your card there, then use "Wrong card? Fix it" below to keep its page. The exact page comes once the set gets its English name.
                 </p>
               )}
-              <div className={cn("relative min-h-40 flex-1 bg-white", right !== "price" && "hidden")}>
-                {/* Added only once the address is known, so it loads at its final size */}
-                {preview && (
-                  <iframe
-                    key={preview}
-                    title="PriceCharting page of the card"
-                    src={preview}
-                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                    referrerPolicy="no-referrer"
-                    // the page reports "loaded" a moment before it draws, so hold the loading screen briefly
-                    onLoad={() => setTimeout(setLoadedUrl, 2000, preview)}
-                    className="absolute inset-0 h-full w-full border-0"
-                  />
-                )}
-                {pick && !preview ? (
-                  <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-neutral-500">
-                    {pick.needsName ? "Type the card's English name above to see its PriceCharting page." : "No page to show for this card."}
+              <div className={cn("relative min-h-40 flex-1", right !== "price" && "hidden")}>
+                {/* V 1.12.5: PriceCharting's page can't show inside the app any more: its address, a button to it,
+                    and the prices you noted from it (PricePage.jsx) */}
+                {pick && preview ? (
+                  <div className="absolute inset-0 overflow-y-auto overscroll-contain p-3">
+                    <PricePanel
+                      url={preview}
+                      name={details?.name || pick.card.name}
+                      sub={[pick.setName, `#${pick.card.localId}`, version && versionName(version)].filter(Boolean).join(" · ")}
+                      noteKey={priceKey({ lang: chosenLang, cardId: chosen, version })}
+                    />
+                  </div>
+                ) : pick ? (
+                  <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted-foreground">
+                    {pick.needsName ? "Type the card's English name above to get its PriceCharting page." : "No PriceCharting page for this card."}
                   </p>
                 ) : (
-                  (!preview || loadedUrl !== preview) && <TabLoading />
+                  <TabLoading />
                 )}
                 {fixing && pick && (
                   <div className="absolute inset-0 flex flex-col bg-background" data-find-fix>
