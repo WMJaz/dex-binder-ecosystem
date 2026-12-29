@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { ImageUp, List, Plus, ScanLine } from "lucide-react";
-import { ScanTip } from "./ScanTip";
+import { Camera, ImageUp, List, Plus, ScanLine } from "lucide-react";
+import { TipOver, TipsTag } from "./ScanTip";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 
 // "Fit the card": a chosen photo with four corners the user can drag onto the card's corners before it is scanned,
@@ -21,6 +22,10 @@ export default function FitCard({ photo, start, found, unsure = false, onScan, o
   const canvas = useRef(null);
   const [corners, setCorners] = useState(() => start.map((p) => [...p]));
   const [moved, setMoved] = useState(false);
+  // the note on what causes unsure answers, on the photo with an X. It starts closed when the photo is short (it would
+  // cover the corners) and goes away as soon as you touch the photo; the Tips tag brings it back
+  const [tip, setTip] = useState(true);
+  const shortChecked = useRef(false);
   const drag = useRef(null); // while a dot is held: { i: corner 0-3, dx, dy } or { i: "m", start, orig } for the middle
   const view = useRef(null); // where the photo sits in the box: { s, ox, oy, w, h }
   const [size, setSize] = useState(null);
@@ -34,7 +39,13 @@ export default function FitCard({ photo, start, found, unsure = false, onScan, o
   useEffect(() => {
     const el = box.current;
     if (!el) return undefined;
-    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    const measure = () => {
+      setSize({ w: el.clientWidth, h: el.clientHeight });
+      if (!shortChecked.current && el.clientHeight) {
+        shortChecked.current = true;
+        if (el.clientHeight < 340) setTip(false);
+      }
+    };
     measure();
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
     ro?.observe(el);
@@ -172,6 +183,7 @@ export default function FitCard({ photo, start, found, unsure = false, onScan, o
   };
 
   const down = (e) => {
+    setTip(false);
     const v = view.current;
     if (!v) return;
     const [x, y] = local(e);
@@ -218,9 +230,12 @@ export default function FitCard({ photo, start, found, unsure = false, onScan, o
     draw();
   };
 
+  const small = "h-10 min-w-0 px-1 font-bold text-primary hover:text-primary";
   return (
-    <div className="flex flex-col gap-2">
-      <div ref={box} className="relative h-[min(56dvh,32rem)] w-full overflow-hidden rounded-xl bg-black">
+    // V 1.12.3: fills the space it is given like the camera screen: the photo grows or shrinks, and the buttons stay
+    // pinned at the bottom (Scan big; Camera, Results or Choose another, and Add box in one row under it)
+    <div className="flex min-h-0 flex-1 flex-col gap-2" data-fit>
+      <div ref={box} className="relative min-h-52 w-full flex-1 overflow-hidden rounded-xl bg-black">
         <canvas
           ref={canvas}
           className="absolute inset-0 h-full w-full touch-none select-none"
@@ -231,43 +246,43 @@ export default function FitCard({ photo, start, found, unsure = false, onScan, o
           onPointerUp={up}
           onPointerCancel={up}
         />
+        {unsure && <TipsTag open={tip} onToggle={() => setTip((t) => !t)} className="absolute top-2 right-2 z-10" />}
+        {unsure && tip && <TipOver when="unsure" onClose={() => setTip(false)} />}
       </div>
-      <div className="min-h-11 text-center" role="status">
+      <div className="min-h-11 shrink-0 text-center" role="status">
         <p className="text-sm font-bold">{unsure ? "Not sure which card this is" : "Fit the card"}</p>
         <p className="text-xs text-muted-foreground">
           {unsure
-            ? "Drag the 4 corners onto the card's corners (the middle dot moves the box), then tap Scan to check again."
+            ? "Drag the corners onto the card, then tap Scan."
             : found
-              ? "The scanner may not find the card's edges exactly. Move the 4 corners onto the card's corners (the middle dot moves the box) to help it identify your card, then tap Scan."
-              : "Couldn't find the card's edges. Drag the middle dot onto the card, fit the 4 corners, then tap Scan."}
+              ? "Move the corners onto the card's corners if they're off, then tap Scan."
+              : "Couldn't find the card's edges. Drag the middle dot onto the card, fit the corners, then tap Scan."}
         </p>
       </div>
-      {unsure && <ScanTip when="unsure" />}
-      {/* stacked like the camera screen: Scan big, the other choice as a light button under it */}
-      <div className="flex flex-col gap-1">
-        <Button type="button" className="h-[60px] font-bold" onClick={() => onScan(corners.map((p) => [...p]), moved)}>
+      <div className="flex shrink-0 flex-col gap-1.5" data-fit-buttons>
+        <Button type="button" className="h-14 font-bold" onClick={() => onScan(corners.map((p) => [...p]), moved)}>
           <ScanLine /> Scan
         </Button>
-        <div className={onAddBox ? "grid grid-cols-2 gap-1" : "flex flex-col"}>
+        <div className={cn("grid gap-1.5", onAddBox ? "grid-cols-3" : "grid-cols-2")}>
+          <Button type="button" variant="outline" className={small} onClick={onCamera} aria-label="Back to the camera">
+            <Camera /> Camera
+          </Button>
           {unsure ? (
-            <Button type="button" variant="ghost" className="h-10 font-bold text-primary hover:text-primary" onClick={onShow}>
-              <List /> Show results
+            <Button type="button" variant="outline" className={small} onClick={onShow} aria-label="Show results">
+              <List /> Results
             </Button>
           ) : (
-            <Button type="button" variant="ghost" className="h-10 font-bold text-primary hover:text-primary" onClick={onAnother}>
-              <ImageUp /> Choose another
+            <Button type="button" variant="outline" className={small} onClick={onAnother} aria-label="Choose another photo">
+              <ImageUp /> Another
             </Button>
           )}
           {onAddBox && (
-            <Button type="button" variant="ghost" className="h-10 font-bold text-primary hover:text-primary" onClick={() => onAddBox(corners.map((p) => [...p]))}>
+            <Button type="button" variant="outline" className={small} onClick={() => onAddBox(corners.map((p) => [...p]))}>
               <Plus /> Add box
             </Button>
           )}
         </div>
       </div>
-      <button type="button" className="mx-auto text-xs font-bold text-muted-foreground underline underline-offset-2" onClick={onCamera}>
-        Back to the camera
-      </button>
     </div>
   );
 }

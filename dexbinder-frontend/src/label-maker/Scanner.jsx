@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, CheckCircle2, ImageUp, Info, Loader2, X } from "lucide-react";
+import { Camera, CheckCircle2, ImageUp, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
-import { ScanTip } from "./ScanTip";
+import { TipOver, TipsTag } from "./ScanTip";
+import { MoreBelow } from "./MoreBelow";
 import { cropToCanvas, getScanner, isClear, makeVoter, numberText, scannerStatus } from "./scan";
 import { Binder, TabLoading } from "./LoadingScreen";
 import FitCard, { startCorners } from "./FitCard";
@@ -88,6 +89,7 @@ export default function Scanner({ onResult, onCards }) {
   const video = useRef(null);
   const stream = useRef(null);
   const fileInput = useRef(null);
+  const area = useRef(null); // the scanner's own scroll area (for "More below")
   const alive = useRef(true);
 
   useEffect(() => {
@@ -967,7 +969,9 @@ export default function Scanner({ onResult, onCards }) {
   return (
     // V 1.12.2: fills the space it is given (Find card, the Advance Finder drawer): the camera grows or shrinks, and
     // Capture Now with Choose a photo stay pinned at the bottom, so nothing is pushed off the screen
-    <div className="mx-auto flex min-h-0 w-full max-w-sm flex-1 flex-col gap-2" data-scanner>
+    // it scrolls by itself only when it can't fit (tiny phones, big text, checking several cards): then "More below"
+    // shows at the bottom edge
+    <div ref={area} className="mx-auto flex min-h-0 w-full max-w-sm flex-1 flex-col gap-2 overflow-y-auto" data-scanner>
       {done ? (
         <Notice icon={<CheckCircle2 className="text-green-600" />} title={done.text} text="Ready for the next cards.">
           <Button type="button" className="h-[60px] w-full font-bold" onClick={() => setDone(null)}>
@@ -1015,25 +1019,10 @@ export default function Scanner({ onResult, onCards }) {
                 <CheckCircle2 className="size-3.5 text-green-400" /> Ready
                 <span className="sr-only">: {scanner.current?.cards.toLocaleString()} cards, English and Japanese</span>
               </span>
-              <button
-                type="button"
-                onClick={() => setTips((t) => !t)}
-                aria-expanded={tips}
-                className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[11px] font-semibold text-white"
-                data-scan-tips
-              >
-                <Info className="size-3.5" /> Tips
-              </button>
+              <TipsTag open={tips} onToggle={() => setTips((t) => !t)} />
             </div>
             {cameraNote && <p className="absolute inset-x-3 top-11 rounded-md bg-black/70 p-2 text-center text-xs text-white">{cameraNote}</p>}
-            {tips && (
-              <div className="absolute inset-x-2 bottom-2">
-                <ScanTip className="bg-amber-50 pr-9 shadow-md dark:bg-amber-950" />
-                <button type="button" onClick={() => setTips(false)} className="absolute top-1 right-1 flex size-7 items-center justify-center rounded-full text-amber-800 dark:text-amber-300" aria-label="Hide the tip">
-                  <X className="size-4" />
-                </button>
-              </div>
-            )}
+            {tips && <TipOver onClose={() => setTips(false)} />}
           </div>
           <div className="min-h-11 shrink-0 text-center" role="status">
             <p className={cn("text-sm font-bold", (stage === "matched" || stage === "allSure") && "text-green-600")}>{MESSAGE[stage].title(found)}</p>
@@ -1052,6 +1041,7 @@ export default function Scanner({ onResult, onCards }) {
           </Button>
         </div>
       )}
+      <MoreBelow scroller={area} />
     </div>
   );
 }

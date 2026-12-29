@@ -8,7 +8,9 @@ export const RELEASES = [
     notes: ["Capture Now and Choose a photo now stay at the bottom of the scanner, always on screen, even on small phones. The camera shrinks to make room instead of pushing the buttons away",
       "Choose a photo is the square button beside Capture Now",
       "\u201cScanner ready\u201d is now a small Ready tag on the camera. The tip about wrong answers shows by itself the first time, then sits behind the Tips tag on the camera",
-      "Advance Finder\u2019s scan now opens in a panel that slides up from the bottom on a phone. Tap X or drag the bar at the top down to close it. The matches still show in Advance Finder"],
+      "Advance Finder\u2019s scan now opens in a panel that slides up from the bottom on a phone. Tap X or drag the bar at the top down to close it. The matches still show in Advance Finder",
+      "When the scanner isn\u2019t sure and asks you to fit the corners, Scan, Camera, Results and Add box now stay at the bottom, always on screen. The tip sits on the photo and hides when you touch it",
+      "On a screen too short for everything, \u201cMore below\u201d shows at the bottom edge until you scroll to the end"],
   },
   {
     version: "1.12.2",
