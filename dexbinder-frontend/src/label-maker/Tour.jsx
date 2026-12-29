@@ -77,7 +77,7 @@ export const PAGE_TIPS = {
     { at: "compare-list", title: "Your compare list", body: "It stays saved. Drag ⋮⋮ to change the order, tap ✕ to take a card out." },
     { at: "compare-go", title: "Compare", body: "See the cards ranked by price, from TCGplayer and Cardmarket, in your currency." },
     // the compare screen
-    { at: "compare-shops", title: "Where the prices come from", body: "TCGplayer and Cardmarket rank your cards by price. PriceCharting links each card to its PriceCharting page, with the prices you noted there." },
+    { at: "compare-shops", title: "Where the prices come from", body: "TCGplayer and Cardmarket rank your cards by price. PriceCharting links each card to its PriceCharting page, with the prices you noted there. Collectr shows each card's Collectr page." },
     { at: "compare-card", title: "A card's every price", body: "Tap a card for all its prices, View details and its PriceCharting link. Tap its picture to see it big." },
     { at: "compare-total", title: "Total", body: "What all the cards cost together at this shop." },
     { at: "compare-chips", title: "PriceCharting links", body: "Tap a card to see its PriceCharting link. Go to PriceCharting opens it; add the prices you read there to keep them." },

@@ -17,6 +17,7 @@ import { ScanReport } from "./ScanReport";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices } from "./MarketPrices";
 import { PricePanel, UnderConstruction } from "./PricePage";
+import { CollectrTab } from "./CollectrTab";
 import { priceKey } from "./pcprices";
 import { CardText, LegalTags, useCardText } from "./CardText";
 import { VersionChips } from "./VersionPicker";
@@ -149,7 +150,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const [zoom, setZoom] = useState(false);
   const show = (v) => {
     setView(v);
-    if (v === "price" || v === "soon" || v === "tcg" || v === "cm") setMarket(v);
+    if (v === "price" || v === "collectr" || v === "soon" || v === "tcg" || v === "cm") setMarket(v);
   };
 
   const choose = async (card, language = lang) => {
@@ -417,7 +418,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   // collection, which draws this window again)
   const wishNow = collect?.wish && details ? collect.wish.state(details, version) : { state: "own" };
   const qr = useMemo(() => (preview && !collect ? qrSVG(preview) : ""), [preview, collect]); // drawing a QR code is slow: only when the link changes
-  const MARKETS = [["price", "PriceCharting"], ["soon", "Under Construction"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
+  const MARKETS = [["price", "PriceCharting"], ["collectr", "Collectr"], ["soon", "Under Construction"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
 
   // What's printed on the card and its legality: the picked card already has it (CardText.jsx)
   const cardInfo = useCardText(chosen, chosenLang, true, pick?.card || NO_CARD);
@@ -719,8 +720,18 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             <div className={cn("flex min-h-0 flex-1 flex-col", (pane === "details" || pane === "where") && "max-sm:hidden", !tabs && "sm:col-span-2")}>
               {tabs && (
                 <div className="hidden shrink-0 border-b p-2 sm:block">
-                  <TabBar label="Prices" className="max-w-xl" tabs={MARKETS} value={market} onChange={show} />
+                  <TabBar label="Prices" className="max-w-2xl" tabs={MARKETS} value={market} onChange={show} />
                 </div>
+              )}
+              {/* Collectr (V 1.12.7): its page in a frame, loaded the first time the tab is on screen and kept */}
+              {tabs && (
+                <CollectrTab
+                  key={`${chosen}-${chosenLang}`}
+                  card={{ cardId: chosen, lang: chosenLang, version, name: priceCard.name, number: priceCard.number, set: pick?.setName || "" }}
+                  online={navigator.onLine}
+                  active={right === "collectr"}
+                  className={right !== "collectr" ? "hidden" : undefined}
+                />
               )}
               {right === "soon" && (
                 <div className="flex min-h-0 flex-1 overflow-y-auto">

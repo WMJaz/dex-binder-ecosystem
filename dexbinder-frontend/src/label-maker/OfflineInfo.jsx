@@ -35,6 +35,7 @@ const ONLINE = [
   "Price Compare: Find card and Scan, and prices of cards you haven't opened before",
   "New currency rates (asked at most twice a day, when you picked a currency or open Currency)",
   "Opening a card's PriceCharting page (Go to PriceCharting)",
+  "A card's Collectr page",
   "A set's All and Missing, the first time you open that set",
   "Share as pictures",
   "Opening a binder someone shared with you",

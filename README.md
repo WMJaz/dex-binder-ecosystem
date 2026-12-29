@@ -127,6 +127,14 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     them as they are). The tab after it, "Under Construction" (`UnderConstruction`),
     is kept for graded prices, PSA charts and population (source not chosen yet). The Slab Label Maker's link box
     has an icon-only Check link button that opens the link typed.
+  - Collectr tab (V 1.12.7, `CollectrTab.jsx`, `collectr.js`, `FramePage.jsx`): Collectr's own page of the card in a
+    frame, as the PriceCharting tab worked until V 1.12.5. Collectr's product number is TCGplayer's, which TCGdex gives
+    per version (`tcgplayerNumber`), so the page is app.getcollectr.com/explore/product/<number>; a card without one
+    gets Collectr's search for its name (with a gold note). It loads the first time the tab is on screen and stays
+    loaded; the Convert strip sits on top; offline: "Collectr needs internet". Wrong card? Fix it is the same
+    `FixLink` panel (its `site` prop), saved per card and version in `dexCollectrFix` and in backups (`collectr`);
+    every place reads that one store. Price Compare has a Collectr shop tab (a chip per card), a Preview in the card
+    window and a Collectr row in the computer table; each page loads once and moves between them (the page store).
   - Questions, messages and choices (V 1.12.0, shadcn on Radix, in `components/ui`):
     - Alert Dialog (`alert-dialog.jsx`) through `ConfirmDialog` (`Collection.jsx`) for every big decision: delete a
       binder, remove a card, remove a filled-in label, clear Price Compare, Replace with a backup, remove the offline

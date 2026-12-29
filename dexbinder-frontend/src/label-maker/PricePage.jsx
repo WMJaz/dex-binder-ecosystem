@@ -18,11 +18,11 @@ import { GRADES, clearPrices, gradeName, putPrices, setPrices, usePcPrices } fro
 // The card's PriceCharting link (V 1.12.6): the same box as Wrong card? Fix it's (FixLink in Collection.jsx). modified:
 // a page fixed by hand (✎ Modified, amber edge), else Default; tag={false}: no tag (someone else's shared binder).
 // extra: under the address (Fix it: the default page, Use default page).
-export function LinkBox({ url, modified, tag = true, extra, fix, className }) {
+export function LinkBox({ url, modified, tag = true, extra, fix, site = "PriceCharting", className }) {
   return (
     <div className={cn("rounded-lg border bg-muted/60 px-3 py-2 transition-colors duration-300", modified && "border-amber-600/50", className)} data-fix-now={fix ? (modified ? "modified" : "default") : undefined} data-pc-link={modified ? "modified" : "default"} data-pc-address={fix ? undefined : true}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-muted-foreground">Link to PriceCharting</span>
+        <span className="text-xs text-muted-foreground">Link to {site}</span>
         {tag && (
           <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold transition-colors duration-300", modified ? "bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200" : "bg-muted text-muted-foreground")}>
             {modified ? "✎ Modified" : "Default"}

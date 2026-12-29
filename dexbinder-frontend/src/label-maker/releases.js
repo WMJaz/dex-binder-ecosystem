@@ -2,6 +2,15 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.12.7",
+    date: "2026-12-29",
+    title: "Collectr tab",
+    notes: ["A new Collectr tab, right after PriceCharting, shows the card's own Collectr page inside the app: its ungraded price, price history and graded prices",
+      "It opens the exact card and version. Cards Collectr can't be matched to (Japanese cards, some promos) open Collectr's search for the card's name",
+      "Wrong card? Fix it works like PriceCharting's: paste the right Collectr link and it's kept for that card and version, in backups too. Open in browser opens the page outside the app",
+      "Price Compare has a Collectr tab with a chip for each card, and a Preview of the Collectr page in each card's window. Each page loads only once"],
+  },
+  {
     version: "1.12.6",
     date: "2026-12-29",
     title: "Manage prices",

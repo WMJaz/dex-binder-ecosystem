@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
 import { BookmarkCheck, Camera, ChevronLeft, ChevronRight, ExternalLink, Eye, GripVertical, Info, Loader2, Plus, RefreshCw, Scale, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
@@ -19,6 +20,9 @@ import { PricePanel, UnderConstruction } from "./PricePage";
 import { priceKey } from "./pcprices";
 import { useBackLayer } from "./back";
 import { CompareMenuIcon } from "./menuIcons";
+import { FramePage } from "./FramePage";
+import { FixRow as CollectrFixRow, SearchNote, collectrSite } from "./CollectrTab";
+import { clearCollectrFix, collectrOf, setCollectrFix, useCollectrFixes } from "./collectr";
 
 // Price Compare: up to five cards, side by side. The list is filled like the Slab Label Maker's: Find card, Scan, or
 // cards from your collection. Compare shows them ranked by price (phone) or as columns (computer), with TCGplayer's
@@ -295,11 +299,79 @@ function PickCards({ cards, wishes, list, online, onFind, onAdd, onClose }) {
   );
 }
 
+// ---- Collectr pages (V 1.12.7), each loaded once and shown wherever it is needed: in a card's window or in the
+// Collectr tab (as PriceCharting's pages were until V 1.12.5). A page lives in its own box (its own small React root,
+// so its currency strip keeps what was typed) that is moved between those places with moveBefore, which keeps a
+// loaded page as it is (Chrome 133 on); browsers without it load the page again after a move. Unused boxes wait in a
+// hidden holder. The store belongs to one compare screen: a changed list starts a new one.
+const moveTo = (parent, node) => {
+  if (node.parentNode === parent) return;
+  if (parent.moveBefore && node.isConnected && parent.isConnected) parent.moveBefore(node, null);
+  else parent.appendChild(node);
+};
+function usePageStore() {
+  const store = useRef(null);
+  if (!store.current) {
+    const s = { pages: new Map(), holder: null };
+    // the holder's ref: kept even while React swaps refs, so a page leaving its place always has somewhere to wait
+    s.keep = (el) => {
+      if (el) s.holder = el;
+    };
+    store.current = s;
+  }
+  useEffect(() => {
+    const pages = store.current.pages;
+    return () => {
+      // after this render: a root can't be unmounted while React is rendering
+      const roots = [...pages.values()].map((p) => p.root);
+      pages.clear();
+      setTimeout(() => roots.forEach((r) => r.unmount()));
+    };
+  }, []);
+  return store.current;
+}
+function pageBox(store, id, url) {
+  let p = store.pages.get(id);
+  if (p && p.url !== url) {
+    // its page was fixed (Wrong card? Fix it): the same box shows the new address
+    p.root.render(<FramePage url={url} />);
+    p.url = url;
+  }
+  if (!p) {
+    const el = document.createElement("div");
+    el.className = "h-full w-full";
+    el.dataset.page = id;
+    const root = createRoot(el);
+    root.render(<FramePage url={url} />);
+    p = { el, root, url };
+    store.pages.set(id, p);
+    if (store.holder) moveTo(store.holder, el);
+  }
+  return p;
+}
+// Where a card's page shows. active: this place has it now (only one place at a time)
+function PageSlot({ store, id, url, active, className }) {
+  const slot = useRef(null);
+  useLayoutEffect(() => {
+    if (!active || !slot.current) return;
+    const p = pageBox(store, id, url);
+    moveTo(slot.current, p.el);
+    const here = slot.current;
+    return () => {
+      if (store.holder && p.el.parentNode === here && store.pages.get(id) === p) moveTo(store.holder, p.el);
+    };
+  }, [active, id, url, store]);
+  return <div ref={slot} data-page className={className} />;
+}
+// A card whose Collectr page is loaded and waiting
+const LoadedTag = () => <span className="shrink-0 rounded bg-[#EAF3DE] px-1.5 text-[10px] font-bold text-[#27500A]">page loaded</span>;
+
 // ---- Compare
 const SHOPS = [
   ["tcg", "TCGplayer"],
   ["cm", "Cardmarket"],
   ["pc", "PriceCharting"],
+  ["cl", "Collectr"],
   ["soon", "Under Construction"],
 ];
 
@@ -318,13 +390,19 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
   const got = usePrices(list, online, again);
   const money = useCompareMoney();
   const [shop, setShop] = useState("tcg");
-  // The card window: the card on it (its id, kept after closing) and whether it is open
+  // The card window: the card on it (its id, kept after closing) and whether it is open. It stays on the page once
+  // opened, only hidden, so the Collectr pages in it never load twice.
   const [current, setCurrent] = useState(null);
   const [open, setOpen] = useState(false);
   const [pcCard, setPcCard] = useState(list[0]?.id); // the card shown in the PriceCharting tab
-  const show = (id) => {
+  const [clCard, setClCard] = useState(list[0]?.id); // the card shown in the Collectr tab
+  const [previewed, setPreviewed] = useState(() => new Set()); // cards whose Collectr page was asked for
+  const store = usePageStore();
+  const fixes = useCollectrFixes();
+  const show = (id, preview = false) => {
     setCurrent(id);
     setOpen(true);
+    if (preview) setPreviewed((ids) => new Set(ids).add(id));
   };
   useEffect(() => {
     refreshRates(false, true); // rates for comparing, also on Default (US dollars)
@@ -338,11 +416,18 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
     const cm = s.cm && money.show(s.cm.trend, s.cm.unit, "Cardmarket");
     const both = [tcg, cm].filter((p) => p && !p.raw);
     const low = both.length ? both.reduce((a, b) => (b.amount < a.amount ? b : a)) : null;
-    return { e, status: e.cardId ? g?.status || "loading" : "none", s, tcg, cm, low };
+    const cl = collectrOf(e, e.cardId ? (g?.status === "done" ? g.card : g?.status === "error" ? null : undefined) : null, fixes); // its Collectr page
+    return { e, status: e.cardId ? g?.status || "loading" : "none", s, tcg, cm, low, cl };
   });
   const priceOf = (r) => (shop === "tcg" ? r.tcg : shop === "cm" ? r.cm : null);
   // PriceCharting tab: the chosen card (in the list's order)
   const pcRow = rows.find((r) => r.e.id === pcCard) || rows[0];
+  // Collectr tab: the chosen card, its page loaded at once (no Preview here)
+  const clRow = rows.find((r) => r.e.id === clCard) || rows[0];
+  const clLoad = shop === "cl" && !wide && clRow?.cl.url && online && !previewed.has(clRow.e.id) ? clRow.e.id : null;
+  useEffect(() => {
+    if (clLoad) setPreviewed((ids) => new Set(ids).add(clLoad));
+  }, [clLoad]);
   const ranked = [...rows].sort((a, b) => (priceOf(b)?.amount ?? -1) - (priceOf(a)?.amount ?? -1));
   const priced = ranked.filter((r) => priceOf(r));
   const max = priced[0] ? priceOf(priced[0]).amount : 0;
@@ -363,6 +448,7 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
 
   return (
     <div className={cn("mx-auto space-y-3", wide ? "max-w-5xl" : "max-w-xl")}>
+      <div hidden ref={store.keep} />
       {/* Edit list (and, on a phone, the shop tabs) stay at the top while the cards scroll */}
       <StickyStrip className="space-y-3" wrap={wide ? undefined : "pb-2 mb-1!"}>
         <div className="flex items-center gap-2">
@@ -383,11 +469,13 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
       </StickyStrip>
 
       {wide ? (
-        <CompareTable rows={rows} money={money} onOpen={show} onShot={onShot} />
+        <CompareTable rows={rows} money={money} onOpen={show} onShot={onShot} previewed={previewed} />
       ) : (
         <>
           {shop === "pc" ? (
             <PriceChartingTab rows={rows} row={pcRow} visible={visible} onPick={setPcCard} onLink={onLink} onResetLink={onResetLink} />
+          ) : shop === "cl" ? (
+            <CollectrTab rows={rows} row={clRow} store={store} previewed={previewed} online={online} visible={visible} active={!(open && current === clRow?.e.id)} onPick={setClCard} />
           ) : shop === "soon" ? (
             <div className="flex rounded-xl border bg-card">
               <UnderConstruction />
@@ -408,6 +496,7 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
                         {tag && (
                           <span className={cn("shrink-0 rounded px-1.5 text-[10px] font-bold", tag === "lowest" ? "bg-[#EAF3DE] text-[#27500A]" : "bg-[#FCEBEB] text-[#791F1F]")}>{tag}</span>
                         )}
+                        {previewed.has(r.e.id) && <LoadedTag />}
                       </span>
                       <span className="block truncate text-xs text-muted-foreground">
                         {sub(r.e)}
@@ -435,7 +524,7 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
           )}
         </>
       )}
-      {(wide || (shop !== "pc" && shop !== "soon")) && note}
+      {(wide || (shop !== "pc" && shop !== "cl" && shop !== "soon")) && note}
 
       {at >= 0 && (
         <CardWindow
@@ -444,6 +533,9 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
           at={at}
           money={money}
           online={online}
+          previewed={previewed}
+          store={store}
+          onPreview={(id) => setPreviewed((ids) => new Set(ids).add(id))}
           onMove={(i) => setCurrent(order[i].e.id)}
           onClose={() => setOpen(false)}
           onDetails={onDetails}
@@ -523,6 +615,93 @@ function PriceChartingTab({ rows, row, visible, onPick, onLink, onResetLink }) {
   );
 }
 
+// ---- The Collectr tab (V 1.12.7): a chip per card on top (the list's order), the chosen card's Collectr page below,
+// loaded as soon as its card is chosen; it is the same page as in the card's window. active: false while that window
+// shows the page instead.
+function CollectrTab({ rows, row, store, previewed, online, visible, active, onPick }) {
+  const [fixing, setFixing] = useState(null); // the card whose page is being fixed (FixLink)
+  const strip = useRef(null);
+  const shown = useRef(false);
+  const chosen = row?.e.id;
+  useLayoutEffect(() => {
+    const box = strip.current;
+    const chip = box?.querySelector('[aria-pressed="true"]');
+    if (!visible || !box || !chip) return;
+    const left = chip.offsetLeft - (box.clientWidth - chip.offsetWidth) / 2;
+    box.scrollTo({ left: Math.max(0, left), behavior: shown.current ? "smooth" : "instant" });
+    shown.current = true;
+  }, [chosen, visible]);
+  useEffect(() => {
+    if (!visible) shown.current = false;
+  }, [visible]);
+  if (!row) return null;
+  const has = previewed.has(row.e.id);
+  const cl = row.cl;
+  return (
+    <div className="space-y-2" data-compare-collectr>
+      <div ref={strip} className="relative -mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Card on screen">
+        {rows.map((r) => (
+          <button
+            key={r.e.id}
+            type="button"
+            aria-pressed={r.e.id === row.e.id}
+            onClick={() => onPick(r.e.id)}
+            className={cn(
+              "flex h-11 shrink-0 items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-semibold transition-colors",
+              r.e.id === row.e.id ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"
+            )}
+          >
+            <span className="relative block h-8 w-6 shrink-0 overflow-hidden rounded-sm bg-muted">
+              <CardImage key={r.e.img} src={r.e.img} plain />
+            </span>
+            <span className="max-w-36 truncate">
+              {r.e.name}
+              {r.e.version && rows.filter((x) => x.e.name === r.e.name).length > 1 ? ` · ${versionName(r.e.version)}` : ""}
+            </span>
+            {previewed.has(r.e.id) && r.e.id !== row.e.id && <span className="size-2 shrink-0 rounded-full bg-[#3f9b3f]" aria-label="page loaded" />}
+          </button>
+        ))}
+      </div>
+      <p className="truncate text-xs text-muted-foreground">{[sub(row.e), row.e.version && versionName(row.e.version)].filter(Boolean).join(" · ")}</p>
+      {fixing === row.e.id ? (
+        <div className="rounded-xl border" data-compare-fix>
+          <CollectrFixPanel e={row.e} cl={cl} onDone={() => setFixing(null)} />
+        </div>
+      ) : !cl.url ? (
+        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{cl.status === "loading" ? "Loading…" : "No Collectr page for this card."}</p>
+      ) : has ? (
+        <>
+          {cl.search && <div className="overflow-hidden rounded-lg border"><SearchNote /></div>}
+          {active ? (
+            <PageSlot key={row.e.id} store={store} id={row.e.id} url={cl.url} active className="h-[65dvh] min-h-96 overflow-hidden rounded-xl border" />
+          ) : (
+            <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Showing in the card's window.</p>
+          )}
+        </>
+      ) : (
+        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{online ? "Loading…" : "Collectr needs internet."}</p>
+      )}
+      {cl.url && fixing !== row.e.id && <CollectrFixRow url={cl.url} onFix={row.e.cardId ? () => setFixing(row.e.id) : undefined} />}
+    </div>
+  );
+}
+
+// Wrong card? Fix it for a card's Collectr page (the card window's panel)
+function CollectrFixPanel({ e, cl, onDone }) {
+  return (
+    <FixLink
+      card={e}
+      site={collectrSite(e)}
+      current={cl.url}
+      defaultUrl={cl.defaultUrl}
+      modified={cl.modified}
+      onCancel={onDone}
+      onSave={(url) => (setCollectrFix(e, url), onDone())}
+      onReset={cl.defaultUrl ? () => (clearCollectrFix(e), onDone()) : undefined}
+    />
+  );
+}
+
 // A card in the list whose PriceCharting page was fixed by hand (✎ Modified)
 function fixedByHand(e) {
   const def = defaultLink(e);
@@ -570,7 +749,7 @@ function statusText(r, online) {
 
 // ---- Computer: the cards as columns, every price as a row. The lowest of each row is green, the highest red.
 // onOpen(id, preview): the card window; preview also loads its PriceCharting page there
-function CompareTable({ rows, money, onOpen, onShot }) {
+function CompareTable({ rows, money, onOpen, onShot, previewed }) {
   const lines = [
     ["TCGplayer market", (r) => r.tcg],
     ["TCGplayer low", (r) => r.s.tcg && money.show(r.s.tcg.low, r.s.tcg.unit, "TCGplayer")],
@@ -593,6 +772,7 @@ function CompareTable({ rows, money, onOpen, onShot }) {
                     <span className="text-xs text-muted-foreground">{sub(r.e)}</span>
                   </button>
                   {r.e.version && <VersionBadge version={r.e.version} />}
+                  {previewed.has(r.e.id) && <LoadedTag />}
                 </div>
               </th>
             ))}
@@ -651,6 +831,21 @@ function CompareTable({ rows, money, onOpen, onShot }) {
             ))}
             <td />
           </tr>
+          <tr>
+            <th scope="row" className="p-2 text-left text-xs font-semibold text-muted-foreground">Collectr</th>
+            {rows.map((r) => (
+              <td key={r.e.id} className="p-2 text-center">
+                {r.cl.url ? (
+                  <button type="button" onClick={() => onOpen(r.e.id, true)} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline" data-collectr-preview>
+                    <Eye className="size-3.5" /> Preview
+                  </button>
+                ) : (
+                  <span className="text-xs text-muted-foreground">—</span>
+                )}
+              </td>
+            ))}
+            <td />
+          </tr>
         </tbody>
       </table>
     </div>
@@ -660,9 +855,10 @@ function CompareTable({ rows, money, onOpen, onShot }) {
 // ---- The card window: one card's every price, its PriceCharting address and the prices you noted from it, Back /
 // Next (or a swipe) to the next card in the order of the list behind it. Not a Dialog: it stays on the page when
 // closed (hidden). Closing gives the focus back to what opened it.
-function CardWindow({ open, rows, at, money, online, onMove, onClose, onDetails, onShot, onLink, onResetLink }) {
+function CardWindow({ open, rows, at, money, online, previewed, store, onPreview, onMove, onClose, onDetails, onShot, onLink, onResetLink }) {
   const r = rows[at];
   const [fixing, setFixing] = useState(null); // the card whose page is being fixed (FixLink)
+  const [clFixing, setClFixing] = useState(null); // the card whose Collectr page is being fixed
   const box = useRef(null);
   const start = useRef(null);
   const close = useRef(onClose);
@@ -695,6 +891,7 @@ function CardWindow({ open, rows, at, money, online, onMove, onClose, onDetails,
   };
   const t = r.s.tcg;
   const c = r.s.cm;
+  const clSeen = previewed.has(r.e.id);
   const lines = [
     [`TCGplayer market${t?.kind ? ` · ${t.kind}` : ""}`, t && money.show(t.market, t.unit)],
     ["TCGplayer low", t && money.show(t.low, t.unit)],
@@ -777,6 +974,36 @@ function CardWindow({ open, rows, at, money, online, onMove, onClose, onDetails,
               <>
                 <PricePanel url={r.e.link} noteKey={priceKey(r.e)} modified={fixedByHand(r.e)} className="mx-4" />
                 <div className="mx-4 mb-3">{onLink && <FixRow url={r.e.link} onFix={() => setFixing(r.e.id)} />}</div>
+              </>
+            )
+          )}
+          {/* Collectr (V 1.12.7): a Preview loads its page below; the same page as the Collectr tab's (never loaded twice) */}
+          <div className="mx-4 flex min-h-11 items-center justify-between gap-3 border-t py-1.5" data-window-collectr>
+            <span className="text-sm">Collectr</span>
+            {!r.cl.url ? (
+              <span className="text-xs text-muted-foreground">{r.cl.status === "loading" ? "Loading…" : "No page"}</span>
+            ) : clSeen ? (
+              <span className="text-xs font-semibold text-muted-foreground">Shown below</span>
+            ) : (
+              <Button size="sm" className="h-9 font-bold" disabled={!online} onClick={() => onPreview(r.e.id)}>
+                <Eye /> Preview
+              </Button>
+            )}
+          </div>
+          {r.cl.url && !clSeen && !online && <p className="mx-4 pb-2 text-xs text-muted-foreground">Preview needs internet.</p>}
+          {clFixing === r.e.id ? (
+            <div className="mx-4 mb-3 rounded-lg border" data-compare-fix>
+              <CollectrFixPanel e={r.e} cl={r.cl} onDone={() => (onPreview(r.e.id), setClFixing(null))} />
+            </div>
+          ) : (
+            r.cl.url &&
+            clSeen && (
+              <>
+                {r.cl.search && <div className="mx-4 overflow-hidden rounded-t-lg border border-b-0"><SearchNote /></div>}
+                <PageSlot key={r.e.id} store={store} id={r.e.id} url={r.cl.url} active={open} className={cn("mx-4 h-[60dvh] min-h-80 overflow-hidden border", r.cl.search ? "rounded-b-lg" : "rounded-lg")} />
+                <div className="mx-4 mb-3">
+                  <CollectrFixRow url={r.cl.url} onFix={onLink && r.e.cardId ? () => setClFixing(r.e.id) : undefined} />
+                </div>
               </>
             )
           )}

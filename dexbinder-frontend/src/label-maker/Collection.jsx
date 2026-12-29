@@ -10,6 +10,7 @@ import { ALL_NAME, byNumber, matchCard } from "./collection";
 import { Input } from "@/components/ui/input";
 import Lightbox from "./Lightbox";
 import { LinkBox, PricePanel, UnderConstruction } from "./PricePage";
+import { CollectrTab } from "./CollectrTab";
 import { priceKey } from "./pcprices";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices, loadPricing } from "./MarketPrices";
@@ -429,7 +430,17 @@ function browserLink(card, link) {
 // a page fixed by hand is in use; onReset: back to the default page (none when it can't be made)
 const quick = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const short = (url) => (url || "").replace(/^https?:\/\/(www\.)?/, "");
-export function FixLink({ card, current, defaultUrl, modified, onCancel, onSave, onReset }) {
+// site (V 1.12.7): which site's page is fixed. PriceCharting unless given: { name, check(link) → { url } | { msg },
+// search: its search for the card, placeholder, same(a, b) }
+const PC_SITE = (card) => ({
+  name: "PriceCharting",
+  check: cardLink,
+  search: chartingSearch(card.name, card.number, card.set),
+  placeholder: "https://www.pricecharting.com/game/…",
+  same: samePage,
+});
+export function FixLink({ card, current, defaultUrl, modified, onCancel, onSave, onReset, site: given }) {
+  const site = given || PC_SITE(card);
   const [value, setValue] = useState("");
   const [msg, setMsg] = useState("");
   const [step, setStep] = useState(""); // "saved" | "rewind" | "reset": the animation playing
@@ -451,7 +462,7 @@ export function FixLink({ card, current, defaultUrl, modified, onCancel, onSave,
   const busy = Boolean(step);
   const save = () => {
     if (busy) return;
-    const r = cardLink(value);
+    const r = site.check(value);
     if (!r.url) return setMsg(r.msg || "Paste the card's link first.");
     setStep("saved");
     later(1000, () => onSave(r.url)); // the check draws itself first
@@ -463,7 +474,7 @@ export function FixLink({ card, current, defaultUrl, modified, onCancel, onSave,
     later(1300, onReset);
   };
   const isModified = step === "saved" || (modified && step !== "reset");
-  const shown = step === "saved" ? cardLink(value).url : step === "reset" ? defaultUrl : current;
+  const shown = step === "saved" ? site.check(value).url : step === "reset" ? defaultUrl : current;
   // Use default page (V 1.12.6): a tap asks first; holding 1.5 s switches back at once (HoldButton)
   const resetButton = modified && onReset && step !== "saved" && (
     <div className="mt-2 flex justify-end">
@@ -489,8 +500,8 @@ export function FixLink({ card, current, defaultUrl, modified, onCancel, onSave,
         )}
       </HoldButton>
       {asking && (
-        <ConfirmDialog holdTip icon={<RotateCcw />} title="Use the default PriceCharting page?" action="Use default" onClose={() => setAsking(false)} onConfirm={() => (setAsking(false), reset())}>
-          Your fixed link is replaced with the app's own page for this card and version. Your copies in My Collection and Price Compare follow. Labels you made keep their link.
+        <ConfirmDialog holdTip icon={<RotateCcw />} title={`Use the default ${site.name} page?`} action="Use default" onClose={() => setAsking(false)} onConfirm={() => (setAsking(false), reset())}>
+          Your fixed link is replaced with the app's own page for this card and version. Your copies in My Collection and Price Compare follow.{site.name === "PriceCharting" ? " Labels you made keep their link." : ""}
         </ConfirmDialog>
       )}
     </div>
@@ -500,36 +511,37 @@ export function FixLink({ card, current, defaultUrl, modified, onCancel, onSave,
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto" data-fix-scroll>
       <div className="mx-auto my-auto w-full max-w-sm space-y-3 p-5 text-sm">
-        <p className="text-base font-extrabold">Link the right PriceCharting page</p>
+        <p className="text-base font-extrabold">Link the right {site.name} page</p>
         {shown && (
           <LinkBox
             fix
+            site={site.name}
             url={shown}
             modified={isModified}
             extra={
               <>
-                {isModified && defaultUrl && !samePage(shown, defaultUrl) && <p className="mt-1 font-mono text-[11px] leading-snug break-all text-muted-foreground">Default: {short(defaultUrl)}</p>}
+                {isModified && defaultUrl && !site.same(shown, defaultUrl) && <p className="mt-1 font-mono text-[11px] leading-snug break-all text-muted-foreground">Default: {short(defaultUrl)}</p>}
                 {resetButton}
               </>
             }
           />
         )}
         <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
-          <li>Find your card on PriceCharting.</li>
+          <li>Find your card on {site.name}.</li>
           <li>Open it, copy its link, and paste it here.</li>
         </ol>
         <Button asChild variant="secondary" className="h-11 w-full font-bold">
-          <a href={chartingSearch(card.name, card.number, card.set)} target="_blank" rel="noreferrer">
-            <Search /> Find it on PriceCharting
+          <a href={site.search} target="_blank" rel="noreferrer">
+            <Search /> Find it on {site.name}
           </a>
         </Button>
         <Field
-          label="The card's PriceCharting link"
+          label={`The card's ${site.name} link`}
           type="url"
           inputMode="url"
           value={value}
           onChange={(e) => (setValue(e.target.value), setMsg(""))}
-          placeholder="https://www.pricecharting.com/game/…"
+          placeholder={site.placeholder}
           error={msg}
           disabled={busy}
         />
@@ -611,7 +623,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
   const [side, setSide] = useState("details"); // computer: the left side's tab (details | where)
   const [market, setMarket] = useState("price"); // the price page on screen: price (PriceCharting) | tcg | cm
   const inside = binders.find((b) => b.id === binderId);
-  const MARKETS = [["price", "PriceCharting"], ["soon", "Under Construction"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
+  const MARKETS = [["price", "PriceCharting"], ["collectr", "Collectr"], ["soon", "Under Construction"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
   const isPrice = MARKETS.some(([v]) => v === view);
   const show = (v) => {
     setView(v);
@@ -811,8 +823,16 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
           <div className={cn("min-h-0 flex-1 flex-col sm:flex", isPrice ? "flex" : "max-sm:hidden")}>
             {/* Computer only: switch between the price pages */}
             <div className="hidden shrink-0 border-b p-2 sm:block">
-              <TabBar label="Prices" className="max-w-xl" tabs={MARKETS} value={market} onChange={show} />
+              <TabBar label="Prices" className="max-w-2xl" tabs={MARKETS} value={market} onChange={show} />
             </div>
+            {/* Collectr (V 1.12.7): its page in a frame, loaded the first time the tab is on screen and kept */}
+            <CollectrTab
+              card={{ cardId: card.cardId, lang: card.lang, version: pageVersion, name: card.name, number: card.number, set: card.set }}
+              online={online}
+              active={market === "collectr"}
+              viewOnly={Boolean(viewOnly)}
+              className={market !== "collectr" ? "hidden" : undefined}
+            />
             {market === "soon" && (
               <div className="flex min-h-0 flex-1 overflow-y-auto">
                 <UnderConstruction />
