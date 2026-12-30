@@ -20,6 +20,10 @@ const CATEGORY = { en: 3, ja: 85 };
 const UA = { "user-agent": "dex-binder collectr-ids (github.com/WMJaz/dex-binder-ecosystem)" };
 // TCGdex set id -> TCGplayer group id, for sets neither way finds (filled in from the run's unmatched list)
 const SET_OVERRIDES = { en: {}, ja: {} };
+// Collectr opens TCGplayer's numbers for Japanese cards only from Hot Air Arena (SV9a, group 24260) on; older
+// Japanese sets have Collectr's own numbers, which no public list gives, so those keep Collectr's search.
+// Checked by hand on 30 Dec 2026: SV9 (24173) and older showed "you're lost", SV9a and newer opened the card.
+const JA_PAGES_FROM = 24260;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function json(url) {
@@ -132,6 +136,7 @@ async function build(lang, jaNames) {
       if (n && byName.get(n)) (group = byName.get(n)), (how = "name");
     }
     if (!group) return void unmatched.push([id, lang === "ja" ? jaNames[id] || name : name, list.length]);
+    if (lang === "ja" && group < JA_PAGES_FROM) return void (sets[id] = [group, 0, list.length, "older"]);
     const byNum = cat.cards.get(group) || new Map();
     const out = {};
     for (const [localId, cardName] of list) {

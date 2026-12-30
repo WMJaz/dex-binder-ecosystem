@@ -5,7 +5,7 @@ import { versionPricing } from "./MarketPrices";
 // Collectr (V 1.12.7): the Collectr tab shows Collectr's own page of the card in a frame, as the PriceCharting tab
 // did before V 1.12.5. Collectr's product number is TCGplayer's, which TCGdex gives with each version's prices, so
 // the page is app.getcollectr.com/explore/product/<number> (Collectr adds the card's name to the address itself).
-// A card without one (Japanese cards, some promos) gets Collectr's search for its name. "Wrong card? Fix it" keeps
+// A card without one gets its matched page (see Matched pages below), else Collectr's search for its name. "Wrong card? Fix it" keeps
 // the right page for a card and version in this browser ("dexCollectrFix") and in backups; every place that shows
 // the card (the card window, Find card, Price Compare) reads it from here, so your copies follow at once.
 export const COLLECTR = "https://app.getcollectr.com";
@@ -89,7 +89,47 @@ export function clearCollectrFix(card) {
   const { [k]: gone, ...rest } = fixes;
   save(rest);
 }
-export const useCollectrFixes = () => useSyncExternalStore(subscribe, () => fixes);
+// ---- Matched pages (V 1.12.9): a weekly job matches cards TCGdex has no number for (Japanese cards from Hot Air
+// Arena on, English promos and older special cards) to their own Collectr page, one file per set:
+// collectr/<lang>/<set>.json { "<number in set>": productId }. Loaded once per set; a set without a file, or no
+// internet, keeps Collectr's search.
+const pages = new Map(); // "lang/set" -> { number: productId } (null while loading)
+const pageSubs = new Set();
+let pagesVer = 0;
+const subscribePages = (f) => (pageSubs.add(f), () => pageSubs.delete(f));
+const usePagesVer = () => useSyncExternalStore(subscribePages, () => pagesVer);
+const cardSet = (cardId) => {
+  const i = String(cardId || "").lastIndexOf("-");
+  return i > 0 ? [cardId.slice(0, i), cardId.slice(i + 1)] : null;
+};
+// { status: "loading" | "done", id } for { cardId, lang }; asks for the set's file the first time
+export function matchedPage(card) {
+  const cs = card?.cardId && cardSet(card.cardId);
+  if (!cs) return { status: "done", id: null };
+  const lang = card.lang === "ja" ? "ja" : "en";
+  const key = `${lang}/${cs[0]}`;
+  if (!pages.has(key)) {
+    pages.set(key, null);
+    fetch(`collectr/${lang}/${encodeURIComponent(cs[0])}.json`)
+      .then((r) => (r.ok ? r.json() : {}))
+      .catch(() => ({}))
+      .then((got) => {
+        pages.set(key, got && typeof got === "object" ? got : {});
+        pagesVer++;
+        pageSubs.forEach((f) => f());
+      });
+  }
+  const got = pages.get(key);
+  if (!got) return { status: "loading", id: null };
+  const n = got[cs[1]];
+  return { status: "done", id: numberOk(n) };
+}
+
+// The fixes, and a fresh look when a set's matched pages arrive
+export const useCollectrFixes = () => {
+  usePagesVer();
+  return useSyncExternalStore(subscribe, () => fixes);
+};
 const useFixes = useCollectrFixes;
 
 // Backups: everything, as it is now; restoring replaces it, or adds to it (the backup's fix wins)
@@ -106,8 +146,10 @@ export function useCollectr(card, online = true) {
   const got = useCard(card?.cardId || "", card?.lang || "en", online);
   const fixed = (card && all[fixKey(card)]) || "";
   const n = tcgplayerNumber(got.card, card?.version);
-  const defaultUrl = n ? collectrPage(n) : card?.name ? collectrSearch(card.name) : "";
-  const waiting = !fixed && card?.cardId && got.status === "loading";
+  const m = !fixed && !n && got.status !== "loading" ? matchedPage(card) : { status: "done", id: null };
+  const id = n || m.id;
+  const defaultUrl = id ? collectrPage(id) : card?.name ? collectrSearch(card.name) : "";
+  const waiting = !fixed && card?.cardId && (got.status === "loading" || m.status === "loading");
   const url = fixed || (waiting ? "" : defaultUrl);
   return { url, defaultUrl: waiting ? "" : defaultUrl, modified: Boolean(fixed), search: !fixed && isCollectrSearch(url), status: waiting ? "loading" : "done" };
 }
@@ -116,9 +158,11 @@ export function useCollectr(card, online = true) {
 // useCollectrFixes(). tcgdex undefined: still loading (no page yet unless fixed)
 export function collectrOf(card, tcgdex, all = fixes) {
   const fixed = all[fixKey(card)] || "";
-  const waiting = !fixed && card.cardId && tcgdex === undefined;
   const n = tcgplayerNumber(tcgdex, card.version);
-  const defaultUrl = waiting ? "" : n ? collectrPage(n) : card.name ? collectrSearch(card.name) : "";
+  const m = !fixed && !n && tcgdex !== undefined ? matchedPage(card) : { status: "done", id: null };
+  const waiting = !fixed && card.cardId && (tcgdex === undefined || m.status === "loading");
+  const id = n || m.id;
+  const defaultUrl = waiting ? "" : id ? collectrPage(id) : card.name ? collectrSearch(card.name) : "";
   const url = fixed || defaultUrl;
   return { url, defaultUrl, modified: Boolean(fixed), search: !fixed && isCollectrSearch(url), status: waiting ? "loading" : "done" };
 }

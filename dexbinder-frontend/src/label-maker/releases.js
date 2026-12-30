@@ -2,6 +2,15 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.12.9",
+    date: "2026-12-30",
+    title: "More exact Collectr pages",
+    notes: ["The Collectr tab now opens the card's own page for many more cards: older promos and special cards, and Japanese cards from Hot Air Arena on",
+      "Cards from older Japanese sets still open Collectr's search, since Collectr lists them differently",
+      "The list of pages is refreshed every Monday, together with the card database",
+      "This works everywhere Collectr shows: card windows, Find card, Price Compare and the label QR code"],
+  },
+  {
     version: "1.12.8",
     date: "2026-12-30",
     title: "Auto scan switch",
