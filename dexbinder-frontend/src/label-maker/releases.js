@@ -9,9 +9,10 @@ export const RELEASES = [
       "It opens the exact card and version. Cards Collectr can't be matched to (Japanese cards, some promos) open Collectr's search for the card's name",
       "Wrong card? Fix it works like PriceCharting's: paste the right Collectr link and it's kept for that card and version, in backups too. Open in browser opens the page outside the app",
       "Price Compare has a Collectr tab with a chip for each card, and a Preview of the Collectr page in each card's window. Each page loads only once",
-      "On phones, a small handle under the top of a card window folds it away to give the price pages more room. The price tabs fold it by themselves, and Details or Where to find opens it again",
+      "On phones, a small handle under the top of a card window folds it away to give the price pages more room. The price tabs fold it by themselves, and Details or Where to find opens it again. Once you tap the handle, that window stays the way you left it",
       "Folded, the card's picture moves into the title bar with your copies on it, and the buttons at the bottom shrink into one row: Add stays large, and the Wishlist and label become icons",
-      "Find card has the same handle. It folds only when you tap it, and Back to results becomes a small arrow by the title"],
+      "Find card has the same handle. It folds only when you tap it, and Back to results becomes a small arrow by the title",
+      "The Under Construction tab is gone"],
   },
   {
     version: "1.12.6",

@@ -70,11 +70,13 @@ function glide(from, rect, to, box) {
   run.oncancel = done;
 }
 
-// folded (phones only), set(on) and toggle(); with big, small and box (refs), the picture glides between them
+// folded (phones only), set(on), toggle() and auto(on); with big, small and box (refs), the picture glides between them.
+// auto(on) is the tab's own fold: it stops once you tap the handle in this window (your tap wins until it closes)
 export function useFold({ big, small, box } = {}) {
   const phone = usePhone();
   const [folded, setFolded] = useState(false);
   const from = useRef(null);
+  const touched = useRef(false);
   const set = (on) => {
     if (on === folded || !isPhone()) return;
     const el = (folded ? small : big)?.current;
@@ -88,7 +90,15 @@ export function useFold({ big, small, box } = {}) {
     if (f && to && box?.current) glide(f.el, f.rect, to, box.current);
   }, [folded]); // eslint-disable-line react-hooks/exhaustive-deps
   const on = phone && folded;
-  return { folded: on, set, toggle: () => set(!folded) };
+  return {
+    folded: on,
+    set,
+    auto: (next) => !touched.current && set(next),
+    toggle: () => {
+      touched.current = true;
+      set(!folded);
+    },
+  };
 }
 
 // What folds away: it slides up to nothing (phones only; a computer always shows it)

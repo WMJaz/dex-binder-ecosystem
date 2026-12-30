@@ -16,7 +16,7 @@ import { formatMoney, rateDay, refreshRates, useCurrency } from "./rates";
 import { MAX, fromCollection, inList } from "./compare";
 import Lightbox from "./Lightbox";
 import SortableLabels from "./SortableLabels";
-import { PricePanel, UnderConstruction } from "./PricePage";
+import { PricePanel } from "./PricePage";
 import { priceKey } from "./pcprices";
 import { useBackLayer } from "./back";
 import { CompareMenuIcon } from "./menuIcons";
@@ -372,7 +372,6 @@ const SHOPS = [
   ["cm", "Cardmarket"],
   ["pc", "PriceCharting"],
   ["cl", "Collectr"],
-  ["soon", "Under Construction"],
 ];
 
 function Money({ p, big, center }) {
@@ -476,10 +475,6 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
             <PriceChartingTab rows={rows} row={pcRow} visible={visible} onPick={setPcCard} onLink={onLink} onResetLink={onResetLink} />
           ) : shop === "cl" ? (
             <CollectrTab rows={rows} row={clRow} store={store} previewed={previewed} online={online} visible={visible} active={!(open && current === clRow?.e.id)} onPick={setClCard} />
-          ) : shop === "soon" ? (
-            <div className="flex rounded-xl border bg-card">
-              <UnderConstruction />
-            </div>
           ) : (
           <>
           <ul className="divide-y rounded-xl border bg-card">
@@ -524,7 +519,7 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
           )}
         </>
       )}
-      {(wide || (shop !== "pc" && shop !== "cl" && shop !== "soon")) && note}
+      {(wide || (shop !== "pc" && shop !== "cl")) && note}
 
       {at >= 0 && (
         <CardWindow

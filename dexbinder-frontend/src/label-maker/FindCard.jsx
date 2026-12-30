@@ -16,7 +16,7 @@ import { EmptyState } from "./EmptyState";
 import { ScanReport } from "./ScanReport";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices } from "./MarketPrices";
-import { PricePanel, UnderConstruction } from "./PricePage";
+import { PricePanel } from "./PricePage";
 import { CollectrTab } from "./CollectrTab";
 import { priceKey } from "./pcprices";
 import { CardText, LegalTags, useCardText } from "./CardText";
@@ -151,7 +151,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const [zoom, setZoom] = useState(false);
   const show = (v) => {
     setView(v);
-    if (v === "price" || v === "collectr" || v === "soon" || v === "tcg" || v === "cm") setMarket(v);
+    if (v === "price" || v === "collectr" || v === "tcg" || v === "cm") setMarket(v);
   };
 
   const choose = async (card, language = lang) => {
@@ -426,7 +426,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   // collection, which draws this window again)
   const wishNow = collect?.wish && details ? collect.wish.state(details, version) : { state: "own" };
   const qr = useMemo(() => (preview && !collect ? qrSVG(preview) : ""), [preview, collect]); // drawing a QR code is slow: only when the link changes
-  const MARKETS = [["price", "PriceCharting"], ["collectr", "Collectr"], ["soon", "Under Construction"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
+  const MARKETS = [["price", "PriceCharting"], ["collectr", "Collectr"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
 
   // What's printed on the card and its legality: the picked card already has it (CardText.jsx)
   const cardInfo = useCardText(chosen, chosenLang, true, pick?.card || NO_CARD);
@@ -794,11 +794,6 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
                   active={right === "collectr"}
                   className={right !== "collectr" ? "hidden" : undefined}
                 />
-              )}
-              {right === "soon" && (
-                <div className="flex min-h-0 flex-1 overflow-y-auto">
-                  <UnderConstruction />
-                </div>
               )}
               {(right === "tcg" || right === "cm") && (
                 <div className="min-h-0 flex-1">

@@ -9,7 +9,7 @@ import { Field } from "./fields";
 import { ALL_NAME, byNumber, matchCard } from "./collection";
 import { Input } from "@/components/ui/input";
 import Lightbox from "./Lightbox";
-import { LinkBox, PricePanel, UnderConstruction } from "./PricePage";
+import { LinkBox, PricePanel } from "./PricePage";
 import { CollectrTab } from "./CollectrTab";
 import { priceKey } from "./pcprices";
 import { TabLoading } from "./LoadingScreen";
@@ -624,9 +624,9 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
   const [side, setSide] = useState("details"); // computer: the left side's tab (details | where)
   const [market, setMarket] = useState("price"); // the price page on screen: price (PriceCharting) | tcg | cm
   const inside = binders.find((b) => b.id === binderId);
-  const MARKETS = [["price", "PriceCharting"], ["collectr", "Collectr"], ["soon", "Under Construction"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
+  const MARKETS = [["price", "PriceCharting"], ["collectr", "Collectr"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
   const isPrice = MARKETS.some(([v]) => v === view);
-  // V 1.12.7 (phones): the top folds, by the handle on any tab, and by itself on the price tabs (Fold.jsx)
+  // V 1.12.7 (phones): the top folds, by the handle on any tab, and by itself on the price tabs until you tap the handle (Fold.jsx)
   const sheet = useRef(null);
   const bigPic = useRef(null);
   const smallPic = useRef(null);
@@ -634,7 +634,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
   const show = (v) => {
     setView(v);
     if (MARKETS.some(([m]) => m === v)) setMarket(v);
-    fold.set(MARKETS.some(([m]) => m === v));
+    fold.auto(MARKETS.some(([m]) => m === v)); // not after you tapped the handle in this window
   };
   const badge = !missing && (!viewOnly || viewOnly.copies) ? card.qty : null; // copies, on the small picture
 
@@ -905,11 +905,6 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
               viewOnly={Boolean(viewOnly)}
               className={market !== "collectr" ? "hidden" : undefined}
             />
-            {market === "soon" && (
-              <div className="flex min-h-0 flex-1 overflow-y-auto">
-                <UnderConstruction />
-              </div>
-            )}
             {(market === "tcg" || market === "cm") && (
               <div className="min-h-0 flex-1">
                 <MarketPrices key={market} site={market} card={missing ? { ...card, version: addVersion } : card} online={online} />

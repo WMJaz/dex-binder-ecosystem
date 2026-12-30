@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Construction, Eraser, ExternalLink, Info, Pencil } from "lucide-react";
+import { Eraser, ExternalLink, Info, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { ConfirmDialog } from "./Collection";
@@ -290,16 +290,5 @@ function NotedPrices({ noteKey }) {
         </ConfirmDialog>
       )}
     </section>
-  );
-}
-
-// The tab after PriceCharting: a place kept for graded prices, PSA charts and population (source not chosen yet)
-export function UnderConstruction() {
-  return (
-    <div className="m-auto flex max-w-xs flex-col items-center gap-2 p-6 text-center" data-under-construction>
-      <Construction className="size-8 text-muted-foreground" aria-hidden="true" />
-      <p className="text-base font-extrabold">Under construction</p>
-      <p className="text-sm text-muted-foreground">Graded prices, PSA charts and population are coming here.</p>
-    </div>
   );
 }
