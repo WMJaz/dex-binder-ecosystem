@@ -54,6 +54,7 @@ export default function LabelEditor({ item, index, tour, open: isOpen, owned, on
             )}
             aria-label={`Move ${item.name || `label ${index + 1}`}`}
             title="Drag to move (on a phone: hold, then drag)"
+            data-noswipe
           >
             <GripVertical className="size-5" />
           </button>

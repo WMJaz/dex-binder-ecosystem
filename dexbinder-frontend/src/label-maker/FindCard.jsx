@@ -438,6 +438,10 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const phoneTabs = [["details", "Details"], ["where", "Where to find"], ...MARKETS];
   const [swipeBox, setSwipeBox] = useState(null);
   useSwipeTabs(tabs ? swipeBox : null, { tabs: phoneTabs, value: view, onChange: show });
+  // and on the search's results: English | Japanese | Scan
+  const [searchSwipe, setSearchSwipe] = useState(null);
+  const findBy = (v) => (v === "scan" ? openScan() : changeLang(v));
+  useSwipeTabs(searchSwipe, { tabs: [["en", "English"], ["ja", "Japanese"], ["scan", "Scan"]], value: scan ? "scan" : lang, onChange: findBy });
 
   // What's printed on the card and its legality: the picked card already has it (CardText.jsx)
   const cardInfo = useCardText(chosen, chosenLang, true, pick?.card || NO_CARD);
@@ -698,8 +702,10 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
         )}
         <div
           hidden={scan && !hits.length && !chosen}
+          ref={setSearchSwipe}
+          data-swipe-move={viewing ? undefined : ""}
           className={cn(
-            "gap-2 px-3 pt-1.5 pb-2",
+            "relative gap-2 px-3 pt-1.5 pb-2",
             viewing ? "flex shrink-0 overflow-x-auto max-sm:hidden" : "grid min-h-0 flex-1 grid-cols-3 content-start overflow-y-auto sm:grid-cols-5 md:grid-cols-6"
           )}
         >

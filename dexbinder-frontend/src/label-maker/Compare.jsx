@@ -22,6 +22,7 @@ import { useBackLayer } from "./back";
 import { CompareMenuIcon } from "./menuIcons";
 import { FramePage } from "./FramePage";
 import { FixRow as CollectrFixRow, collectrSite } from "./CollectrTab";
+import { useSwipeTabs } from "./Swipe";
 import { clearCollectrFix, collectrOf, setCollectrFix, useCollectrFixes } from "./collectr";
 
 // Price Compare: up to five cards, side by side. The list is filled like the Slab Label Maker's: Find card, Scan, or
@@ -389,6 +390,8 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
   const got = usePrices(list, online, again);
   const money = useCompareMoney();
   const [shop, setShop] = useState("tcg");
+  const [shopSwipe, setShopSwipe] = useState(null);
+  useSwipeTabs(wide ? null : shopSwipe, { tabs: SHOPS, value: shop, onChange: setShop });
   // The card window: the card on it (its id, kept after closing) and whether it is open. It stays on the page once
   // opened, only hidden, so the Collectr pages in it never load twice.
   const [current, setCurrent] = useState(null);
@@ -470,7 +473,8 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
       {wide ? (
         <CompareTable rows={rows} money={money} onOpen={show} onShot={onShot} previewed={previewed} />
       ) : (
-        <>
+        // V 1.12.7 (phones): swipe sideways on the list for the next or previous shop
+        <div ref={setShopSwipe} data-swipe-move className="relative min-h-[calc(100dvh-16rem)] space-y-3">
           {shop === "pc" ? (
             <PriceChartingTab rows={rows} row={pcRow} visible={visible} onPick={setPcCard} onLink={onLink} onResetLink={onResetLink} />
           ) : shop === "cl" ? (
@@ -517,7 +521,7 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
           <p className="text-xs text-muted-foreground">Tap a card to see every shop's price.</p>
           </>
           )}
-        </>
+        </div>
       )}
       {(wide || (shop !== "pc" && shop !== "cl")) && note}
 

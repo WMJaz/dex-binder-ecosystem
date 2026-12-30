@@ -143,7 +143,9 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     the content (parts marked `data-swipe-move`) goes to the next or previous tab. It follows the finger (touch
     events; the next tab's name shows in the gap), slides back before a quarter of the width unless flicked, and
     skips the screen's edges, sideways-scrolling rows, fields and frames. A swipe onto a price tab counts as a tap
-    for the smart fold.
+    for the smart fold. Also (each its own root, filling at least the screen's height): the Slab Label Maker's
+    Edit | Preview, Find card's English | Japanese | Scan (its results) and Price Compare's shops (its list). A finger
+    held still first (holding to drag a label) is not a swipe; label grips are `data-noswipe`.
   - Collectr tab (V 1.12.7, `CollectrTab.jsx`, `collectr.js`, `FramePage.jsx`): Collectr's own page of the card in a
     frame, as the PriceCharting tab worked until V 1.12.5. Collectr's product number is TCGplayer's, which TCGdex gives
     per version (`tcgplayerNumber`), so the page is app.getcollectr.com/explore/product/<number>; a card without one

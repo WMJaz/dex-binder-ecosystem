@@ -1,3 +1,4 @@
+import { useSwipeTabs } from "./Swipe";
 import { Toaster } from "@/components/ui/sonner";
 import { notify } from "./notify";
 import { TabBar } from "./TabBar";
@@ -144,6 +145,8 @@ export default function App() {
   const [compareFind, setCompareFind] = useState(false); // Find card opened from Price Compare: "find" | "scan"
   // The page on screen: "labels" or "preview" (Slab Label Maker: Edit / Preview), "dex" (My Dex) or "binder" (My Binder). Kept for next time.
   const [tab, setTab] = useState(loadView);
+  const [labelSwipe, setLabelSwipe] = useState(null);
+  useSwipeTabs(labelSwipe, { tabs: [["labels", "Edit"], ["preview", "Preview"]], value: tab, onChange: setTab });
   const lastLabels = useRef(tab === "preview" ? "preview" : "labels"); // each main tab reopens its last view
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sheet, setSheet] = useState(loadSheet);
@@ -950,7 +953,10 @@ export default function App() {
                 <Views label="Slab Label Maker" tour="label-views" value={tab} onChange={setTab} options={[["labels", "Edit"], ["preview", "Preview"]]} />
                 {tab === "labels" && pinSettings && settingsCard}
               </StickyStrip>
-              {tab === "preview" ? preview : labels}
+              {/* V 1.12.7 (phones): swipe sideways for Edit / Preview */}
+              <div ref={setLabelSwipe} data-swipe-move className="relative min-h-[calc(100dvh-16rem)]">
+                {tab === "preview" ? preview : labels}
+              </div>
             </>
           )
         ) : (

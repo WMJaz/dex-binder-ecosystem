@@ -4,7 +4,8 @@
 // down is as before. Not from the screen's edges (the phone's Back gesture), not on things that scroll sideways
 // themselves (the tab row, chip rows), on fields, or on another site's page (its frame keeps the finger anyway).
 // The root (an element, from a ref callback, as it can mount later) holds the content: each part marked
-// data-swipe-move (only the one on screen moves).
+// data-swipe-move (only the one on screen moves); the root itself can be that part. A finger held still first
+// (holding to drag a label, say) is not a swipe.
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 const PHONE = "(max-width: 639px)";
@@ -29,7 +30,7 @@ export function useSwipeTabs(box, { tabs, value, onChange }) {
     if (!box) return;
     let s = null;
     let peek = null;
-    const movers = () => [...box.querySelectorAll("[data-swipe-move]")].filter(shown);
+    const movers = () => [box, ...box.querySelectorAll("[data-swipe-move]")].filter((el) => el.matches("[data-swipe-move]") && shown(el));
     const at = () => live.current.tabs.findIndex(([v]) => v === live.current.value);
     const put = (els, x) => els.forEach((el) => (el.style.transform = x ? `translateX(${x}px)` : ""));
     const label = (dx, next) => {
@@ -44,9 +45,12 @@ export function useSwipeTabs(box, { tabs, value, onChange }) {
       peek.hidden = !name;
       if (!name) return;
       peek.textContent = dx < 0 ? `${name} ›` : `‹ ${name}`;
+      // the middle of what's on screen of the content (the root can be taller than the screen, or scroll)
       const b = box.getBoundingClientRect();
       const r = s.els[0]?.getBoundingClientRect() || b;
-      peek.style.top = `${(Math.max(r.top, b.top) + Math.min(r.bottom, b.bottom)) / 2 - b.top}px`;
+      const top = Math.max(r.top, b.top, 0);
+      const bottom = Math.min(r.bottom, b.bottom, innerHeight);
+      peek.style.top = `${(top + bottom) / 2 - b.top + box.scrollTop}px`;
       peek.style.left = dx < 0 ? "" : "12px";
       peek.style.right = dx < 0 ? "12px" : "";
       peek.style.opacity = String(Math.min(1, Math.abs(dx) / 90));
@@ -93,6 +97,7 @@ export function useSwipeTabs(box, { tabs, value, onChange }) {
       const dy = t.clientY - s.y;
       if (!s.dir) {
         if (Math.hypot(dx, dy) < 10) return;
+        if (performance.now() - s.t > 350) return void (s = null); // held still first: a hold, not a swipe
         s.dir = Math.abs(dx) > Math.abs(dy) * 1.2 ? "x" : "y";
       }
       if (s.dir !== "x") return;
@@ -155,7 +160,7 @@ export function useSwipeTabs(box, { tabs, value, onChange }) {
     const side = entering.current;
     entering.current = 0;
     if (!side || !box) return;
-    const all = [...box.querySelectorAll("[data-swipe-move]")];
+    const all = [box, ...box.querySelectorAll("[data-swipe-move]")].filter((el) => el.matches("[data-swipe-move]"));
     all.forEach((el) => el.getAnimations().forEach((a) => a.cancel())); // the old tab's slide out
     if (still()) return;
     const w = box.clientWidth;
