@@ -30,6 +30,7 @@ import { notify } from "./notify";
 import WhereToFind, { TabRow } from "./WhereToFind";
 import { TabBar } from "./TabBar";
 import { FoldBar, FoldHandle, FoldRows, Shrink, useFold, usePhone } from "./Fold";
+import { useSwipeTabs } from "./Swipe";
 
 const OFFLINE = "The card search did not answer. Check your internet and try again.";
 // The name read on a scanned card, as its matches show it ("Milotic" for Milotic ex and Milotic V too), for a search
@@ -427,6 +428,10 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const wishNow = collect?.wish && details ? collect.wish.state(details, version) : { state: "own" };
   const qr = useMemo(() => (preview && !collect ? qrSVG(preview) : ""), [preview, collect]); // drawing a QR code is slow: only when the link changes
   const MARKETS = [["price", "PriceCharting"], ["collectr", "Collectr"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
+  // V 1.12.7 (phones): swipe sideways on a tab's content for the next or previous tab (Swipe.jsx)
+  const phoneTabs = [["details", "Details"], ["where", "Where to find"], ...MARKETS];
+  const [swipeBox, setSwipeBox] = useState(null);
+  useSwipeTabs(tabs ? swipeBox : null, { tabs: phoneTabs, value: view, onChange: show });
 
   // What's printed on the card and its legality: the picked card already has it (CardText.jsx)
   const cardInfo = useCardText(chosen, chosenLang, true, pick?.card || NO_CARD);
@@ -750,17 +755,17 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
         )}
 
         {viewing && (
-          <div className="flex min-h-0 flex-1 flex-col border-t sm:grid sm:grid-cols-[340px_minmax(0,1fr)]">
+          <div ref={setSwipeBox} className="relative flex min-h-0 flex-1 flex-col border-t sm:grid sm:grid-cols-[340px_minmax(0,1fr)]">
             {/* Phone: the handle on this line (V 1.12.7), then Details | Where to find | the price pages */}
             <FoldHandle folded={folded} onToggle={fold.toggle} line={false} />
             {tabs && (
               <div className="shrink-0 border-b px-3 pt-4 pb-2 sm:hidden">
-                <TabRow tabs={[["details", "Details"], ["where", "Where to find"], ...MARKETS]} value={view} onChange={show} />
+                <TabRow tabs={phoneTabs} value={view} onChange={show} />
               </div>
             )}
             {/* Details and Where to find: the phone's first two tabs; on a computer the left side, with its two tabs */}
             {tabs && (
-              <div className={cn("flex min-h-0 flex-col overflow-y-auto sm:border-r", pane === "details" || pane === "where" ? "flex-1" : "max-sm:hidden")}>
+              <div data-swipe-move className={cn("flex min-h-0 flex-col overflow-y-auto sm:border-r", pane === "details" || pane === "where" ? "flex-1" : "max-sm:hidden")}>
                 <div className="hidden p-3 pb-0 sm:block sm:px-4 sm:pt-4">
                   <TabBar label="Card" tabs={[["details", "Details"], ["where", "Where to find"]]} value={side} onChange={setSide} />
                 </div>
@@ -779,7 +784,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
               </div>
             )}
             {/* The price tabs. PriceCharting: its address (the label's QR code) and the prices you noted from it */}
-            <div className={cn("flex min-h-0 flex-1 flex-col", (pane === "details" || pane === "where") && "max-sm:hidden", !tabs && "sm:col-span-2")}>
+            <div data-swipe-move className={cn("flex min-h-0 flex-1 flex-col", (pane === "details" || pane === "where") && "max-sm:hidden", !tabs && "sm:col-span-2")}>
               {tabs && (
                 <div className="hidden shrink-0 border-b p-2 sm:block">
                   <TabBar label="Prices" className="max-w-2xl" tabs={MARKETS} value={market} onChange={show} />

@@ -12,6 +12,7 @@ export const RELEASES = [
       "On phones, a small handle under the top of a card window folds it away to give the price pages more room. The price tabs fold it by themselves, and Details or Where to find opens it again. Once you tap the handle, that window stays the way you left it",
       "Folded, the card's picture moves into the title bar with your copies on it, and the buttons at the bottom shrink into one row: Add stays large, and the Wishlist and label become icons",
       "Find card has the same handle. It folds only when you tap it, and Back to results becomes a small arrow by the title",
+      "On phones, swipe left or right on a tab's page to go to the next or previous tab, in card windows and Find card. The page follows your finger, and slides back if you let go early",
       "The Under Construction tab is gone"],
   },
   {

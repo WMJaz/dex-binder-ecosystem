@@ -30,6 +30,7 @@ import { Panel } from "./Panel";
 import { HoldButton } from "./HoldButton";
 import { useSetInfo } from "./cardstore";
 import { FoldBar, FoldHandle, FoldRows, Shrink, useFold } from "./Fold";
+import { useSwipeTabs } from "./Swipe";
 import { Preview, usePreview, useSlow } from "./BlurPreview";
 
 // A card's picture with a loading shimmer, or its blurry preview when this device has it (previews.js), which the
@@ -637,6 +638,10 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
     fold.auto(MARKETS.some(([m]) => m === v)); // not after you tapped the handle in this window
   };
   const badge = !missing && (!viewOnly || viewOnly.copies) ? card.qty : null; // copies, on the small picture
+  // V 1.12.7 (phones): swipe sideways on a tab's content for the next or previous tab (Swipe.jsx)
+  const phoneTabs = [["details", "Details"], ["where", "Where to find"], ...MARKETS];
+  const [swipeBox, setSwipeBox] = useState(null);
+  useSwipeTabs(swipeBox, { tabs: phoneTabs, value: view, onChange: show });
 
   const locks = binders.filter((b) => b.locked && b.cards.includes(card.id)); // locked binders this card is in
   const copies = lockedHere ? (
@@ -771,7 +776,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
           )}
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col sm:grid sm:grid-cols-[300px_minmax(0,1fr)] sm:border-t">
+        <div ref={setSwipeBox} className="relative flex min-h-0 flex-1 flex-col sm:grid sm:grid-cols-[300px_minmax(0,1fr)] sm:border-t">
           {/* Left: the card and what you do with it */}
           <div className={cn("flex min-h-0 flex-col gap-3 px-4 pb-3 sm:overflow-y-auto sm:border-r sm:pt-4", isPrice ? "shrink-0" : "flex-1 overflow-y-auto", view === "where" && "max-sm:pb-0", side === "where" && "sm:pb-0")}>
             <FoldRows folded={folded}>
@@ -816,17 +821,17 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
             {/* Phone only: the handle that folds the top (V 1.12.7), then Details, Where to find and the price pages */}
             <FoldHandle folded={folded} onToggle={fold.toggle} className="-mx-4 mt-1 mb-1" />
             <div className="-mx-4 shrink-0 border-b px-4 pb-3 sm:hidden">
-              <TabRow tabs={[["details", "Details"], ["where", "Where to find"], ...MARKETS]} value={view} onChange={show} />
+              <TabRow tabs={phoneTabs} value={view} onChange={show} />
             </div>
             {/* Computer only: the left side's two tabs */}
             <TabBar label="Card" className="hidden sm:grid" tabs={[["details", "Details"], ["where", "Where to find"]]} value={side} onChange={setSide} />
 
             {/* Where to find: the phone's second tab; on a computer the left side's second tab */}
-            <div className={cn("flex flex-1 flex-col", view !== "where" && "max-sm:hidden", side !== "where" && "sm:hidden")}>
+            <div data-swipe-move className={cn("flex flex-1 flex-col", view !== "where" && "max-sm:hidden", side !== "where" && "sm:hidden")}>
               {(view === "where" || side === "where") && <WhereToFind card={card} raw={cardInfo.raw} online={online} footerClass="-mx-5 -mb-1 px-5" loadingClass="-mx-4 max-sm:-mt-3 sm:min-h-40" />}
             </div>
 
-            <div className={cn("space-y-4", view !== "details" && "max-sm:hidden", side !== "details" && "sm:hidden")}>
+            <div data-swipe-move className={cn("space-y-4", view !== "details" && "max-sm:hidden", side !== "details" && "sm:hidden")}>
               {lockedHere && !viewOnly && (
                 <p className="flex items-center gap-2 rounded-lg border border-gold bg-gold/20 px-3 py-2 text-sm font-semibold">
                   <Lock className="size-4 shrink-0" /> “{binders.find((b) => b.id === binderId)?.name}” is locked. Unlock it to change this card there.
@@ -892,7 +897,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
           </div>
 
           {/* Right (phone: the price tabs): PriceCharting's page, or TCGplayer's or Cardmarket's prices */}
-          <div className={cn("min-h-0 flex-1 flex-col sm:flex", isPrice ? "flex" : "max-sm:hidden")}>
+          <div data-swipe-move className={cn("min-h-0 flex-1 flex-col sm:flex", isPrice ? "flex" : "max-sm:hidden")}>
             {/* Computer only: switch between the price pages */}
             <div className="hidden shrink-0 border-b p-2 sm:block">
               <TabBar label="Prices" className="max-w-2xl" tabs={MARKETS} value={market} onChange={show} />

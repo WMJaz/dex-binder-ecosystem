@@ -133,6 +133,11 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     left it; the next window starts fresh); its picture glides into the title bar (a moving copy measured
     with the transitions' end) with a ×copies badge. Find card folds only by the handle; Back to results becomes a small
     arrow. Computers never fold.
+  - Swipe between tabs (V 1.12.7, `Swipe.jsx`, phones only): in the card window and Find card, a sideways swipe on
+    the content (parts marked `data-swipe-move`) goes to the next or previous tab. It follows the finger (touch
+    events; the next tab's name shows in the gap), slides back before a quarter of the width unless flicked, and
+    skips the screen's edges, sideways-scrolling rows, fields and frames. A swipe onto a price tab counts as a tap
+    for the smart fold.
   - Collectr tab (V 1.12.7, `CollectrTab.jsx`, `collectr.js`, `FramePage.jsx`): Collectr's own page of the card in a
     frame, as the PriceCharting tab worked until V 1.12.5. Collectr's product number is TCGplayer's, which TCGdex gives
     per version (`tcgplayerNumber`), so the page is app.getcollectr.com/explore/product/<number>; a card without one
