@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "cn";
 import { Field, SelectField } from "./fields";
-import { RAR, STYLES, cardLink } from "./label";
+import { RAR, STYLES, cardLink, qrLink } from "./label";
+import { QrLinkField } from "./QrLink";
 import Lightbox from "./Lightbox";
 import { setCode } from "./setcodes";
 import { versionName } from "./versions";
@@ -79,7 +80,7 @@ export default function LabelEditor({ item, index, tour, open: isOpen, owned, on
           <span className="min-w-0 flex-1">
             <span className="block truncate font-bold">{item.name || `Label ${index + 1}`}</span>
             <span className="block truncate text-xs text-muted-foreground">
-              {[item.s1, item.qty > 1 && `${item.qty} copies`, cardLink(item.link).url && "QR"].filter(Boolean).join(" · ") || "Tap to fill in"}
+              {[item.s1, item.qty > 1 && `${item.qty} copies`, qrLink(item.link, Boolean(item.cardId)).url && "QR"].filter(Boolean).join(" · ") || "Tap to fill in"}
             </span>
           </span>
           <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
@@ -154,6 +155,10 @@ export default function LabelEditor({ item, index, tour, open: isOpen, owned, on
               <Field label="Box: small text" value={item.small} onChange={set("small")} placeholder="e.g. FAVORITE" />
             </>
           )}
+          {item.cardId ? (
+            // V 1.12.7: a label made from a card chooses its QR code's page (PriceCharting, Collectr) or takes your own link
+            <QrLinkField className="col-span-2" item={item} online={online} onChange={onChange} />
+          ) : (
           <div className="col-span-2">
             {/* V 1.12.5: Check link opens the link typed in the browser, to see that it's the right card */}
             <div className="flex items-end gap-2">
@@ -172,6 +177,7 @@ export default function LabelEditor({ item, index, tour, open: isOpen, owned, on
             </div>
             {warning && <p className="mt-1 text-xs text-destructive">{warning}</p>}
           </div>
+          )}
           <Field className="col-span-2" label="Note at the bottom (leave empty to hide)" value={item.note} onChange={set("note")} placeholder="e.g. Ungraded" />
           <SelectField label="Style" value={item.style} onChange={set("style")}>
             {Object.entries(STYLES).map(([k, v]) => <option key={k} value={k}>{v.n}</option>)}

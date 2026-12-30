@@ -52,6 +52,23 @@ export function cardLink(v){
   if(!u.pathname.startsWith("/game/"))return{msg:"Open the card itself first, then copy its link (it contains /game/)."};
   return{url:"https://www.pricecharting.com"+u.pathname};   // tracking extras dropped: shorter link, easier to scan
 }
+// V 1.12.7: what a label's QR code can open. A label typed by hand: a PriceCharting card page only (as before).
+// A label made from a card (it has cardId): also the card's Collectr page (or Collectr's search) or any web link of
+// your own. Returns { url } (PriceCharting and Collectr pages made short, without tracking extras) or { msg }.
+export function qrLink(v,fromCard){
+  v=String(v||"").trim();if(!v)return{};
+  if(!fromCard)return cardLink(v);
+  let u;try{u=new URL(/^https?:\/\//i.test(v)?v:"https://"+v)}catch(e){return{msg:"That is not a web link."}}
+  if(!/^https?:$/.test(u.protocol)||!u.hostname.includes("."))return{msg:"That is not a web link."};
+  if(/^(www\.)?pricecharting\.com$/i.test(u.hostname))return cardLink(v);
+  if(/^(app\.|www\.)?getcollectr\.com$/i.test(u.hostname)){
+    const m=u.pathname.match(/^\/explore\/product\/(\d{1,12})(\/|$)/);
+    if(m)return{url:"https://app.getcollectr.com/explore/product/"+m[1]};
+    if(u.searchParams.get("query"))return{url:"https://app.getcollectr.com/?query="+encodeURIComponent(u.searchParams.get("query"))};
+    return{msg:"Open the card itself first, then copy its link (it contains /explore/product/)."};
+  }
+  return{url:u.href};
+}
 export function qrSVG(text){
   const q=qrcode(0,"M");q.addData(text);q.make();
   const n=q.getModuleCount(),m=2;let d="";
@@ -63,7 +80,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 // print sheet ask for every label again and again.
 const designs=new Map();
 export function labelHTML(it,cut){
-  const key=JSON.stringify([cut?1:0,it.style,it.rarity,it.name,it.s1,it.s2,it.note,it.big,it.small,it.link,it.showVersion?it.version:""]);
+  const key=JSON.stringify([cut?1:0,it.style,it.rarity,it.name,it.s1,it.s2,it.note,it.big,it.small,it.link,it.cardId?1:0,it.showVersion?it.version:""]);
   let html=designs.get(key);
   if(html==null){
     html=drawLabel(it,cut);
@@ -77,7 +94,7 @@ function drawLabel(it,cut){
   const vars=`--bgc:${st.bgc};--txt:${st.txt};--stripe:${st.stripe};--bd:${st.bd};--tagbg:${st.tagbg};--tagtx:${st.tagtx}`;
   const R=RAR[it.rarity];
   const tag=(R&&R.s)?`<div class="rb"><div class="sy">${symSVG(it.rarity)}</div><span>${esc(R.n)}${R.ab?" ("+R.ab+")":""}</span></div>`:(it.rarity==="custom"&&(it.big||it.small))?`<div class="tag"><b>${esc(it.big)}</b>${it.small?`<i>${esc(it.small)}</i>`:""}</div>`:"<div></div>";
-  const link=cardLink(it.link).url;
+  const link=qrLink(it.link,Boolean(it.cardId)).url;
   const qr=link?`<div class="qr">${qrSVG(link)}</div>`:"";
   const version=it.showVersion?versionName(it.version):""; // the card's version, when switched on in the label editor
   const html=`<div class="lbl${st.holo?" holo":""}${qr?" hasqr":""}" style="${vars}"><div class="t"><div class="nm">${esc(it.name)}</div>${it.s1?`<div class="s1">${esc(it.s1)}</div>`:""}${it.s2?`<div class="s2">${esc(it.s2)}</div>`:""}${version?`<div class="nt">${esc(version)}</div>`:""}${it.note?`<div class="nt">${esc(it.note)}</div>`:""}</div>${qr}${tag}</div>`;

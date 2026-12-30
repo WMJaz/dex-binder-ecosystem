@@ -13,6 +13,7 @@ export const RELEASES = [
       "Folded, the card's picture moves into the title bar with your copies on it, and the buttons at the bottom shrink into one row: Add stays large, and the Wishlist and label become icons",
       "Find card has the same handle. It folds only when you tap it, and Back to results becomes a small arrow by the title",
       "On phones, swipe left or right on a tab's page to go to the next or previous tab, in card windows and Find card. The page follows your finger, and slides back if you let go early",
+      "A label made from a card (Find card or My collection) can choose what its QR code opens: the card's PriceCharting page or its Collectr page, from the arrow in its QR code link field, or a link you type or paste yourself. Find card's label preview can show the Collectr page's QR code too",
       "The Under Construction tab is gone"],
   },
   {

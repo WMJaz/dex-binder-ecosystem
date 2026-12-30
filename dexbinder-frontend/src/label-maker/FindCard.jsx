@@ -7,6 +7,7 @@ import { cn } from "cn";
 import { ScanTip } from "./ScanTip";
 import { Select } from "./fields";
 import { qrSVG } from "./label";
+import { isCollectrSearch, useCollectr } from "./collectr";
 import { cardDetails, checkedAt, eraOf, loadCard, loadLists, markSeen, num, searchCards, setIdOf, rarityName } from "./cards";
 import { SetLine } from "./SetArt";
 import { withCode } from "./setcodes";
@@ -426,7 +427,12 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   // the Wishlist button's state for the card and version picked (asked on every render: a tap changes the
   // collection, which draws this window again)
   const wishNow = collect?.wish && details ? collect.wish.state(details, version) : { state: "own" };
-  const qr = useMemo(() => (preview && !collect ? qrSVG(preview) : ""), [preview, collect]); // drawing a QR code is slow: only when the link changes
+  // V 1.12.7: the label preview can show the Collectr page's QR code too, to see it (view only: the label still
+  // starts with PriceCharting; its QR code link field in the editor changes it)
+  const [qrView, setQrView] = useState("price");
+  const qrCollectr = useCollectr(pick && !collect ? { cardId: chosen, lang: chosenLang, version, name: pick.card.name } : null, navigator.onLine);
+  const qrUrl = qrView === "collectr" ? qrCollectr.url : preview;
+  const qr = useMemo(() => (qrUrl && !collect ? qrSVG(qrUrl) : ""), [qrUrl, collect]); // drawing a QR code is slow: only when the link changes
   const MARKETS = [["price", "PriceCharting"], ["collectr", "Collectr"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
   // V 1.12.7 (phones): swipe sideways on a tab's content for the next or previous tab (Swipe.jsx)
   const phoneTabs = [["details", "Details"], ["where", "Where to find"], ...MARKETS];
@@ -491,21 +497,28 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
       )}
       {!collect && (
         <div className="space-y-2 rounded-lg border border-dashed border-input p-3">
-          <p className="text-xs font-semibold text-muted-foreground">Your label will say</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-muted-foreground">Your label will say</p>
+            {preview && (
+              <TabBar label="QR code preview" className="w-auto" triggerClassName="h-7 px-2.5 text-xs" tabs={[["price", "PriceCharting"], ["collectr", "Collectr"]]} value={qrView} onChange={setQrView} data-qr-view />
+            )}
+          </div>
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1 text-sm">
               <p className="font-bold">{details.name || "—"}</p>
               {details.s1 && <p className="text-muted-foreground">{details.s1}</p>}
               {details.s2 && <p className="text-muted-foreground">{details.s2}</p>}
             </div>
-            {preview && <div className="size-20 shrink-0 rounded bg-white p-0.5" aria-label="QR code of the label" role="img" dangerouslySetInnerHTML={{ __html: qr }} />}
+            {preview && (qr ? <div className="size-20 shrink-0 rounded bg-white p-0.5" aria-label={qrView === "collectr" ? "QR code of the Collectr page" : "QR code of the label"} role="img" dangerouslySetInnerHTML={{ __html: qr }} /> : <div className="grid size-20 shrink-0 place-items-center rounded border border-dashed text-center text-[11px] text-muted-foreground">Loading…</div>)}
           </div>
           <p className="text-xs text-muted-foreground">
-            {preview
-              ? "The QR code opens this card's PriceCharting page."
-              : "No QR code yet: type the card's English name above to get its PriceCharting page."}{" "}
+            {!preview
+              ? "No QR code yet: type the card's English name above to get its PriceCharting page."
+              : qrView === "collectr"
+                ? `This QR code would open ${isCollectrSearch(qrCollectr.url) ? "Collectr's search for this card" : "this card's Collectr page"}. Your label starts with PriceCharting's: choose Collectr in its QR code link field.`
+                : "The QR code opens this card's PriceCharting page."}{" "}
             {preview && (
-              <button type="button" onClick={() => show("price")} className="font-semibold text-primary underline-offset-2 hover:underline">
+              <button type="button" onClick={() => show(qrView)} className="font-semibold text-primary underline-offset-2 hover:underline">
                 Check it
               </button>
             )}

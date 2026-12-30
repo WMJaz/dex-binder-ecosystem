@@ -133,6 +133,12 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     left it; the next window starts fresh); its picture glides into the title bar (a moving copy measured
     with the transitions' end) with a ×copies badge. Find card folds only by the handle; Back to results becomes a small
     arrow. Computers never fold.
+  - QR code link (V 1.12.7, `QrLink.jsx`): a label made from a card (it has `cardId`) gets a combo box instead of the
+    PriceCharting field. Its arrow lists the card's PriceCharting page (your fix, else the page it started with, kept in
+    `pcLink`, else the made one) and its Collectr page (`useCollectr`: fix, product number, else search); you can also
+    type your own link. `qrLink()` in label.js makes the QR code: PriceCharting and Collectr pages made short, any web
+    link for such labels; a label typed by hand still takes only PriceCharting links.
+    Find card's label preview (label mode) has PriceCharting | Collectr tabs to see either QR code (view only).
   - Swipe between tabs (V 1.12.7, `Swipe.jsx`, phones only): in the card window and Find card, a sideways swipe on
     the content (parts marked `data-swipe-move`) goes to the next or previous tab. It follows the finger (touch
     events; the next tab's name shows in the gap), slides back before a quarter of the width unless flicked, and
