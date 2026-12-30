@@ -2,7 +2,7 @@
 // A small handle on the line under the top part folds it (and opens it again); the buttons at the bottom
 // shrink into one row at the same time. Everything glides there together.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronUp } from "lucide-react";
+import { FoldVertical, UnfoldVertical } from "lucide-react";
 import { cn } from "cn";
 
 const PHONE = "(max-width: 639px)";
@@ -110,7 +110,8 @@ export function FoldRows({ folded, children, className }) {
   );
 }
 
-// The handle: a small round button sitting on a line (line: draws that line; otherwise it sits on one already there)
+// The handle: a small round button sitting on a line (line: draws that line; otherwise it sits on one already there).
+// It sticks out 14px above the line, so whatever is above needs that much room, or a scrolling area cuts it
 export function FoldHandle({ folded, onToggle, line = true, className }) {
   return (
     <div className={cn("relative h-0 shrink-0 sm:hidden", line && "border-t", className)}>
@@ -122,7 +123,8 @@ export function FoldHandle({ folded, onToggle, line = true, className }) {
         data-fold={folded ? "folded" : "open"}
         className="absolute top-0 left-1/2 z-10 grid h-7 w-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border bg-background text-foreground shadow-sm transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
       >
-        <ChevronUp className={cn("size-4 transition-transform", MOVE, folded && "rotate-180")} />
+        {/* arrows to the line: fold; arrows away from it: open again */}
+        {folded ? <UnfoldVertical className="size-4" /> : <FoldVertical className="size-4" />}
       </button>
     </div>
   );

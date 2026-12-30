@@ -814,7 +814,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
             </FoldRows>
 
             {/* Phone only: the handle that folds the top (V 1.12.7), then Details, Where to find and the price pages */}
-            <FoldHandle folded={folded} onToggle={fold.toggle} className="-mx-4 mb-1" />
+            <FoldHandle folded={folded} onToggle={fold.toggle} className="-mx-4 mt-1 mb-1" />
             <div className="-mx-4 shrink-0 border-b px-4 pb-3 sm:hidden">
               <TabRow tabs={[["details", "Details"], ["where", "Where to find"], ...MARKETS]} value={view} onChange={show} />
             </div>
