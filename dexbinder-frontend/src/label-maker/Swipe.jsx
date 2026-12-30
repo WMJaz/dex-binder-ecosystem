@@ -20,10 +20,11 @@ function sideways(el, root) {
   return false;
 }
 
-// tabs: [[value, name]] in the tab row's order; value; onChange(value)
-export function useSwipeTabs(box, { tabs, value, onChange }) {
-  const live = useRef({ tabs, value, onChange });
-  live.current = { tabs, value, onChange };
+// tabs: [[value, name]] in the tab row's order; value; onChange(value). anySize: on bigger touch screens too. Price
+// Compare's card window uses it for its cards (V 1.13.0): each card is a "tab".
+export function useSwipeTabs(box, { tabs, value, onChange, anySize }) {
+  const live = useRef({ tabs, value, onChange, anySize });
+  live.current = { tabs, value, onChange, anySize };
   const entering = useRef(0); // after a swipe: the side the new tab comes in from (1 right, -1 left)
 
   useEffect(() => {
@@ -38,7 +39,7 @@ export function useSwipeTabs(box, { tabs, value, onChange }) {
         peek = document.createElement("div");
         peek.setAttribute("aria-hidden", "true");
         peek.dataset.swipePeek = "";
-        peek.className = "pointer-events-none absolute z-20 flex -translate-y-1/2 items-center gap-1 rounded-full border bg-background px-3 py-1.5 text-sm font-bold text-foreground shadow-sm";
+        peek.className = "pointer-events-none absolute z-20 flex -translate-y-1/2 items-center gap-1 rounded-full border bg-background px-3 py-1.5 text-sm font-bold text-foreground shadow-sm whitespace-nowrap";
         box.appendChild(peek);
       }
       const name = live.current.tabs[next]?.[1];
@@ -81,7 +82,7 @@ export function useSwipeTabs(box, { tabs, value, onChange }) {
 
     const start = (e) => {
       s = null;
-      if (e.touches.length !== 1 || !matchMedia(PHONE).matches) return;
+      if (e.touches.length !== 1 || !(live.current.anySize || matchMedia(PHONE).matches)) return;
       const t = e.touches[0];
       const el = e.target;
       if (t.clientX < 24 || t.clientX > innerWidth - 24) return; // the phone's Back gesture

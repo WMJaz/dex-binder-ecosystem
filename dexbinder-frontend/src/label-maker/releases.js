@@ -10,7 +10,8 @@ export const RELEASES = [
       "PriceCharting doesn't allow its page inside other apps right now, so you may see a refused to connect message. Turn its switch off to get your typed prices back: they are all still there",
       "Collectr has typed prices too: Ungraded and PSA 10 down to 1, kept apart from your PriceCharting ones, in backups and shared binders",
       "In a shared binder, a small button switches between the site's page and the prices its owner typed",
-      "The switches work everywhere the price tabs are: card windows, shared binders, Find card and Price Compare"],
+      "The switches work everywhere the price tabs are: card windows, shared binders, Find card and Price Compare",
+      "In Price Compare, swiping between cards in the card window now follows your finger, shows the next card's name, and slides back if you let go early"],
   },
   {
     version: "1.12.9",

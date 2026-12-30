@@ -883,7 +883,16 @@ function CardWindow({ open, rows, at, money, online, previewed, store, onPreview
   const [fixing, setFixing] = useState(null); // the card whose page is being fixed (FixLink)
   const [clFixing, setClFixing] = useState(null); // the card whose Collectr page is being fixed
   const box = useRef(null);
-  const start = useRef(null);
+  const scroller = useRef(null);
+  // a sideways swipe goes to the next or previous card: the card follows the finger, as the tabs do (Swipe.jsx)
+  const [swipeBox, setSwipeBox] = useState(null);
+  const cardName = (e) => (e.version && rows.filter((x) => x.e.name === e.name).length > 1 ? `${e.name} · ${versionName(e.version)}` : e.name);
+  useSwipeTabs(swipeBox, {
+    tabs: rows.map((x) => [x.e.id, cardName(x.e)]),
+    value: r.e.id,
+    onChange: (id) => onMove(rows.findIndex((x) => x.e.id === id)),
+    anySize: true,
+  });
   const close = useRef(onClose);
   close.current = onClose;
   useBackLayer(open); // the phone's Back closes it (back.js sends Escape)
@@ -905,8 +914,8 @@ function CardWindow({ open, rows, at, money, online, previewed, store, onPreview
       if (before?.isConnected && win?.contains(document.activeElement) !== false) before.focus?.({ preventScroll: true });
     };
   }, [open]);
-  useEffect(() => {
-    if (open) box.current?.scrollTo({ top: 0 });
+  useLayoutEffect(() => {
+    if (open) scroller.current?.scrollTo({ top: 0 }); // each card starts at its top
   }, [at, open]);
   const go = (d) => {
     const i = at + d;
@@ -928,25 +937,21 @@ function CardWindow({ open, rows, at, money, online, previewed, store, onPreview
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-3" hidden={!open} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div
-        ref={box}
+        ref={(el) => {
+          box.current = el;
+          setSwipeBox(el);
+        }}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={`${r.e.name}: prices`}
         className="relative flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-xl border bg-background shadow-lg outline-none"
-        onTouchStart={(e) => (start.current = e.touches[0].clientX)}
-        onTouchEnd={(e) => {
-          if (start.current == null) return;
-          const dx = e.changedTouches[0].clientX - start.current;
-          start.current = null;
-          // a swipe on the page itself scrolls the page, not the cards
-          if (Math.abs(dx) > 60 && !e.target.closest?.("[data-page]")) go(dx < 0 ? 1 : -1);
-        }}
       >
         <button type="button" onClick={onClose} aria-label="Close" className="absolute top-2 right-2 z-10 flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted">
           <X className="size-5" />
         </button>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {/* pan-y: a sideways swipe held first isn't ours, and must not be the browser's Back gesture either */}
+        <div ref={scroller} data-swipe-move className="min-h-0 flex-1 touch-pan-y touch-pinch-zoom overflow-y-auto overscroll-contain bg-background">
           <div className="flex gap-3 p-4 pb-2">
             <Thumb e={r.e} onShot={onShot} className="h-28 w-20 rounded-md" />
             <div className="min-w-0 pr-8">
