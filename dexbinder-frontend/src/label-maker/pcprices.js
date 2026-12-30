@@ -49,10 +49,11 @@ const save = (next) => {
 };
 const subscribe = (f) => (subs.add(f), () => subs.delete(f));
 
-// The key of a card and version; null when there is nothing to keep it by
-export function priceKey({ lang, cardId, version, link }) {
-  if (cardId) return `${lang || "en"}/${cardId}|${version || ""}`;
-  return link ? `link:${link}` : null;
+// The key of a card and version; null when there is nothing to keep it by. site "cl" (V 1.13.0): the prices you noted from
+// Collectr, in the same store under their own key ("cl:<key>"), so backups and Undo cover both.
+export function priceKey({ lang, cardId, version, link }, site = "pc") {
+  const key = cardId ? `${lang || "en"}/${cardId}|${version || ""}` : link ? `link:${link}` : null;
+  return key && site === "cl" ? `cl:${key}` : key;
 }
 export const usePcPrices = (key) => useSyncExternalStore(subscribe, () => (key && all[key]) || NONE);
 const NONE = {};

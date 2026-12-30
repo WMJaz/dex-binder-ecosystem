@@ -7,7 +7,7 @@
 // a: the binder's wanted cards (Wishlist cards put in it, V 1.11.5), like x without copies or prices; older viewers
 // skip it.
 // p (V 1.12.6): the prices you noted from PriceCharting (pcprices.js), by the card's place in x:
-// [[place, [[grade, usd, at], …]], …]; older viewers skip it.
+// [[place, [[grade, usd, at], …]], …]; older viewers skip it. k (V 1.13.0): the same, from Collectr.
 import { CURRENCIES } from "./collection";
 import { cleanVersion } from "./versions";
 import { allPrices, packPrices, priceKey, unpackPrices } from "./pcprices";
@@ -50,11 +50,14 @@ export async function shareLink(binder, cards, { prices, copies, contact, traine
   });
   const favs = cards.slice(0, MAX_CARDS).flatMap((c, i) => (c.fav ? [i] : []));
   const noted = allPrices();
-  const p = cards.slice(0, MAX_CARDS).flatMap((c, i) => {
-    const g = noted[priceKey(c)];
-    return g ? [[i, packPrices(g)]] : [];
-  });
-  const data = { v: 1, n: binder.name, t: trainer || "", s: sale ? 1 : 0, c: binder.currency || "$", d: Date.now(), m: contact || "", q: copies ? 1 : 0, x, ...(favs.length && { f: favs }), ...(binder.wish && { w: 1 }), ...(a.length && { a }), ...(p.length && { p }) };
+  const notedFrom = (site) =>
+    cards.slice(0, MAX_CARDS).flatMap((c, i) => {
+      const g = noted[priceKey(c, site)];
+      return g ? [[i, packPrices(g)]] : [];
+    });
+  const p = notedFrom("pc");
+  const k = notedFrom("cl");
+  const data = { v: 1, n: binder.name, t: trainer || "", s: sale ? 1 : 0, c: binder.currency || "$", d: Date.now(), m: contact || "", q: copies ? 1 : 0, x, ...(favs.length && { f: favs }), ...(binder.wish && { w: 1 }), ...(a.length && { a }), ...(p.length && { p }), ...(k.length && { k }) };
   const bytes = new TextEncoder().encode(JSON.stringify(data));
   const base = `${location.origin}${location.pathname}${VIEW}`;
   if (typeof CompressionStream === "function") return `${base}z${toB64(await squeeze(bytes, new CompressionStream("deflate-raw")))}`;
@@ -72,7 +75,9 @@ export async function readShare(hash = location.hash) {
   const d = JSON.parse(new TextDecoder().decode(bytes));
   if (!d || d.v !== 1 || !Array.isArray(d.x)) throw new Error("not a share link");
   const favs = new Set(Array.isArray(d.f) ? d.f.filter(Number.isInteger) : []);
-  const noted = new Map(Array.isArray(d.p) ? d.p.filter((e) => Array.isArray(e) && Number.isInteger(e[0])).map(([i, list]) => [i, unpackPrices(list)]) : []);
+  const notes = (x) => new Map(Array.isArray(x) ? x.filter((e) => Array.isArray(e) && Number.isInteger(e[0])).map(([i, list]) => [i, unpackPrices(list)]) : []);
+  const noted = notes(d.p);
+  const notedCl = notes(d.k);
   const read = (list, tag) => list.slice(0, MAX_CARDS).filter(Array.isArray).map((e, i) => {
     const [full, qty, price, name, set, number] = e;
     const [id, version = ""] = typeof full === "string" ? [full.slice(0, (full + "|").indexOf("|")), full.slice((full + "|").indexOf("|") + 1)] : [""];
@@ -90,6 +95,7 @@ export async function readShare(hash = location.hash) {
       number: text(number, 12),
       ...(tag === "v" && favs.has(i) && { fav: true }),
       ...(tag === "v" && noted.get(i) && { pc: noted.get(i) }),
+      ...(tag === "v" && notedCl.get(i) && { cl: notedCl.get(i) }),
     };
   }).filter((c) => c.cardId || c.name);
   const cards = read(d.x, "v");

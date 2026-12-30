@@ -3,8 +3,8 @@ import { ArrowLeftRight, ArrowRight, Info, X } from "lucide-react";
 import { TabLoading } from "./LoadingScreen";
 import { formatMoney, rateDay, useCurrency } from "./rates";
 
-// A card's Collectr page inside the app (V 1.12.7; PriceCharting's page was shown the same way until V 1.12.5, when
-// PriceCharting stopped allowing it). It fills its box; the binder animation shows until the page has drawn. The
+// A card's Collectr or PriceCharting page inside the app (PriceCharting refuses this since Dec 2026: the browser's own
+// message shows in its place; Settings turns either page off). It fills its box; the binder animation shows until the page has drawn. The
 // site's own page can't be changed (another site's page), so with a currency picked in the side menu (rates.js) a
 // strip on top says its prices are in US dollars, gives the rate, and has a small converter: type a price from the
 // page, see it in your currency. title: what the frame is, for screen readers.

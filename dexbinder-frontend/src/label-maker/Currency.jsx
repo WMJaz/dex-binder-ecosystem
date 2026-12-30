@@ -14,7 +14,7 @@ export const currencySign = (code) => {
   }
 };
 
-// Side menu › Currency: show the market prices in another currency (rates.js). Default converts nothing.
+// Settings › Currency: show the market prices in another currency (rates.js). Default converts nothing.
 export function CurrencyPicker({ online, onClose }) {
   const cur = useCurrency();
   // the rates for each row, even on Default (at most twice a day, rates.js)

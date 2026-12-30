@@ -2,6 +2,17 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.13.0",
+    date: "2026-12-31",
+    title: "Settings and price pages",
+    notes: ["The side menu has a new Settings item. Dark mode, Currency and Install moved there, so the menu is shorter",
+      "Settings has two switches, both on: Show PriceCharting's page and Show Collectr's page. On shows the site's own page inside the app. Off shows your own prices and a link to the site",
+      "PriceCharting doesn't allow its page inside other apps right now, so you may see a refused to connect message. Turn its switch off to get your typed prices back: they are all still there",
+      "Collectr has typed prices too: Ungraded and PSA 10 down to 1, kept apart from your PriceCharting ones, in backups and shared binders",
+      "In a shared binder, a small button switches between the site's page and the prices its owner typed",
+      "The switches work everywhere the price tabs are: card windows, shared binders, Find card and Price Compare"],
+  },
+  {
     version: "1.12.9",
     date: "2026-12-30",
     title: "More exact Collectr pages",

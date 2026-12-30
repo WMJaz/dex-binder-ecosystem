@@ -1,19 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Bug, ChevronLeft, CircleCheck } from "lucide-react";
-import { currencySign } from "./Currency";
-import { useCurrency } from "./rates";
+import { ChevronLeft } from "lucide-react";
 import { version } from "./version.json";
 import { setScanDebug, useScanDebug } from "./scandebug";
 import { cn } from "cn";
 import { TrainerFooter } from "./Trainer";
 import { useBackLayer } from "./back";
-import { BackupMenuIcon, BinderMenuIcon, CoinsMenuIcon, CompareMenuIcon, DexMenuIcon, FinderMenuIcon, InstallMenuIcon, MoonMenuIcon, NotesMenuIcon, OfflineMenuIcon, SlabMenuIcon } from "./menuIcons";
-import { ShinyMark, ThemeSwitch } from "./ThemeSwitch";
+import { BackupMenuIcon, BinderMenuIcon, CompareMenuIcon, DexMenuIcon, FinderMenuIcon, NotesMenuIcon, OfflineMenuIcon, SettingsMenuIcon, SlabMenuIcon } from "./menuIcons";
 
-// The app's pages and settings. The same list is the sidebar on a computer and the slide-out menu on a phone.
-export function NavList({ page, counts, remind, dark, shiny, shinyBurst, onGo, onBackup, onTheme, onCurrency, onOffline, onReleases, onInstall, installed, trainer, onTrainer, onDebug }) {
-  const { code } = useCurrency();
-  const debug = useScanDebug();
+// The app's pages and tools (V 1.13.0: Dark mode, Currency, Install and Debug mode are in Settings.jsx). The same list is the sidebar on a computer and the slide-out menu on a phone.
+export function NavList({ page, counts, remind, onGo, onBackup, onSettings, onOffline, onReleases, trainer, onTrainer }) {
   const item = "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold transition-colors hover:bg-muted";
   const pages = [
     ["binder", "My Binder", BinderMenuIcon, counts.binder],
@@ -48,23 +43,9 @@ export function NavList({ page, counts, remind, dark, shiny, shinyBurst, onGo, o
           <span className="flex-1">Backup</span>
           {remind && <span className="size-2.5 rounded-full bg-destructive" aria-label="Not backed up" />}
         </button>
-        {/* the whole row is the switch: tap anywhere on it */}
-        <button type="button" role="switch" aria-checked={Boolean(dark)} aria-label="Dark mode" onClick={onTheme} className={cn(item, "py-1.5")} data-menu-theme>
-          <MoonMenuIcon className="size-6 shrink-0" />
-          <span className="flex-1">
-            Dark mode
-            {shiny && <ShinyMark />}
-            <span className="block text-xs font-normal text-muted-foreground">
-              {dark ? "On" : "Off"}
-              {shiny && <span className="sr-only">, shiny</span>}
-            </span>
-          </span>
-          <ThemeSwitch dark={dark} shiny={shiny} burst={shinyBurst} />
-        </button>
-        <button type="button" onClick={onCurrency} className={item} aria-label={`Currency: ${code || "Default"}`}>
-          <CoinsMenuIcon className="size-6 shrink-0" />
-          <span className="flex-1">Currency</span>
-          <span className={cn("text-xs tabular-nums", code ? "font-bold text-primary" : "text-muted-foreground")}>{code ? `${currencySign(code)} ${code}` : "Default"}</span>
+        <button type="button" onClick={onSettings} className={item} data-menu-settings>
+          <SettingsMenuIcon className="size-6 shrink-0" />
+          <span className="flex-1">Settings</span>
         </button>
         <button type="button" onClick={onOffline} className={item}>
           <OfflineMenuIcon className="size-6 shrink-0" />
@@ -75,24 +56,6 @@ export function NavList({ page, counts, remind, dark, shiny, shinyBurst, onGo, o
           <span className="flex-1">Release notes</span>
           <span className="text-xs text-muted-foreground tabular-nums">V {version}</span>
         </button>
-        {/* Install it, or (once installed) say so; Debug mode under it while debug mode is on */}
-        {installed ? (
-          <button type="button" onClick={onInstall} className={cn(item, "text-muted-foreground")}>
-            <CircleCheck className="size-5 shrink-0 text-primary" />
-            <span className="flex-1">App installed</span>
-          </button>
-        ) : (
-          <button type="button" onClick={onInstall} className={cn(item, "text-primary")}>
-            <InstallMenuIcon className="size-6 shrink-0" />
-            <span className="flex-1">Install Dex-Binder</span>
-          </button>
-        )}
-        {debug && (
-          <button type="button" onClick={onDebug} className={cn(item, "bg-amber-100 text-amber-900 hover:bg-amber-200 dark:bg-amber-900/40 dark:text-amber-100 dark:hover:bg-amber-900/60")} data-menu-debug>
-            <Bug className="size-6 shrink-0 p-0.5" />
-            <span className="flex-1">Debug mode</span>
-          </button>
-        )}
       </div>
       {/* The very bottom: whose binder this is */}
       <TrainerFooter name={trainer} onClick={onTrainer} />
@@ -159,7 +122,7 @@ export function SideMenu({ open, onClose, children }) {
 }
 
 // "V 1.0.0" under the app name. Tapping it five times (within a few seconds) turns debug mode on or off: the scanner's
-// report, and the Debug mode item in this menu (DebugWindow.jsx: data dates, the update page).
+// report, and the Debug mode item in Settings (DebugWindow.jsx: data dates).
 function VersionLine() {
   const debug = useScanDebug();
   const taps = useRef({ n: 0, at: 0 });

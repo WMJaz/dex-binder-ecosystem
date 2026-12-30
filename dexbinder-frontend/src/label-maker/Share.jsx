@@ -65,7 +65,7 @@ export function ShareSheet({ binder, cards, wanted = [], onLock, onClose }) {
     }
   };
   // made again only when something in it changes
-  const sig = JSON.stringify([binder.name, binder.type, binder.currency, binder.prices, cards.map((c) => [c.id, c.cardId, c.lang, c.qty, c.name, c.set, c.number, c.version, c.fav, allPrices()[priceKey(c)]]), wanted.map((c) => [c.id, c.cardId, c.lang, c.version]), opts]);
+  const sig = JSON.stringify([binder.name, binder.type, binder.currency, binder.prices, cards.map((c) => [c.id, c.cardId, c.lang, c.qty, c.name, c.set, c.number, c.version, c.fav, allPrices()[priceKey(c)], allPrices()[priceKey(c, "cl")]]), wanted.map((c) => [c.id, c.cardId, c.lang, c.version]), opts]);
   useEffect(() => {
     let live = true;
     shareLink(binder, cards, { ...opts, trainer: loadTrainer() }, wanted).then((l) => live && setLink(l));
@@ -328,7 +328,7 @@ export function SharedView() {
   const shownCard = (c) => {
     const f = found[c.key];
     const base = f && !f.failed ? f : { cardId: c.cardId, lang: c.lang, name: c.name || (f?.failed ? c.cardId : "Loading…"), set: c.set, number: c.number || "", img: "", link: "", s2: "" };
-    return { ...base, id: c.key, name: c.lang === "ja" && c.name ? c.name : base.name, qty: shared.copies ? c.qty : 1, price: c.price, added: 0, version: c.version, fav: c.fav, pc: c.pc };
+    return { ...base, id: c.key, name: c.lang === "ja" && c.name ? c.name : base.name, qty: shared.copies ? c.qty : 1, price: c.price, added: 0, version: c.version, fav: c.fav, pc: c.pc, cl: c.cl };
   };
   const cards = shared.cards.map(shownCard);
   const wantedCards = shared.wanted.map((c) => ({ ...shownCard(c), qty: 1, price: null })); // cards the trainer is looking for

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
-import { BackupMenuIcon, BinderMenuIcon, CoinsMenuIcon, CompareMenuIcon, DexMenuIcon, FinderMenuIcon, InstallMenuIcon, MoonMenuIcon, NotesMenuIcon, OfflineMenuIcon, SlabMenuIcon } from "./menuIcons";
+import { BackupMenuIcon, BinderMenuIcon, CompareMenuIcon, DexMenuIcon, FinderMenuIcon, NotesMenuIcon, OfflineMenuIcon, SettingsMenuIcon, SlabMenuIcon } from "./menuIcons";
 import { useBackLayer } from "./back";
 
 // The guided tour: the screen dims, one part of the app lights up with a short tip beside it.
@@ -40,11 +40,9 @@ const PAGES = [
 ];
 const OTHERS = [
   [BackupMenuIcon, "Backup", "save your cards to a file"],
-  [MoonMenuIcon, "Dark mode", "easier on the eyes"],
-  [CoinsMenuIcon, "Currency", "see prices in your money"],
+  [SettingsMenuIcon, "Settings", "price pages, dark mode, currency, install"],
   [OfflineMenuIcon, "What works offline?", "a quick guide"],
   [NotesMenuIcon, "Release notes", "what each update brought"],
-  [InstallMenuIcon, "Install", "add it to your home screen"],
 ];
 
 // Each page's tips. "at" is the data-tour name of the part that lights up; a part that isn't on screen is left out.
@@ -77,11 +75,11 @@ export const PAGE_TIPS = {
     { at: "compare-list", title: "Your compare list", body: "It stays saved. Drag ⋮⋮ to change the order, tap ✕ to take a card out." },
     { at: "compare-go", title: "Compare", body: "See the cards ranked by price, from TCGplayer and Cardmarket, in your currency." },
     // the compare screen
-    { at: "compare-shops", title: "Where the prices come from", body: "TCGplayer and Cardmarket rank your cards by price. PriceCharting links each card to its PriceCharting page, with the prices you noted there. Collectr shows each card's Collectr page." },
-    { at: "compare-card", title: "A card's every price", body: "Tap a card for all its prices, View details and its PriceCharting link. Tap its picture to see it big." },
+    { at: "compare-shops", title: "Where the prices come from", body: "TCGplayer and Cardmarket rank your cards by price. PriceCharting and Collectr show each card's page there, or your own prices if you turn the page off in Settings." },
+    { at: "compare-card", title: "A card's every price", body: "Tap a card for all its prices, View details and its PriceCharting and Collectr pages. Tap its picture to see it big." },
     { at: "compare-total", title: "Total", body: "What all the cards cost together at this shop." },
-    { at: "compare-chips", title: "PriceCharting links", body: "Tap a card to see its PriceCharting link. Go to PriceCharting opens it; add the prices you read there to keep them." },
-    { at: "compare-table", title: "Every price side by side", body: "Each card is a column. In each row the lowest price is green and the highest red. View opens a card with its PriceCharting link." },
+    { at: "compare-chips", title: "One card at a time", body: "Tap a card to see its PriceCharting page. If the page doesn't show, turn it off in Settings: you get your own prices and a link instead." },
+    { at: "compare-table", title: "Every price side by side", body: "Each card is a column. In each row the lowest price is green and the highest red. Preview opens a card with its PriceCharting or Collectr page." },
   ],
   labels: [
     { at: "label-first", title: "Your labels", body: "Each one is a label. Tap it to open it, then use Find card to fill it in for you." },

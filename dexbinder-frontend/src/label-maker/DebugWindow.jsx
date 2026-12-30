@@ -1,4 +1,4 @@
-// Debug mode (side menu › Debug mode, shown while debug mode is on: tap the version number five times). Its switches
+// Debug mode (Settings › Debug mode, shown while debug mode is on: tap the version number five times). Its switches
 // (Scanner report; Always shiny for the Dark mode switch; scandebug.js) and, view only, the status of every data list the app uses: docs/updates.json,
 // written by Claude with tools/updates.mjs (the same as UPDATES.md on GitHub). Nothing here can change anything.
 // The weekly jobs' dates come from their own files, so they stay right between Claude's checks.

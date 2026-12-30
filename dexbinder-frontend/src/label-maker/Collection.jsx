@@ -9,7 +9,8 @@ import { Field } from "./fields";
 import { ALL_NAME, byNumber, matchCard } from "./collection";
 import { Input } from "@/components/ui/input";
 import Lightbox from "./Lightbox";
-import { LinkBox, PricePanel } from "./PricePage";
+import { ChartingPage, LinkBox, OwnPricesButton, PricePanel } from "./PricePage";
+import { usePricePages } from "./pricepages";
 import { CollectrTab } from "./CollectrTab";
 import { priceKey } from "./pcprices";
 import { TabLoading } from "./LoadingScreen";
@@ -29,7 +30,7 @@ import { SaveButton } from "./SaveButton";
 import { Panel } from "./Panel";
 import { HoldButton } from "./HoldButton";
 import { useSetInfo } from "./cardstore";
-import { FoldBar, FoldHandle, FoldRows, Shrink, useFold } from "./Fold";
+import { FoldBar, FoldHandle, FoldRows, Shrink, useFold, usePhone } from "./Fold";
 import { useSwipeTabs } from "./Swipe";
 import { Preview, usePreview, useSlow } from "./BlurPreview";
 
@@ -624,6 +625,10 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
   const [view, setView] = useState("details"); // phone: which tab is on screen (details | where | a price page)
   const [side, setSide] = useState("details"); // computer: the left side's tab (details | where)
   const [market, setMarket] = useState("price"); // the price page on screen: price (PriceCharting) | tcg | cm
+  const pages = usePricePages();
+  const wideSheet = !usePhone(); // both sides on screen
+  const [ownView, setOwnView] = useState(false); // a shared binder: the owner's prices instead of PriceCharting's page
+  const hasOwn = Boolean(viewOnly && card.pc && Object.keys(card.pc).length);
   const inside = binders.find((b) => b.id === binderId);
   const MARKETS = [["price", "PriceCharting"], ["collectr", "Collectr"], ["tcg", "TCGplayer"], ["cm", "Cardmarket"]];
   const isPrice = MARKETS.some(([v]) => v === view);
@@ -908,6 +913,8 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
               online={online}
               active={market === "collectr"}
               viewOnly={Boolean(viewOnly)}
+              shared={viewOnly ? { prices: card.cl, by: viewOnly.by } : undefined}
+              link={link}
               className={market !== "collectr" ? "hidden" : undefined}
             />
             {(market === "tcg" || market === "cm") && (
@@ -915,7 +922,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                 <MarketPrices key={market} site={market} card={missing ? { ...card, version: addVersion } : card} online={online} />
               </div>
             )}
-            {/* PriceCharting (V 1.12.5): its address, a button to it and the prices you noted from it (PricePage.jsx) */}
+            {/* PriceCharting: its page in a frame, or (Settings, V 1.13.0) the prices you noted from it (PricePage.jsx) */}
             <div className={cn("flex min-h-0 flex-1 flex-col", market !== "price" && "hidden")}>
             {missing && !missing.ready && !missing.error && online ? (
               <div className="relative min-h-0 flex-1"><TabLoading /></div>
@@ -958,7 +965,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
               </div>
             ) : (
               <>
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+                <ChartingPage url={link} online={online} active={market === "price" && (isPrice || wideSheet)} own={ownView}>
                   <PricePanel
                     url={link}
                     sub={[card.set, card.number && `#${card.number}`, pageVersion && versionName(pageVersion)].filter(Boolean).join(" · ")}
@@ -966,9 +973,9 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
                     modified={pageModified}
                     shared={viewOnly ? { prices: card.pc, by: viewOnly.by } : undefined}
                   />
-                </div>
+                </ChartingPage>
                 <div className="flex min-h-10 shrink-0 items-center justify-between gap-3 border-t px-4">
-                  {viewOnly ? <span /> : (
+                  {viewOnly ? (hasOwn && pages.pc && online ? <OwnPricesButton by={viewOnly.by} own={ownView} onChange={setOwnView} /> : <span />) : (
                     <button type="button" onClick={() => setFixing(true)} className="py-2 text-sm font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
                       Wrong card? Fix it
                     </button>

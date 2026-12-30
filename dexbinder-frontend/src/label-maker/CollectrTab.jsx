@@ -3,13 +3,18 @@ import { ExternalLink, Wifi, WifiOff } from "lucide-react";
 import { cn } from "cn";
 import { FixLink } from "./Collection";
 import { FramePage } from "./FramePage";
+import { OwnPricesButton, PricePanel } from "./PricePage";
+import { priceKey } from "./pcprices";
+import { usePricePages } from "./pricepages";
+import { versionName } from "./versions";
 import { TabLoading } from "./LoadingScreen";
 import { clearCollectrFix, collectrLink, collectrSearch, sameCollectr, setCollectrFix, useCollectr } from "./collectr";
 
 // The Collectr tab (V 1.12.7) of the card window and Find card: Collectr's page of the card in a frame (collectr.js),
 // the same way the PriceCharting tab worked until V 1.12.5. It loads the first time the tab is on screen (active)
 // and stays loaded behind the other tabs. Under it: Wrong card? Fix it | Open in browser. card: { cardId, lang,
-// version, name, number, set }; viewOnly: someone else's shared binder (no Fix it).
+// version, name, number, set }; viewOnly: someone else's shared binder (no Fix it); shared: { prices, by }, the prices
+// its owner noted. V 1.13.0: with Settings › Show Collectr's page off, your own Collectr prices instead (PricePage.jsx).
 export const collectrSite = (card) => ({
   name: "Collectr",
   check: collectrLink,
@@ -48,7 +53,7 @@ export function CollectrOffline() {
 }
 
 // Wrong card? Fix it | Open in browser
-export function FixRow({ url, onFix, className }) {
+export function FixRow({ url, onFix, className, children }) {
   return (
     <div className={cn("flex min-h-10 shrink-0 items-center justify-between gap-3", className)} data-collectr-fixrow>
       {onFix ? (
@@ -56,7 +61,7 @@ export function FixRow({ url, onFix, className }) {
           Wrong card? Fix it
         </button>
       ) : (
-        <span />
+        children || <span />
       )}
       {url && (
         <a href={url} target="_blank" rel="noreferrer" className="flex items-center gap-1 py-2 text-sm font-semibold text-primary underline-offset-4 hover:underline" data-collectr-open>
@@ -67,12 +72,16 @@ export function FixRow({ url, onFix, className }) {
   );
 }
 
-export function CollectrTab({ card, online = true, active, viewOnly, className }) {
+export function CollectrTab({ card, online = true, active, viewOnly, shared, link, className }) {
+  const { cl: showPage } = usePricePages();
+  const [ownView, setOwnView] = useState(false); // a shared binder: the owner's prices instead of the page
   const c = useCollectr(card, online);
   const [seen, setSeen] = useState(Boolean(active));
   const [fixing, setFixing] = useState(false);
   if (active && !seen) setSeen(true);
   const fixable = !viewOnly && card.cardId;
+  const hasOwn = Boolean(shared?.prices && Object.keys(shared.prices).length);
+  const own = !showPage || (ownView && hasOwn);
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col", className)} data-collectr-tab>
       {fixing ? (
@@ -90,8 +99,20 @@ export function CollectrTab({ card, online = true, active, viewOnly, className }
         </div>
       ) : (
         <>
+          {own && c.url ? (
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+              <PricePanel
+                site="Collectr"
+                url={c.url}
+                sub={[card.set, card.number && `#${card.number}`, card.version && versionName(card.version)].filter(Boolean).join(" · ")}
+                noteKey={viewOnly ? null : priceKey({ ...card, link }, "cl")}
+                modified={c.modified}
+                shared={shared}
+              />
+            </div>
+          ) : (
           <div className="relative min-h-40 flex-1 bg-white">
-            {!online ? (
+            {!online && !own ? (
               <div className="absolute inset-0 flex overflow-y-auto bg-background">
                 <CollectrOffline />
               </div>
@@ -107,7 +128,10 @@ export function CollectrTab({ card, online = true, active, viewOnly, className }
               )
             )}
           </div>
-          <FixRow className="border-t px-4" url={c.url} onFix={fixable ? () => setFixing(true) : undefined} />
+          )}
+          <FixRow className="border-t px-4" url={c.url} onFix={fixable ? () => setFixing(true) : undefined}>
+            {showPage && hasOwn && <OwnPricesButton by={shared.by} own={ownView} onChange={setOwnView} />}
+          </FixRow>
         </>
       )}
     </div>

@@ -67,7 +67,7 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     update. When the owner says “check updates”, Claude runs the check, lists what's needed, does what they approve
     and logs it.
   - Debug mode (`DebugWindow.jsx`, `SideMenu.jsx`): tap the version number in the side menu five times. The version
-    line says Debug, and a Debug mode item appears under Install with two switches (`scandebug.js`, kept in the browser,
+    line says Debug, and a Debug mode item appears in Settings, under Install, with two switches (`scandebug.js`, kept in the browser,
     counted only while debug mode is on): Scanner report (`dexDebugReport`, on unless turned off: the report above scan
     results) and Always shiny (`dexDebugShiny`: the Dark mode switch is always shiny, sparkle on every flip; the real
     roll is still kept), then the update status from `docs/updates.json`, view only (the weekly jobs' dates from their
@@ -83,7 +83,7 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     have previews too (`docs/previews/logos.json`, about 16 KB, see-through parts kept; English only, as TCGdex has no
     Japanese logos), shown by `LogoImage` in `SetArt.jsx` (My Dex, a set's page, a card's Set line, Where to find);
     the logo itself is shown unchanged once loaded
-  - Dark mode switch (`ThemeSwitch.jsx`, styles in `theme.css`): the side menu's Dark mode row is a switch (role
+  - Dark mode switch (`ThemeSwitch.jsx`, styles in `theme.css`): the Dark mode row in Settings is a switch (role
     switch, the whole row). Its picture: a violet sun on a lilac sky that slides across and becomes a red moon on a
     charcoal sky with yellow stars; colors and simple shapes only. The switch moves first (translate and scale
     only); `applyTheme` changes the page after it (0.6 s): the new colors grow as a circle from the switch (View
@@ -159,6 +159,12 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     `FixLink` panel (its `site` prop), saved per card and version in `dexCollectrFix` and in backups (`collectr`);
     every place reads that one store. Price Compare has a Collectr shop tab (a chip per card), a Preview in the card
     window and a Collectr row in the computer table; each page loads once and moves between them (the page store).
+  - Settings (V 1.13.0, `Settings.jsx`, `pricepages.js`): a side menu item (drawer on a phone, window on a computer) with
+    Dark mode, Currency, Install, Debug mode (while it is on) and a switch per price site, kept in `dexPricePages` (both
+    on by default). On: the site's page in a frame (`ChartingPage` for PriceCharting, `CollectrTab` for Collectr), even
+    while the site refuses to be framed; off: the typed prices (`PricePanel`, `site` prop). Collectr's typed prices are in
+    the same store as PriceCharting's (`pcprices.js`) under `cl:` keys, so backups cover both; shared links carry them
+    as `k` (PriceCharting's are `p`), with `OwnPricesButton` to see them there.
   - Questions, messages and choices (V 1.12.0, shadcn on Radix, in `components/ui`):
     - Alert Dialog (`alert-dialog.jsx`) through `ConfirmDialog` (`Collection.jsx`) for every big decision: delete a
       binder, remove a card, remove a filled-in label, clear Price Compare, Replace with a backup, remove the offline
@@ -186,7 +192,7 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     currency, or US dollars on Default with Cardmarket's euros converted. The card window (not a Dialog: it stays on
     the page, hidden, once opened) has View details (the card's own window: yours, or Not in your collection) and the card's PriceCharting panel
     below its prices (the table's View opens it). Card pictures open the Lightbox
-  - Currency (`rates.js`, `Currency.jsx`, side menu › Currency): TCGplayer and Cardmarket prices shown in the picked
+  - Currency (`rates.js`, `Currency.jsx`, Settings › Currency): TCGplayer and Cardmarket prices shown in the picked
     currency (PHP, USD, JPY, EUR, GBP, CAD, AUD, SGD, KRW, MXN), with the shop's own price small under it; the
     prices you noted from PriceCharting show in it too. "Default" converts nothing. Prices typed in For Sale binders
     are never converted. Rates come from Frankfurter (api.frankfurter.dev, free, no key; currency-api on jsDelivr if it

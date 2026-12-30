@@ -19,7 +19,7 @@ import { Card } from "@/components/ui/card";
 import { ScanReport } from "./ScanReport";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices } from "./MarketPrices";
-import { PricePanel } from "./PricePage";
+import { ChartingPage, PricePanel } from "./PricePage";
 import { CollectrTab } from "./CollectrTab";
 import { priceKey } from "./pcprices";
 import { CardText, LegalTags, useCardText } from "./CardText";
@@ -854,10 +854,10 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
                 </p>
               )}
               <div className={cn("relative min-h-40 flex-1", right !== "price" && "hidden")}>
-                {/* V 1.12.5: PriceCharting's page can't show inside the app any more: its address, a button to it,
-                    and the prices you noted from it (PricePage.jsx) */}
+                {/* PriceCharting's page, or (Settings, V 1.13.0) the prices you noted from it (PricePage.jsx) */}
                 {pick && preview ? (
-                  <div className="absolute inset-0 overflow-y-auto overscroll-contain p-3">
+                  <div className="absolute inset-0 flex flex-col">
+                    <ChartingPage url={preview} online={navigator.onLine} active={phone ? pane === "price" : right === "price"}>
                     <PricePanel
                       url={preview}
                       name={details?.name || pick.card.name}
@@ -865,6 +865,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
                       noteKey={priceKey({ lang: chosenLang, cardId: chosen, version })}
                       modified={Boolean(fixedUrl)}
                     />
+                    </ChartingPage>
                   </div>
                 ) : pick ? (
                   <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted-foreground">

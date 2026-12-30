@@ -33,6 +33,7 @@ import BackupDialog from "./BackupDialog";
 import { OfflineInfo, StatusBar, useOnline, useUpdate } from "./OfflineInfo";
 import { DebugWindow } from "./DebugWindow";
 import { CurrencyPicker } from "./Currency";
+import { Settings } from "./Settings";
 import { refreshRates } from "./rates";
 import { NavList, SideMenu } from "./SideMenu";
 import LoadingScreen, { hideSplash } from "./LoadingScreen";
@@ -204,7 +205,8 @@ export default function App() {
   const [offlineInfo, setOfflineInfo] = useState(false);
   const [debugOpen, setDebugOpen] = useState(false);
   const [currencyOpen, setCurrencyOpen] = useState(false);
-  // Side menu › Currency: new rates at most twice a day, only when a currency is picked (rates.js)
+  const [appSettings, setAppSettings] = useState(false);
+  // Settings › Currency: new rates at most twice a day, only when a currency is picked (rates.js)
   useEffect(() => {
     if (online) refreshRates();
   }, [online]);
@@ -898,20 +900,13 @@ export default function App() {
       page={page}
       counts={{ labels: items.length, dex: cardCount, binder: collection.binders.length + 1, compare: compare.length || "" }}
       remind={remind}
-      dark={dark}
-      shiny={showShiny}
-      shinyBurst={shinyBurst}
       onGo={go}
       onBackup={() => setBackupOpen(true)}
-      onTheme={toggleTheme}
-      onCurrency={() => setCurrencyOpen(true)}
+      onSettings={() => setAppSettings(true)}
       onOffline={() => setOfflineInfo(true)}
       onReleases={() => setReleasesOpen(true)}
-      onInstall={() => setInstallOpen(true)}
-      installed={install !== "no"}
       trainer={trainer}
       onTrainer={() => setTrainerOpen(true)}
-      onDebug={() => setDebugOpen(true)}
     />
   );
 
@@ -1074,6 +1069,19 @@ export default function App() {
         />
       )}
       {releasesOpen && <ReleaseNotes onClose={() => setReleasesOpen(false)} />}
+      {appSettings && (
+        <Settings
+          dark={dark}
+          shiny={showShiny}
+          shinyBurst={shinyBurst}
+          onTheme={toggleTheme}
+          onCurrency={() => (setAppSettings(false), setCurrencyOpen(true))}
+          installed={install !== "no"}
+          onInstall={() => (setAppSettings(false), setInstallOpen(true))}
+          onDebug={() => (setAppSettings(false), setDebugOpen(true))}
+          onClose={() => setAppSettings(false)}
+        />
+      )}
       {currencyOpen && <CurrencyPicker online={online} onClose={() => setCurrencyOpen(false)} />}
 
       {installOpen && (
@@ -1332,9 +1340,6 @@ export default function App() {
           page={page}
           counts={{ labels: items.length, dex: cardCount, binder: collection.binders.length + 1, compare: compare.length || "" }}
           remind={remind}
-          dark={dark}
-          shiny={showShiny}
-          shinyBurst={shinyBurst}
           onGo={(p) => {
             go(p);
             setMenuOpen(false);
@@ -1343,10 +1348,9 @@ export default function App() {
             setMenuOpen(false);
             setBackupOpen(true);
           }}
-          onTheme={toggleTheme}
-          onCurrency={() => {
+          onSettings={() => {
             setMenuOpen(false);
-            setCurrencyOpen(true);
+            setAppSettings(true);
           }}
           onOffline={() => {
             setMenuOpen(false);
@@ -1356,19 +1360,10 @@ export default function App() {
             setMenuOpen(false);
             setReleasesOpen(true);
           }}
-          installed={install !== "no"}
-          onInstall={() => {
-            setMenuOpen(false);
-            setInstallOpen(true);
-          }}
           trainer={trainer}
           onTrainer={() => {
             setMenuOpen(false);
             setTrainerOpen(true);
-          }}
-          onDebug={() => {
-            setMenuOpen(false);
-            setDebugOpen(true);
           }}
         />
       </SideMenu>

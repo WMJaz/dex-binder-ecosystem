@@ -131,6 +131,18 @@ export const NotesMenuIcon = ({ className }) => (
     <path d="M15 15.5h6v6.5l-3-1.8-3 1.8Z" fill="#E24B4A" />
   </Tool>
 );
+export const SettingsMenuIcon = ({ className }) => (
+  <Tool className={className}>
+    <g fill="#878787">
+      {[0, 45, 90, 135].map((a) => (
+        <rect key={a} x="10" y="1.5" width="4" height="21" rx="1.3" transform={`rotate(${a} 12 12)`} />
+      ))}
+      <circle cx="12" cy="12" r="7.8" />
+    </g>
+    <circle cx="12" cy="12" r="5" fill="#E6F1FB" />
+    <circle cx="12" cy="12" r="2.6" fill="#E24B4A" />
+  </Tool>
+);
 export const InstallMenuIcon = ({ className }) => (
   <Tool className={className}>
     <rect x="5.5" y="1.5" width="13" height="21" rx="2.5" fill="#444444" />

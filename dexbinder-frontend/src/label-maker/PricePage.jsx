@@ -1,20 +1,22 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Eraser, ExternalLink, Info, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { ConfirmDialog } from "./Collection";
 import { HoldButton } from "./HoldButton";
 import { SaveButton } from "./SaveButton";
+import { FramePage } from "./FramePage";
 import { TabBar } from "./TabBar";
 import { notify } from "./notify";
 import { formatMoney, useCurrency } from "./rates";
+import { usePricePages } from "./pricepages";
 import { GRADES, clearPrices, gradeName, putPrices, setPrices, usePcPrices } from "./pcprices";
 
-// The PriceCharting tab (V 1.12.5). PriceCharting's pages no longer open inside other apps (the site refuses to be
-// shown in a frame), so the tab shows the prices you read there (pcprices.js), then the card's PriceCharting address
-// (its label's QR code) and a Go to PriceCharting button (the browser). The same panel is in Find card, the card
-// window and Price Compare. name / sub: the card's name and its set, number and version; noteKey: pcprices.js's
-// priceKey. shared (V 1.12.6): someone else's shared binder: { prices, by } — their prices, read-only (none: no section).
+// The typed prices of the PriceCharting and Collectr tabs (V 1.12.5; Collectr's since V 1.13.0): the prices you read on the
+// site (pcprices.js), then the card's address there and a Go to button (the browser). Shown when the site's page is turned
+// off in Settings. The same panel is in Find card, the card window and Price Compare. name / sub: the card's name and its
+// set, number and version; noteKey: pcprices.js's priceKey. shared (V 1.12.6): someone else's shared binder: { prices, by }
+// — their prices, read-only (none: no section).
 // The card's PriceCharting link (V 1.12.6): the same box as Wrong card? Fix it's (FixLink in Collection.jsx). modified:
 // a page fixed by hand (✎ Modified, amber edge), else Default; tag={false}: no tag (someone else's shared binder).
 // extra: under the address (Fix it: the default page, Use default page).
@@ -35,7 +37,7 @@ export function LinkBox({ url, modified, tag = true, extra, fix, site = "PriceCh
   );
 }
 
-export function PricePanel({ url, name, sub, noteKey, shared, modified, className }) {
+export function PricePanel({ url, name, sub, noteKey, shared, modified, className, site = "PriceCharting" }) {
   const prices = shared ? shared.prices : null;
   const showPrices = shared ? Boolean(prices && Object.keys(prices).length) : Boolean(noteKey);
   return (
@@ -47,17 +49,46 @@ export function PricePanel({ url, name, sub, noteKey, shared, modified, classNam
             {sub && <p className="text-sm text-muted-foreground">{sub}</p>}
           </div>
         )}
-        {showPrices && (shared ? <SharedPrices prices={prices} by={shared.by} /> : <NotedPrices noteKey={noteKey} />)}
+        {showPrices && (shared ? <SharedPrices prices={prices} by={shared.by} site={site} /> : <NotedPrices key={noteKey} noteKey={noteKey} site={site} />)}
         <div className={cn("space-y-3", showPrices && "border-t pt-4")}>
-          <LinkBox url={url} modified={!shared && modified} tag={!shared} />
+          <LinkBox url={url} modified={!shared && modified} tag={!shared} site={site} />
           <Button asChild variant="outline" className="h-11 w-full font-bold hover:bg-muted hover:text-foreground">
             <a href={url} target="_blank" rel="noreferrer" data-pc-go>
-              Go to PriceCharting <ExternalLink />
+              Go to {site} <ExternalLink />
             </a>
           </Button>
         </div>
       </div>
     </div>
+  );
+}
+
+// The PriceCharting tab's middle (V 1.13.0): with Settings › Show PriceCharting's page on, the card's page in a frame, as
+// before V 1.12.5 (the site may refuse: the browser then says so in the frame); off, or without internet, the panel
+// (children). The page loads the first time the tab is on screen (active) and stays loaded.
+export function ChartingPage({ url, online = true, active = true, own, children }) {
+  const { pc } = usePricePages();
+  const [seen, setSeen] = useState(Boolean(active));
+  if (active && !seen) setSeen(true);
+  if (!pc || !online || own) return <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">{children}</div>;
+  return (
+    <div className="relative min-h-40 flex-1 bg-white" data-pc-frame>
+      {seen && (
+        <div className="absolute inset-0">
+          <FramePage key={url} url={url} title="PriceCharting page of the card" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Someone else's shared binder, with the site's page showing: a small switch to the prices its owner noted, and back
+// (a visitor has no Settings). Shown only when there are any.
+export function OwnPricesButton({ by, own, onChange }) {
+  return (
+    <button type="button" onClick={() => onChange(!own)} className="py-2 text-left text-sm font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" data-own-prices={own ? "on" : "off"}>
+      {own ? "Show the page" : `See ${by ? `${by}'s` : "their"} prices`}
+    </button>
   );
 }
 
@@ -81,7 +112,7 @@ const readDollars = (t) => {
 const isPrice = (v) => Number.isFinite(v) && v > 0 && v < 1e9;
 const badText = (t) => String(t || "").trim() !== "" && !isPrice(readDollars(t));
 const noted = (at) => new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: new Date(at).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
-const NOTE = "For easy reference only. PriceCharting's page can't show here, so manually type the prices you see there.";
+const noteText = (site) => `For easy reference only. Type the prices you see on ${site}.`;
 
 function Note({ children }) {
   return (
@@ -126,12 +157,12 @@ function PriceRows({ prices }) {
 }
 
 // Someone else's shared binder: the prices its owner noted, read-only
-function SharedPrices({ prices, by }) {
+function SharedPrices({ prices, by, site }) {
   const who = by || "The trainer";
   return (
-    <section className="space-y-2" aria-label={`${by ? `${by}'s` : "Their"} PriceCharting prices`} data-pc-prices data-pc-shared>
-      <h3 className="text-xs font-bold text-muted-foreground">{by ? `${by}'s` : "Their"} PriceCharting prices</h3>
-      <Note>Prices {who} noted from PriceCharting, for easy reference only. Check PriceCharting for the latest.</Note>
+    <section className="space-y-2" aria-label={`${by ? `${by}'s` : "Their"} ${site} prices`} data-pc-prices data-pc-shared>
+      <h3 className="text-xs font-bold text-muted-foreground">{by ? `${by}'s` : "Their"} {site} prices</h3>
+      <Note>Prices {who} noted from {site}, for easy reference only. Check {site} for the latest.</Note>
       <PriceRows prices={prices} />
     </section>
   );
@@ -140,7 +171,8 @@ function SharedPrices({ prices, by }) {
 // Your prices. Manage prices (V 1.12.6) edits every grade at once: a tab per grade (its price on the tab), a dollar
 // box with an icon-only Clear beside it (tap: asks; hold: clears), Cancel | Save (the check draws itself), and Clear
 // all prices (tap: asks; hold: clears at once; Undo). Clearing one grade takes effect on Save.
-function NotedPrices({ noteKey }) {
+function NotedPrices({ noteKey, site }) {
+  const boxId = useId(); // both sites' panels can be on the page at once
   const prices = usePcPrices(noteKey);
   const { convert, code, rate } = useCurrency();
   const [draft, setDraft] = useState(null); // { grade: typed text } while managing
@@ -163,15 +195,15 @@ function NotedPrices({ noteKey }) {
 
   if (!draft)
     return (
-      <section className="space-y-2" aria-label="Your PriceCharting prices" data-pc-prices>
-        <h3 className="text-xs font-bold text-muted-foreground">Your PriceCharting prices</h3>
+      <section className="space-y-2" aria-label={`Your ${site} prices`} data-pc-prices>
+        <h3 className="text-xs font-bold text-muted-foreground">Your {site} prices</h3>
         {has ? (
           <>
-            <Note>{NOTE}</Note>
+            <Note>{noteText(site)}</Note>
             <PriceRows prices={prices} />
           </>
         ) : (
-          <p className="py-1 text-sm text-muted-foreground">None yet. Read them on PriceCharting, then add them here.</p>
+          <p className="py-1 text-sm text-muted-foreground">None yet. Read them on {site}, then add them here.</p>
         )}
         <Button variant="outline" className="h-10 w-full border-dashed font-bold text-muted-foreground hover:bg-muted hover:text-foreground" onClick={open} data-pc-manage>
           <Pencil /> Manage prices
@@ -207,17 +239,17 @@ function NotedPrices({ noteKey }) {
   return (
     <section className="space-y-3" aria-label="Manage prices" data-pc-form>
       <h3 className="text-xs font-bold text-muted-foreground">Manage prices</h3>
-      <Note>{NOTE}</Note>
+      <Note>{noteText(site)}</Note>
       <TabBar label="Grade" tabs={tabs} value={grade} onChange={setGrade} scroll triggerClassName="h-auto min-h-9 py-1" />
       <div className="space-y-1.5">
-        <label htmlFor="pc-price" className="block text-xs font-bold text-muted-foreground">
-          {gradeName(grade)} price on PriceCharting (US dollars)
+        <label htmlFor={boxId} className="block text-xs font-bold text-muted-foreground">
+          {gradeName(grade)} price on {site} (US dollars)
         </label>
         <div className="flex gap-2">
           <span className="relative block flex-1">
             <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base font-bold text-muted-foreground" aria-hidden="true">$</span>
             <input
-              id="pc-price"
+              id={boxId}
               key={grade}
               autoFocus
               inputMode="decimal"
