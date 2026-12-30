@@ -21,7 +21,7 @@ import { priceKey } from "./pcprices";
 import { useBackLayer } from "./back";
 import { CompareMenuIcon } from "./menuIcons";
 import { FramePage } from "./FramePage";
-import { FixRow as CollectrFixRow, SearchNote, collectrSite } from "./CollectrTab";
+import { FixRow as CollectrFixRow, collectrSite } from "./CollectrTab";
 import { clearCollectrFix, collectrOf, setCollectrFix, useCollectrFixes } from "./collectr";
 
 // Price Compare: up to five cards, side by side. The list is filled like the Slab Label Maker's: Find card, Scan, or
@@ -666,7 +666,6 @@ function CollectrTab({ rows, row, store, previewed, online, visible, active, onP
         <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{cl.status === "loading" ? "Loading…" : "No Collectr page for this card."}</p>
       ) : has ? (
         <>
-          {cl.search && <div className="overflow-hidden rounded-lg border"><SearchNote /></div>}
           {active ? (
             <PageSlot key={row.e.id} store={store} id={row.e.id} url={cl.url} active className="h-[65dvh] min-h-96 overflow-hidden rounded-xl border" />
           ) : (
@@ -994,7 +993,6 @@ function CardWindow({ open, rows, at, money, online, previewed, store, onPreview
             r.cl.url &&
             clSeen && (
               <>
-                {r.cl.search && <div className="mx-4 overflow-hidden rounded-t-lg border border-b-0"><SearchNote /></div>}
                 <PageSlot key={r.e.id} store={store} id={r.e.id} url={r.cl.url} active={open} className={cn("mx-4 h-[60dvh] min-h-80 overflow-hidden border", r.cl.search ? "rounded-b-lg" : "rounded-lg")} />
                 <div className="mx-4 mb-3">
                   <CollectrFixRow url={r.cl.url} onFix={onLink && r.e.cardId ? () => setClFixing(r.e.id) : undefined} />

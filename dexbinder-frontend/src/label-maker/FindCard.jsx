@@ -515,7 +515,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             {!preview
               ? "No QR code yet: type the card's English name above to get its PriceCharting page."
               : qrView === "collectr"
-                ? `This QR code would open ${isCollectrSearch(qrCollectr.url) ? "Collectr's search for this card" : "this card's Collectr page"}. Your label starts with PriceCharting's: choose Collectr in its QR code link field.`
+                ? `The QR code opens ${isCollectrSearch(qrCollectr.url) ? "Collectr's search for this card" : "this card's Collectr page"}.`
                 : "The QR code opens this card's PriceCharting page."}{" "}
             {preview && (
               <button type="button" onClick={() => show(qrView)} className="font-semibold text-primary underline-offset-2 hover:underline">

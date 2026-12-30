@@ -47,14 +47,6 @@ export function CollectrOffline() {
   );
 }
 
-// The gold note over a search (a card with no TCGplayer number)
-// (fix: false where there's no Fix it, as in someone else's shared binder)
-export const SearchNote = ({ fix = true }) => (
-  <p className="shrink-0 border-b bg-[var(--gold)]/20 px-3 py-2 text-xs text-foreground" data-collectr-search>
-    {fix ? "This is a Collectr search. Find your card there, then use “Wrong card? Fix it” below to keep its page." : "This is a Collectr search. Find the card there."}
-  </p>
-);
-
 // Wrong card? Fix it | Open in browser
 export function FixRow({ url, onFix, className }) {
   return (
@@ -98,7 +90,6 @@ export function CollectrTab({ card, online = true, active, viewOnly, className }
         </div>
       ) : (
         <>
-          {c.search && <SearchNote fix={Boolean(fixable)} />}
           <div className="relative min-h-40 flex-1 bg-white">
             {!online ? (
               <div className="absolute inset-0 flex overflow-y-auto bg-background">
