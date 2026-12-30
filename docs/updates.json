@@ -1,6 +1,6 @@
 {
  "v": 1,
- "checked": "2026-12-26T18:16:13.847Z",
+ "checked": "2026-12-30T14:58:49.679Z",
  "items": [
   {
    "id": "finder",
@@ -33,12 +33,21 @@
    "last": "2026-12-26T13:35:29.426Z"
   },
   {
+   "id": "collectr",
+   "name": "Collectr pages",
+   "what": "Cards matched to their own Collectr page",
+   "how": "auto",
+   "schedule": "Mondays, right after the card database",
+   "status": "ok",
+   "note": "10,572 Japanese · 20,646 English cards",
+   "last": "2026-12-30T14:57:15.236Z"
+  },
+  {
    "id": "where",
    "name": "Where to find",
    "what": "Decks, boxes, promos, Prize Packs",
-   "how": "claude",
+   "how": "manual",
    "schedule": "When new products come out",
-   "ask": "update Where to find",
    "status": "ok",
    "note": "1,385 products",
    "last": "2026-12-26T11:34:08.431Z"
@@ -47,9 +56,8 @@
    "id": "ja-names",
    "name": "Japanese set names",
    "what": "English names for new Japanese sets",
-   "how": "claude",
+   "how": "manual",
    "schedule": "When a new Japanese set appears",
-   "ask": "check updates",
    "status": "ok",
    "note": "0 added by hand",
    "last": ""
@@ -58,9 +66,8 @@
    "id": "pc-fixes",
    "name": "PriceCharting fixes",
    "what": "When Open in browser goes to the wrong page",
-   "how": "claude",
+   "how": "manual",
    "schedule": "Only when a wrong page is found",
-   "ask": "tell Claude the card or set",
    "status": "none",
    "note": "0 fixes",
    "last": ""
@@ -90,103 +97,121 @@
   {
    "at": "2026-12-21T06:15:11Z",
    "item": "finder",
-   "by": "GitHub",
+   "by": "auto",
    "text": "after a code change: finished"
   },
   {
    "at": "2026-12-22T08:28:41Z",
    "item": "finder",
-   "by": "GitHub",
+   "by": "auto",
    "text": "after a code change: finished"
   },
   {
    "at": "2026-12-22T08:55:22Z",
    "item": "finder",
-   "by": "GitHub",
+   "by": "auto",
    "text": "after a code change: failure"
   },
   {
    "at": "2026-12-22T08:57:08Z",
    "item": "finder",
-   "by": "GitHub",
+   "by": "auto",
    "text": "after a code change: finished"
   },
   {
    "at": "2026-12-22T09:46:23Z",
    "item": "finder",
-   "by": "GitHub",
+   "by": "auto",
    "text": "after a code change: finished"
   },
   {
    "at": "2026-12-22T15:39:36Z",
    "item": "finder",
-   "by": "GitHub",
+   "by": "auto",
    "text": "after a code change: finished"
   },
   {
    "at": "2026-12-22T16:53:15Z",
    "item": "finder",
-   "by": "GitHub",
+   "by": "auto",
    "text": "after a code change: finished"
   },
   {
    "at": "2026-12-23T07:27:24Z",
    "item": "scan",
-   "by": "GitHub",
+   "by": "auto",
    "text": "after a code change: finished"
   },
   {
    "at": "2026-12-23T09:33:06Z",
    "item": "scan",
-   "by": "GitHub",
+   "by": "auto",
    "text": "after a code change: failure"
   },
   {
    "at": "2026-12-23T09:34:25Z",
    "item": "scan",
-   "by": "GitHub",
+   "by": "auto",
    "text": "after a code change: finished"
   },
   {
    "at": "2026-12-24T01:11:53Z",
    "item": "scan",
-   "by": "GitHub",
+   "by": "auto",
    "text": "after a code change: finished"
   },
   {
    "at": "2026-12-26T03:10:53Z",
    "item": "where",
-   "by": "Claude",
+   "by": "manual",
    "text": "lists made from Bulbapedia: 1,263 products, 6,131 cards (with card pictures for 458)"
   },
   {
    "at": "2026-12-26T06:27:33Z",
    "item": "finder",
-   "by": "GitHub",
+   "by": "auto",
    "text": "run by hand: finished"
   },
   {
    "at": "2026-12-26T06:28:25Z",
    "item": "scan",
-   "by": "GitHub",
+   "by": "auto",
    "text": "after the card database: finished"
   },
   {
    "at": "2026-12-26T11:36:37.983Z",
    "item": "where",
-   "by": "Claude",
+   "by": "manual",
    "text": "lists fixed and remade: theme decks named by their logo picture were merged under names like 120px; now 1,385 products, 6,131 cards"
   },
   {
    "at": "2026-12-26T11:59:44Z",
    "item": "scan",
-   "by": "GitHub",
+   "by": "auto",
    "text": "after a code change: finished"
   },
   {
    "at": "2026-12-26T13:34:37Z",
    "item": "scan",
-   "by": "GitHub",
+   "by": "auto",
+   "text": "after a code change: finished"
+  },
+  {
+   "at": "2026-12-27T22:51:41Z",
+   "item": "finder",
+   "by": "auto",
+   "text": "weekly run: finished"
+  },
+  {
+   "at": "2026-12-27T22:52:18Z",
+   "item": "scan",
+   "by": "auto",
+   "text": "after the card database: finished"
+  },
+  {
+   "at": "2026-12-30T14:56:57Z",
+   "item": "collectr",
+   "by": "auto",
    "text": "after a code change: finished"
   }
  ]

@@ -7,7 +7,8 @@ export const RELEASES = [
     title: "Auto scan switch",
     notes: ["The scanner's camera has an Auto switch, next to Tips. On, it follows the card and scans by itself, as before",
       "Off, it only shows the frame: line the card up and tap Capture Now. Handy if auto scanning feels slow or jumpy on your phone",
-      "Your choice is kept for every scanner: Find card, the Scan button, Price Compare and Advance Finder"],
+      "Your choice is kept for every scanner: Find card, the Scan button, Price Compare and Advance Finder",
+      "Debug mode's Updates list has a Collectr pages row, and says Manual update for the lists updated by hand"],
   },
   {
     version: "1.12.7",
@@ -193,7 +194,7 @@ export const RELEASES = [
     date: "2026-12-26",
     title: "Updates in Debug mode",
     notes: ["Debug mode now shows the status of every data list the app uses: how it updates, its schedule, and when it was last updated. View only",
-      "The update page is gone: updates are done by asking Claude, and the same status is on GitHub (UPDATES.md)"],
+      "The update page is gone: the lists that aren't automatic are updated by hand"],
   },
   {
     version: "1.11.0",
@@ -201,7 +202,7 @@ export const RELEASES = [
     title: "Debug mode window and the update page",
     notes: ["Debug mode (tap the version number in the side menu five times) now adds a Debug mode item under Install",
       "It shows what debug mode does, how fresh the app's data lists are, and a way to the update page",
-      "The update page keeps the app's data up to date: Where to find, the card database and the scanner list in one tap, and English names for new Japanese sets and PriceCharting fixes by typing. Saving needs the app owner's GitHub key",
+      "The update page keeps the app's data up to date: Where to find, the card database and the scanner list in one tap, and English names for new Japanese sets and PriceCharting fixes by typing. Saving needs the app owner's key",
       "The version line now says Debug when debug mode is on"],
   },
   {

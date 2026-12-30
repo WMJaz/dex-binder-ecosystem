@@ -6,7 +6,9 @@
 //                                           about 15 s; behind a proxy run with NODE_USE_ENV_PROXY=1)
 //   node tools/updates.mjs log <item> "<text>"   adds a log line (after an update) and writes both files
 //
-// Items: card database and scanner list (weekly GitHub jobs: their own files' dates, and their runs since the last
+// docs/updates.json is public with the app: it names no tools (how: auto | manual | live; log by: auto | manual),
+// and the ask-for words stay in UPDATES.md only.
+// Items: card database, scanner list and Collectr pages (weekly GitHub jobs: their own files' dates, and their runs since the last
 // check go in the log), Where to find (new or removed products on Bulbapedia since the lists were made), Japanese set
 // names (Japanese sets in the card database with no English name), PriceCharting fixes (only when the owner reports a
 // wrong page), TCGdex pictures (cards the scanner list couldn't add), and the live ones (prices, rates, new sets).
@@ -24,13 +26,16 @@ export const ITEMS = [
   { id: "finder", name: "Card database", what: "Advance Finder, My Dex", how: "auto", schedule: "Every Monday 3:17 am (Manila)" },
   { id: "scan", name: "Scanner list", what: "Cards the scanner knows", how: "auto", schedule: "Mondays, right after the card database" },
   { id: "previews", name: "Blurry previews", what: "Shown while card pictures load", how: "auto", schedule: "With the scanner list, for new cards" },
-  { id: "where", name: "Where to find", what: "Decks, boxes, promos, Prize Packs", how: "claude", schedule: "When new products come out", ask: "update Where to find" },
-  { id: "ja-names", name: "Japanese set names", what: "English names for new Japanese sets", how: "claude", schedule: "When a new Japanese set appears", ask: "check updates" },
-  { id: "pc-fixes", name: "PriceCharting fixes", what: "When Open in browser goes to the wrong page", how: "claude", schedule: "Only when a wrong page is found", ask: "tell Claude the card or set" },
+  { id: "collectr", name: "Collectr pages", what: "Cards matched to their own Collectr page", how: "auto", schedule: "Mondays, right after the card database" },
+  { id: "where", name: "Where to find", what: "Decks, boxes, promos, Prize Packs", how: "manual", schedule: "When new products come out", ask: "update Where to find" },
+  { id: "ja-names", name: "Japanese set names", what: "English names for new Japanese sets", how: "manual", schedule: "When a new Japanese set appears", ask: "check updates" },
+  { id: "pc-fixes", name: "PriceCharting fixes", what: "When Open in browser goes to the wrong page", how: "manual", schedule: "Only when a wrong page is found", ask: "tell Claude the card or set" },
   { id: "pictures", name: "TCGdex pictures", what: "Cards the scanner can't learn yet", how: "auto", schedule: "With the scanner list, when TCGdex adds them" },
   { id: "live", name: "Prices, rates, new sets", what: "PriceCharting, TCGplayer, Cardmarket, currencies, TCGdex sets", how: "live", schedule: "Live in the app" },
 ];
-const HOW = { auto: "Automatic", claude: "Ask Claude", live: "Live" };
+// The app shows these words (Debug mode); nothing there names the tools behind the updates
+const HOW = { auto: "Automatic", manual: "Manual update", live: "Live" };
+const BY = { auto: "automatic", manual: "by hand", GitHub: "automatic", Claude: "by hand" };
 export const STATUS = { ok: "Up to date", needs: "Needs update", waiting: "Waiting", failed: "Job failed", late: "Late", live: "Live", none: "None needed" };
 
 const readJSON = async (file, fallback = null) => {
@@ -67,11 +72,13 @@ export async function check({ readWhere } = {}) {
   const finder = await readJSON("docs/finder/manifest.json");
   const scan = await readJSON("docs/scan/version.json");
   const build = await readJSON("docs/scan/build.json");
+  const collectr = await readJSON("docs/collectr/manifest.json");
 
   // Weekly jobs: dates from their own files, state and log lines from their runs since the last check
   for (const [id, file, last] of [
     ["finder", "finder-db.yml", finder?.en?.built],
     ["scan", "scan-index.yml", scan?.built],
+    ["collectr", "collectr-ids.yml", collectr?.built],
   ]) {
     let runs = [];
     try {
@@ -81,9 +88,10 @@ export async function check({ readWhere } = {}) {
       continue;
     }
     for (const r of runs.filter((x) => x.status === "completed").reverse())
-      log.push({ at: r.at, item: id, by: "GitHub", text: `${how(r.event)}: ${r.conclusion === "success" ? "finished" : r.conclusion}` });
+      log.push({ at: r.at, item: id, by: "auto", text: `${how(r.event)}: ${r.conclusion === "success" ? "finished" : r.conclusion}` });
     const [status, note] = jobState(await runsOf(file, 0).catch(() => runs), last);
-    items[id] = { status, note: note || (id === "scan" && scan?.cards ? `${scan.cards.toLocaleString("en-US")} cards` : finder?.en ? `${(finder.en.cards + (finder.ja?.cards || 0)).toLocaleString("en-US")} cards` : ""), last };
+    const counts = id === "collectr" && collectr ? `${collectr.counts.ja.matched.toLocaleString("en-US")} Japanese · ${collectr.counts.en.matched.toLocaleString("en-US")} English cards` : "";
+    items[id] = { status, note: note || counts || (id === "scan" && scan?.cards ? `${scan.cards.toLocaleString("en-US")} cards` : finder?.en ? `${(finder.en.cards + (finder.ja?.cards || 0)).toLocaleString("en-US")} cards` : ""), last };
   }
 
   // Where to find: read Bulbapedia again (not saved) and compare
@@ -142,20 +150,24 @@ export async function addLog(item, text) {
   const data = await readJSON(JSON_OUT, null);
   if (!data) throw new Error("run check first");
   const at = new Date().toISOString();
-  data.log.push({ at, item, by: "Claude", text });
+  data.log.push({ at, item, by: "manual", text });
   data.items = data.items.map((x) => (x.id === item ? { ...x, last: ["where", "finder", "scan", "pictures", "previews"].includes(item) ? x.last : at, status: x.status === "needs" ? "ok" : x.status } : x));
   return write(data);
 }
 
 async function write(data) {
-  data.log = [...data.log].sort((a, b) => a.at.localeCompare(b.at)).slice(-LOG_KEEP);
-  await writeFile(JSON_OUT, `${JSON.stringify({ v: 1, ...data }, null, 1)}\n`);
+  data.log = [...data.log].sort((a, b) => a.at.localeCompare(b.at)).slice(-LOG_KEEP).map((l) => ({ ...l, by: l.by === "GitHub" || l.by === "auto" ? "auto" : "manual" }));
+  data.items = data.items.map((it) => ({ ...it, how: it.how === "claude" ? "manual" : it.how }));
+  // the public file: no ask-for words (they name who to ask)
+  const pub = { ...data, items: data.items.map(({ ask, ...it }) => it) }; // eslint-disable-line no-unused-vars
+  await writeFile(JSON_OUT, `${JSON.stringify({ v: 1, ...pub }, null, 1)}\n`);
   await writeFile(MD_OUT, markdown(data));
   return data;
 }
 
 export function markdown({ checked, items, log }) {
-  const row = (it) => `| ${it.name} | ${it.what} | ${HOW[it.how]}${it.ask ? ` (“${it.ask}”)` : ""} | ${it.schedule} | ${STATUS[it.status] || "—"}${it.note ? `: ${it.note}` : ""} | ${it.how === "live" ? "Always current" : day(it.last) || "—"} |`;
+  const asks = Object.fromEntries(ITEMS.map((it) => [it.id, it.ask]));
+  const row = (it) => `| ${it.name} | ${it.what} | ${HOW[it.how] || HOW.manual}${asks[it.id] ? ` (ask Claude: “${asks[it.id]}”)` : ""} | ${it.schedule} | ${STATUS[it.status] || "—"}${it.note ? `: ${it.note}` : ""} | ${it.how === "live" ? "Always current" : day(it.last) || "—"} |`;
   const name = Object.fromEntries(ITEMS.map((it) => [it.id, it.name]));
   return [
     "# Dex-Binder updates",
@@ -168,11 +180,11 @@ export function markdown({ checked, items, log }) {
     "|---|---|---|---|---|---|",
     ...items.map(row),
     "",
-    "Only the “Ask Claude” items need you: say **“check updates”** to see what's needed, or ask for one by name.",
+    "Only the “Manual update” items need you: ask Claude **“check updates”** to see what's needed, or ask for one by name.",
     "",
     "## Log",
     "",
-    ...(log.length ? [...log].reverse().map((l) => `- ${stamp(l.at)} · ${name[l.item] || l.item} · ${l.text} (${l.by})`) : ["- Nothing yet"]),
+    ...(log.length ? [...log].reverse().map((l) => `- ${stamp(l.at)} · ${name[l.item] || l.item} · ${l.text} (${BY[l.by] || l.by})`) : ["- Nothing yet"]),
     "",
   ].join("\n");
 }

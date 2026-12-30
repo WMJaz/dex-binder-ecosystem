@@ -19,7 +19,8 @@ const day = (iso) => {
   return Number.isFinite(t) ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
 };
 const getJSON = (file) => fetch(file, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-const HOW = { auto: "Automatic", claude: "Ask Claude", live: "Live in the app" };
+// (no tool names in the app)
+const HOW = { auto: "Automatic", manual: "Manual update", live: "Live in the app" };
 const BADGE = {
   ok: ["Up to date", "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-100"],
   none: ["None needed", "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-100"],
