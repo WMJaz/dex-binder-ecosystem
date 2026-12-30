@@ -15,6 +15,7 @@ export const RELEASES = [
       "On phones, swipe left or right on a tab's page to go to the next or previous tab, in card windows and Find card. The page follows your finger, and slides back if you let go early",
       "The same swipe works on the Slab Label Maker's Edit and Preview, Find card's English, Japanese and Scan, and Price Compare's shops",
       "A label made from a card (Find card or My collection) can choose what its QR code opens: the card's PriceCharting page or its Collectr page, from the arrow in its QR code link field, or a link you type or paste yourself. Find card's label preview can show the Collectr page's QR code too",
+      "Find card shows Advance Finder's start card before you search, for English and Japanese, and a needs internet card with Try again if the search doesn't answer",
       "The Under Construction tab is gone"],
   },
   {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookmarkPlus, Camera, ChevronLeft, CircleCheck, ExternalLink, Eye, Heart, Loader2, RefreshCw, Search, Sparkles, X, ZoomIn } from "lucide-react";
+import { BookmarkPlus, Camera, ChevronLeft, CircleCheck, ExternalLink, Eye, Heart, Loader2, RefreshCw, Search, Sparkles, WifiOff, X, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,8 @@ import { withCode } from "./setcodes";
 import { japaneseURL } from "./japan";
 import Scanner from "./Scanner";
 import { EmptyState } from "./EmptyState";
+import { FinderMenuIcon } from "./menuIcons";
+import { Card } from "@/components/ui/card";
 import { ScanReport } from "./ScanReport";
 import { TabLoading } from "./LoadingScreen";
 import { MarketPrices } from "./MarketPrices";
@@ -377,6 +379,8 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const japanPage = pick?.needsName ? (typedName ? japaneseURL(pick.card.set.id, typedName, num(pick.card.localId)) : "") : pick?.url || "";
   const defaultUrl = !pick ? "" : chosenLang === "ja" ? (fixedUrl ? "" : japanPage) : versionLink(madeURL(pick.card), version);
   const viewing = Boolean(chosen); // the page is open below the results
+  // V 1.12.7: nothing searched yet (or the search didn't answer): Advance Finder's start card
+  const idle = !scan && !hits.length && !chosen && !empty && message !== "Searching…" ? (message === OFFLINE ? "offline" : "start") : "";
   // V 1.12.7 (phones): the handle folds Back to results and the line under it (never by itself here)
   const fold = useFold();
   const phone = usePhone();
@@ -676,7 +680,8 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
                   <ChevronLeft /> Back to results
                 </Button>
               )}
-              <p className="text-xs text-muted-foreground" role="status">
+              {/* hidden from view (still read out) while the start card below says the same */}
+              <p className={cn("text-xs text-muted-foreground", idle === "start" && "sr-only")} role="status">
                 {message}
               </p>
               {/* after a scan that wasn't sure: what usually causes it (the message says so; it changes with the next step) */}
@@ -710,6 +715,25 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
           )}
         >
           {scan && !viewing && <ScanReport className="col-span-full" />}
+          {/* V 1.12.7: before a search, the same card as Advance Finder's (and if the search didn't answer) */}
+          {idle && (
+            idle === "offline" ? (
+              <Card className="col-span-full items-center gap-2 px-4 py-6 text-center text-sm text-muted-foreground" data-find-idle="offline">
+                <WifiOff className="size-6" />
+                <p className="font-bold text-foreground">Find card needs internet</p>
+                <p>The card search didn't answer. Check your internet and try again.</p>
+                <Button variant="secondary" className="h-10 font-bold" onClick={() => search()}>
+                  <RefreshCw /> Try again
+                </Button>
+              </Card>
+            ) : (
+              <Card className="col-span-full items-center gap-1 px-4 py-6 text-center text-sm text-muted-foreground" data-find-idle="start">
+                <FinderMenuIcon className="mb-1 size-20" />
+                <p className="font-bold text-foreground">Search every {lang === "ja" ? "Japanese" : "English"} card</p>
+                <p>{lang === "ja" ? "Type the Pokémon's English name, or choose a set." : "Type a name and number, or choose a set or rarity."}</p>
+              </Card>
+            )
+          )}
           {!scan && empty?.kind === "search" && !hits.length && !chosen && (
             <EmptyState
               className="col-span-full"
