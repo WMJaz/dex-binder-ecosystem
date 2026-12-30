@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, CheckCircle2, ImageUp, Loader2 } from "lucide-react";
+import { Camera, CheckCircle2, ImageUp, Loader2, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { TipOver, TipsTag } from "./ScanTip";
@@ -61,6 +61,31 @@ export default function Scanner({ onResult, onCards }) {
     } catch { /* private mode: show it */ }
     return true;
   });
+  // V 1.12.8: Auto scan (the pill on the camera). On: it follows the card and scans by itself, as before. Off: only the
+  // frame shows, and Capture Now scans. Kept for every scanner (dexAutoScan "0" = off)
+  const [auto, setAutoState] = useState(() => {
+    try {
+      return localStorage.getItem("dexAutoScan") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const autoRef = useRef(auto);
+  autoRef.current = auto;
+  const [autoNote, setAutoNote] = useState("");
+  const noteTimer = useRef(0);
+  useEffect(() => () => clearTimeout(noteTimer.current), []);
+  const setAuto = (on) => {
+    setAutoState(on);
+    try {
+      localStorage.setItem("dexAutoScan", on ? "1" : "0");
+    } catch {
+      /* private mode: for now only */
+    }
+    setAutoNote(on ? "Auto scan on: it scans by itself" : "Auto scan off: tap Capture Now");
+    clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(() => setAutoNote(""), 1800);
+  };
   const [working, setWorking] = useState(false); // Scan or Choose a photo was pressed: both buttons wait until it is done
   const [photo, setPhoto] = useState(false); // a photo is being read: the camera is closed and a loading screen shows
   const [fit, setFit] = useState(null); // a chosen photo waiting on the Fit the card screen: { bitmap, quad, found, info, tr }
@@ -84,6 +109,13 @@ export default function Scanner({ onResult, onCards }) {
     stageRef.current = next;
     setStageState(next);
   };
+  // Auto scan turned off: the frame goes back to the guide and the card's outline is no longer followed
+  useEffect(() => {
+    if (auto) return;
+    outline.current.box = null;
+    liveCards.current = null;
+    if (stageRef.current === "detected" || stageRef.current === "several") setStage("looking");
+  }, [auto]);
   const overlay = useRef(null);
   const outline = useRef({ video: null, box: null, shown: null }); // the card's corners: in video pixels, in box pixels, as drawn
   const scanner = useRef(null);
@@ -388,7 +420,7 @@ export default function Scanner({ onResult, onCards }) {
         ctx.stroke();
       }
       // the scan line, from the top edge to the bottom edge and back
-      if (st !== "matched" && st !== "detected") {
+      if (st !== "matched" && st !== "detected" && autoRef.current) { // Auto scan off: no line (it isn't scanning)
         const t = (1 - Math.cos((now / 1600) * Math.PI * 2)) / 2;
         const mix = (a, b) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
         const l = mix(q[0], q[3]), r = mix(q[1], q[2]);
@@ -408,7 +440,7 @@ export default function Scanner({ onResult, onCards }) {
   // recognition; with no outline it falls back to the guide frame. When the same card is clearly the best match
   // twice in a row it shows "found" for a moment, then opens it. The Scan button still works if it does not catch on.
   useEffect(() => {
-    if (phase !== "ready" || !cameraOn) return;
+    if (phase !== "ready" || !cameraOn || !auto) return; // Auto scan off: only Capture Now
     let stop = false;
     let steady = 0;
     let missed = 0;
@@ -711,7 +743,7 @@ export default function Scanner({ onResult, onCards }) {
       stop = true;
       clearTimeout(timer);
     };
-  }, [phase, cameraOn]);
+  }, [phase, cameraOn, auto]);
 
   // a photo from the phone's gallery or camera app. One card: its outline is looked for, then the Fit the card screen
   // shows it with four corners to check or move before it is scanned. Two or more cards in it, or several photos
@@ -1023,14 +1055,40 @@ export default function Scanner({ onResult, onCards }) {
                 <CheckCircle2 className="size-3.5 text-green-400" /> Ready
                 <span className="sr-only">: {scanner.current?.cards.toLocaleString()} cards, English and Japanese</span>
               </span>
-              <TipsTag open={tips} onToggle={() => setTips((t) => !t)} />
+              <span className="flex items-start gap-1.5">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={auto}
+                  aria-label="Auto scan"
+                  onClick={() => setAuto(!auto)}
+                  className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[11px] font-semibold text-white"
+                  data-auto-scan={auto ? "on" : "off"}
+                >
+                  <ScanLine className="size-3.5" /> Auto
+                  <span className={cn("relative ml-0.5 h-[13px] w-[22px] rounded-full transition-colors", auto ? "bg-green-400" : "bg-white/30")} aria-hidden="true">
+                    <span className={cn("absolute top-0.5 left-0.5 size-[9px] rounded-full bg-white transition-transform", auto && "translate-x-[9px]")} />
+                  </span>
+                </button>
+                <TipsTag open={tips} onToggle={() => setTips((t) => !t)} />
+              </span>
             </div>
+            {autoNote && <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-white" data-auto-note>{autoNote}</p>}
             {cameraNote && <p className="absolute inset-x-3 top-11 rounded-md bg-black/70 p-2 text-center text-xs text-white">{cameraNote}</p>}
             {tips && <TipOver onClose={() => setTips(false)} />}
           </div>
           <div className="min-h-11 shrink-0 text-center" role="status">
-            <p className={cn("text-sm font-bold", (stage === "matched" || stage === "allSure") && "text-green-600")}>{MESSAGE[stage].title(found)}</p>
-            <p className="text-xs text-muted-foreground">{hint && stage !== "matched" ? hint : cameraOn ? MESSAGE[stage].text : "Fit the whole card inside the frame, flat, with light on it and no glare."}</p>
+            {!auto && stage === "looking" ? (
+              <>
+                <p className="text-sm font-bold">Auto scan is off</p>
+                <p className="text-xs text-muted-foreground">{hint || "Line the card up in the frame, then tap Capture Now."}</p>
+              </>
+            ) : (
+              <>
+                <p className={cn("text-sm font-bold", (stage === "matched" || stage === "allSure") && "text-green-600")}>{MESSAGE[stage].title(found)}</p>
+                <p className="text-xs text-muted-foreground">{hint && stage !== "matched" ? hint : cameraOn ? MESSAGE[stage].text : "Fit the whole card inside the frame, flat, with light on it and no glare."}</p>
+              </>
+            )}
           </div>
         </>
       )}
@@ -1040,7 +1098,7 @@ export default function Scanner({ onResult, onCards }) {
         // one row, pinned at the bottom: Choose a photo (square) beside Capture Now
         <div className="flex shrink-0 items-center gap-2" data-scan-buttons>
           {fileButton}
-          <Button type="button" className="h-14 flex-1 font-bold" disabled={working || !cameraOn} onClick={snap}>
+          <Button type="button" className={cn("h-14 flex-1 font-bold", !auto && "ring-[3px] ring-primary/35")} disabled={working || !cameraOn} onClick={snap}>
             <Camera /> Capture Now
           </Button>
         </div>

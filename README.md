@@ -139,6 +139,9 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     type your own link. `qrLink()` in label.js makes the QR code: PriceCharting and Collectr pages made short, any web
     link for such labels; a label typed by hand still takes only PriceCharting links.
     Find card's label preview (label mode) has PriceCharting | Collectr tabs to see either QR code (view only).
+  - Auto scan switch (V 1.12.8, `Scanner.jsx`): a pill on the camera (Ready · Auto · Tips) turns the automatic
+    outline-following and scanning on or off; off, only the guide frame shows (no scan line) and Capture Now scans.
+    Kept in `dexAutoScan` ("0" = off) for every scanner.
   - Swipe between tabs (V 1.12.7, `Swipe.jsx`, phones only): in the card window and Find card, a sideways swipe on
     the content (parts marked `data-swipe-move`) goes to the next or previous tab. It follows the finger (touch
     events; the next tab's name shows in the gap), slides back before a quarter of the width unless flicked, and

@@ -2,6 +2,14 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.12.8",
+    date: "2026-12-30",
+    title: "Auto scan switch",
+    notes: ["The scanner's camera has an Auto switch, next to Tips. On, it follows the card and scans by itself, as before",
+      "Off, it only shows the frame: line the card up and tap Capture Now. Handy if auto scanning feels slow or jumpy on your phone",
+      "Your choice is kept for every scanner: Find card, the Scan button, Price Compare and Advance Finder"],
+  },
+  {
     version: "1.12.7",
     date: "2026-12-29",
     title: "Collectr tab",
