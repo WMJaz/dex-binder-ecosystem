@@ -73,7 +73,7 @@ export function ReleaseNotes({ onClose }) {
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <b className="tabular-nums">V {r.version}</b>
-                    {r.version === version && <span className="rounded bg-[#EAF3DE] px-1.5 text-[11px] font-bold text-[#27500A]">You have this</span>}
+                    {r.version === version && <span className="rounded bg-[#EAF3DE] px-1.5 text-[11px] font-bold text-[#27500A] dark:bg-green-900 dark:text-green-200">You have this</span>}
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {releaseDay(r.date)} · {r.title}

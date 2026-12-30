@@ -365,7 +365,7 @@ function PageSlot({ store, id, url, active, className }) {
   return <div ref={slot} data-page className={className} />;
 }
 // A card whose Collectr page is loaded and waiting
-const LoadedTag = () => <span className="shrink-0 rounded bg-[#EAF3DE] px-1.5 text-[10px] font-bold text-[#27500A]">page loaded</span>;
+const LoadedTag = () => <span className="shrink-0 rounded bg-[#EAF3DE] px-1.5 text-[10px] font-bold text-[#27500A] dark:bg-green-900 dark:text-green-200">page loaded</span>;
 
 // ---- Compare
 const SHOPS = [
@@ -493,7 +493,7 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
                       <span className="flex items-center gap-1.5">
                         <span className="truncate text-sm font-bold">{r.e.name}</span>
                         {tag && (
-                          <span className={cn("shrink-0 rounded px-1.5 text-[10px] font-bold", tag === "lowest" ? "bg-[#EAF3DE] text-[#27500A]" : "bg-[#FCEBEB] text-[#791F1F]")}>{tag}</span>
+                          <span className={cn("shrink-0 rounded px-1.5 text-[10px] font-bold", tag === "lowest" ? "bg-[#EAF3DE] text-[#27500A] dark:bg-green-900 dark:text-green-200" : "bg-[#FCEBEB] text-[#791F1F] dark:bg-red-900 dark:text-red-100")}>{tag}</span>
                         )}
                         {previewed.has(r.e.id) && <LoadedTag />}
                       </span>
@@ -790,7 +790,7 @@ function CompareTable({ rows, money, onOpen, onShot, previewed }) {
               <tr key={name} className="border-b last:border-0">
                 <th scope="row" className="p-2 text-left text-xs font-semibold text-muted-foreground">{name}</th>
                 {ps.map((p, i) => (
-                  <td key={rows[i].e.id} className={cn("p-2 text-center", p && !p.raw && p.amount === lo && "text-[#3B6D11]", p && !p.raw && p.amount === hi && "text-[#A32D2D]")}>
+                  <td key={rows[i].e.id} className={cn("p-2 text-center", p && !p.raw && p.amount === lo && "text-[#3B6D11] dark:text-green-300", p && !p.raw && p.amount === hi && "text-[#A32D2D] dark:text-red-300")}>
                     {p ? (
                       <span className="inline-flex flex-col items-center">
                         <Money p={p} center />

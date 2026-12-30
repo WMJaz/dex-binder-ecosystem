@@ -8,7 +8,8 @@ export const RELEASES = [
     notes: ["The Collectr tab now opens the card's own page for many more cards: older promos and special cards, and Japanese cards from Hot Air Arena on",
       "Cards from older Japanese sets still open Collectr's search, since Collectr lists them differently",
       "The list of pages is refreshed every Monday, together with the card database",
-      "This works everywhere Collectr shows: card windows, Find card, Price Compare and the label QR code"],
+      "This works everywhere Collectr shows: card windows, Find card, Price Compare and the label QR code",
+      "Dark mode: the lowest, highest, page loaded and You have this badges now use dark colors, like the other badges"],
   },
   {
     version: "1.12.8",
