@@ -1,0 +1,50 @@
+# Collectr pages for cards TCGdex has no TCGplayer number for (docs/collectr/): matched from TCGplayer's catalogue
+# (TCGCSV) once a week, after the card database, and when the matcher changes. The files are committed, so GitHub
+# Pages serves them with the app.
+name: Collectr pages
+
+on:
+  workflow_run:
+    workflows: ["Finder database"]
+    types: [completed]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - tools/collectr-ids.mjs
+      - .github/workflows/collectr-ids.yml
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: collectr-ids
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Match the cards
+        run: node tools/collectr-ids.mjs
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -A docs/collectr
+          if git diff --cached --quiet; then
+            echo "No change"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Collectr pages: weekly update"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
