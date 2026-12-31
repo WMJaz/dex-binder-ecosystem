@@ -2,6 +2,12 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.4",
+    date: "2027-01-01",
+    title: "Maxed",
+    notes: ["In Find card, the Add to deck button just says Maxed when the deck has 4 of that card"],
+  },
+  {
     version: "1.14.3",
     date: "2027-01-01",
     title: "Clearer card counts in a deck",

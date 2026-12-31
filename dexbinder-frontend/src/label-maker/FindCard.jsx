@@ -402,7 +402,8 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   // copies to add: never more than there's room for (a deck's 4 of a card)
   const room = collect?.room && pick ? collect.room({ ...cardDetails(pick, typedName), version }, version) : 99;
   const copies = Math.max(1, Math.min(howMany, room));
-  const full = collect?.full || (room < 1 ? "The limit is 4 of a card" : "");
+  const maxed = room < 1; // the button says Maxed instead, with nothing under it (V 1.14.4)
+  const full = collect?.full || "";
   const use = () => {
     const link = { url: pickUrl };
     if (!pick) return setMessage("Pick a card first.");
@@ -548,7 +549,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   // Phone, a card open (V 1.12.7): the same buttons; folded, one row with Add wide and the Wishlist as a heart
   const wishTone = wishNow.state === "on" && "border-[#ed93b1] bg-[#fbeaf0] text-[#72243e] hover:bg-[#f4c0d1] hover:text-[#72243e] dark:border-[#ed93b1] dark:bg-[#72243e]/40 dark:text-[#f4c0d1] dark:hover:bg-[#72243e]/60 dark:hover:text-[#f4c0d1]";
   const subNote = collect?.sub && details ? collect.sub(details, version) : "";
-  const subLines = collect ? [full, subNote, collect.binder && `+ ${collect.binder}`, collect.locked && `“${collect.locked}” is locked: not added there`].filter(Boolean) : [];
+  const subLines = collect && !maxed ? [full, subNote, collect.binder && `+ ${collect.binder}`, collect.locked && `“${collect.locked}” is locked: not added there`].filter(Boolean) : [];
   const addTo = action.startsWith("Add to ") ? action.slice(3) : ""; // folded: "Add", the rest shrinks away
   // only once a card is picked (V 1.14.3)
   const stepper = collect?.copies && pick && (
@@ -562,10 +563,10 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     ? [{ key: "use", h: 44, el: () => <Button className="size-full font-bold" disabled={!pick} onClick={use}>{action}</Button> }]
     : [
         { key: "add", h: subLines.length ? 32 + 16 * subLines.length : 44, fh: subLines.length ? 32 + 16 * subLines.length : 44, el: (f) => (
-          <Button className="size-full flex-col gap-0 py-1.5 font-bold" disabled={!pick || Boolean(full)} onClick={use}>
+          <Button className="size-full flex-col gap-0 py-1.5 font-bold" disabled={!pick || maxed || Boolean(full)} onClick={use}>
             <span className="flex items-center gap-2">
               {collect.icon || <BookmarkPlus />}
-              <span>{addTo ? <>Add<Shrink folded={f}>&nbsp;{addTo.slice(1)}</Shrink></> : action}</span>
+              <span>{maxed ? "Maxed" : addTo ? <>Add<Shrink folded={f}>&nbsp;{addTo.slice(1)}</Shrink></> : action}</span>
             </span>
             {subLines.map((t) => <span key={t} className="max-w-full truncate text-xs font-normal opacity-90">{t}</span>)}
           </Button>
@@ -963,10 +964,10 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
           <div hidden={scan && !hits.length && !chosen} className="mt-auto flex shrink-0 flex-col gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:flex-row">
             {collect ? (
               <>
-                <Button className="h-auto min-h-11 shrink-0 flex-col gap-0 py-1.5 font-bold" disabled={!pick || Boolean(full)} onClick={use}>
-                  <span className="flex items-center gap-2">{collect.icon || <BookmarkPlus />} {action}</span>
+                <Button className="h-auto min-h-11 shrink-0 flex-col gap-0 py-1.5 font-bold" disabled={!pick || maxed || Boolean(full)} onClick={use}>
+                  <span className="flex items-center gap-2">{collect.icon || <BookmarkPlus />} {maxed ? "Maxed" : action}</span>
                   {full && <span className="text-xs font-normal opacity-90">{full}</span>}
-                  {subNote && <span className="text-xs font-normal opacity-90">{subNote}</span>}
+                  {subNote && !maxed && <span className="text-xs font-normal opacity-90">{subNote}</span>}
                   {collect.binder && <span className="text-xs font-normal opacity-90">+ {collect.binder}</span>}
                   {collect.locked && <span className="text-xs font-normal opacity-90">“{collect.locked}” is locked: not added there</span>}
                 </Button>
