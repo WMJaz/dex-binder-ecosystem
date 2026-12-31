@@ -24,6 +24,7 @@ import { FramePage } from "./FramePage";
 import { usePricePages } from "./pricepages";
 import { FixRow as CollectrFixRow, collectrSite } from "./CollectrTab";
 import { useSwipeTabs } from "./Swipe";
+import { FoldHandle, FoldRows, useFold } from "./Fold";
 import { clearCollectrFix, collectrOf, setCollectrFix, useCollectrFixes } from "./collectr";
 
 // Price Compare: up to five cards, side by side. The list is filled like the Slab Label Maker's: Find card, Scan, or
@@ -878,6 +879,7 @@ function CompareTable({ rows, money, onOpen, onShot, previewed }) {
 // ---- The card window: one card's every price, its PriceCharting address and the prices you noted from it, Back /
 // Next (or a swipe) to the next card in the order of the list behind it. Not a Dialog: it stays on the page when
 // closed (hidden). Closing gives the focus back to what opened it.
+const FOLD_MOVE = "duration-300 ease-[cubic-bezier(.3,.7,.2,1)] motion-reduce:transition-none";
 function CardWindow({ open, rows, at, money, online, previewed, store, onPreview, onMove, onClose, onDetails, onShot, onLink, onResetLink }) {
   const r = rows[at];
   const [fixing, setFixing] = useState(null); // the card whose page is being fixed (FixLink)
@@ -927,6 +929,16 @@ function CardWindow({ open, rows, at, money, online, previewed, store, onPreview
   const pcPage = pages.pc && online; // its page (a Preview loads it), else your own prices
   const pcSeen = previewed.has(pcId(r.e.id));
   const clSeen = previewed.has(r.e.id);
+  // the top folds by itself while a site's page shows for this card, and opens again when none does
+  const fold = useFold();
+  const folded = fold.folded;
+  const pageShown = Boolean((pcPage && pcSeen && r.e.link) || (pages.cl && clSeen && r.cl.url));
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (open && !wasOpen.current) fold.fresh(pageShown);
+    else if (open) fold.auto(pageShown);
+    wasOpen.current = open;
+  }, [open, r.e.id, pageShown]); // eslint-disable-line react-hooks/exhaustive-deps
   const lines = [
     [`TCGplayer market${t?.kind ? ` · ${t.kind}` : ""}`, t && money.show(t.market, t.unit)],
     ["TCGplayer low", t && money.show(t.low, t.unit)],
@@ -951,22 +963,28 @@ function CardWindow({ open, rows, at, money, online, previewed, store, onPreview
           <X className="size-5" />
         </button>
         {/* pan-y: a sideways swipe held first isn't ours, and must not be the browser's Back gesture either */}
-        <div ref={scroller} data-swipe-move className="min-h-0 flex-1 touch-pan-y touch-pinch-zoom overflow-y-auto overscroll-contain bg-background">
-          <div className="flex gap-3 p-4 pb-2">
-            <Thumb e={r.e} onShot={onShot} className="h-28 w-20 rounded-md" />
-            <div className="min-w-0 pr-8">
-              <h2 className="text-base font-extrabold">{r.e.name}</h2>
-              <p className="text-xs text-muted-foreground">{sub(r.e)}</p>
-              {r.e.version && <VersionBadge version={r.e.version} className="mt-1" />}
-              {r.e.cardId && (
-                <div className="mt-2">
-                  <Button variant="secondary" size="sm" className="h-9 font-bold" onClick={() => onDetails(r.e)}>
-                    <Info /> View details
-                  </Button>
-                </div>
-              )}
+        <div data-swipe-move className="flex min-h-0 flex-1 touch-pan-y touch-pinch-zoom flex-col bg-background">
+          {/* The card stays at the top. On a phone it folds to one small row while a site's page shows below
+              (V 1.13.0), as in the other card windows: the handle does it too, and your tap wins until it closes */}
+          <div className={cn("flex shrink-0 gap-3 px-4 pt-4 pb-3 transition-[padding]", FOLD_MOVE, folded ? "items-center max-sm:pt-2.5 max-sm:pb-4" : "max-sm:pb-5")} data-compare-top>
+            <Thumb e={r.e} onShot={onShot} className={cn("transition-[width,height]", FOLD_MOVE, folded ? "h-[50px] w-9 rounded-[5px]" : "h-28 w-20 rounded-md")} />
+            <div className="min-w-0 flex-1 pr-8">
+              <h2 className={cn("text-base font-extrabold", folded && "truncate")}>{r.e.name}</h2>
+              <p className={cn("text-xs text-muted-foreground", folded && "truncate")}>{[sub(r.e), folded && r.e.version && versionName(r.e.version)].filter(Boolean).join(" · ")}</p>
+              <FoldRows folded={folded}>
+                {r.e.version && <VersionBadge version={r.e.version} className="mt-1" />}
+                {r.e.cardId && (
+                  <div className="mt-2">
+                    <Button variant="secondary" size="sm" className="h-9 font-bold" onClick={() => onDetails(r.e)}>
+                      <Info /> View details
+                    </Button>
+                  </div>
+                )}
+              </FoldRows>
             </div>
           </div>
+          <FoldHandle folded={folded} onToggle={fold.toggle} />
+          <div ref={scroller} className="min-h-0 flex-1 touch-pan-y touch-pinch-zoom overflow-y-auto overscroll-contain max-sm:pt-3">
           <div className="px-4">
             {r.status !== "done" ? (
               <p className="py-3 text-sm text-muted-foreground">
@@ -1052,6 +1070,7 @@ function CardWindow({ open, rows, at, money, online, previewed, store, onPreview
               </>
             )
           )}
+          </div>
         </div>
         <div className="flex shrink-0 items-center justify-between gap-2 border-t p-2 pb-[max(.5rem,env(safe-area-inset-bottom))]">
           <Button variant="ghost" className="h-11" disabled={at === 0} onClick={() => go(-1)} aria-label="Previous card">

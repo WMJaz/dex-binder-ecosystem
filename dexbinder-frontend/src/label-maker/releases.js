@@ -11,7 +11,8 @@ export const RELEASES = [
       "Collectr has typed prices too: Ungraded and PSA 10 down to 1, kept apart from your PriceCharting ones, in backups and shared binders",
       "In a shared binder, a small button switches between the site's page and the prices its owner typed",
       "The switches work everywhere the price tabs are: card windows, shared binders, Find card and Price Compare",
-      "In Price Compare, swiping between cards in the card window now follows your finger, shows the next card's name, and slides back if you let go early"],
+      "In Price Compare, swiping between cards in the card window now follows your finger, shows the next card's name, and slides back if you let go early",
+      "That window's top now stays in place and folds to one small row by itself while a price page shows, on phones. The round button folds it or opens it again"],
   },
   {
     version: "1.12.9",

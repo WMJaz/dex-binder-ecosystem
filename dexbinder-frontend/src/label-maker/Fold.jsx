@@ -94,6 +94,12 @@ export function useFold({ big, small, box } = {}) {
     folded: on,
     set,
     auto: (next) => !touched.current && set(next),
+    // a window that stays on the page while closed (Price Compare's) starts again when it opens
+    fresh: (next) => {
+      touched.current = false;
+      from.current = null;
+      setFolded(next);
+    },
     toggle: () => {
       touched.current = true;
       set(!folded);
