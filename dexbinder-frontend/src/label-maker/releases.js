@@ -2,6 +2,15 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.13.4",
+    date: "2026-12-31",
+    title: "Tabs in Price Compare on a computer",
+    notes: ["On a computer, Price Compare has tabs again: All prices, PriceCharting and Collectr",
+      "All prices is the same table as before. PriceCharting and Collectr show a card's page big, with your cards as buttons above it",
+      "In the table, Open page takes you to that card's page in its tab. On a phone, Price Compare is the same as before",
+      "Fixed: a card opened without internet now finds its Collectr page once you're back online"],
+  },
+  {
     version: "1.13.3",
     date: "2026-12-31",
     title: "Find card, side by side on a computer",

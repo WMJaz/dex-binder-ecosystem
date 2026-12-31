@@ -97,6 +97,17 @@ const pages = new Map(); // "lang/set" -> { number: productId } (null while load
 const pageSubs = new Set();
 let pagesVer = 0;
 const subscribePages = (f) => (pageSubs.add(f), () => pageSubs.delete(f));
+const pagesChanged = () => {
+  pagesVer++;
+  pageSubs.forEach((f) => f());
+};
+const missed = new Set(); // sets asked for without internet
+addEventListener("online", () => {
+  if (!missed.size) return;
+  missed.forEach((key) => pages.delete(key));
+  missed.clear();
+  pagesChanged();
+});
 const usePagesVer = () => useSyncExternalStore(subscribePages, () => pagesVer);
 const cardSet = (cardId) => {
   const i = String(cardId || "").lastIndexOf("-");
@@ -112,11 +123,10 @@ export function matchedPage(card) {
     pages.set(key, null);
     fetch(`collectr/${lang}/${encodeURIComponent(cs[0])}.json`)
       .then((r) => (r.ok ? r.json() : {}))
-      .catch(() => ({}))
+      .catch(() => (missed.add(key), {})) // no internet: asked again once online
       .then((got) => {
         pages.set(key, got && typeof got === "object" ? got : {});
-        pagesVer++;
-        pageSubs.forEach((f) => f());
+        pagesChanged();
       });
   }
   const got = pages.get(key);

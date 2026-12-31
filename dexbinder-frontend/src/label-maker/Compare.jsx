@@ -378,6 +378,9 @@ const SHOPS = [
   ["pc", "PriceCharting"],
   ["cl", "Collectr"],
 ];
+// On a computer (V 1.13.4) TCGplayer and Cardmarket share one tab: the table with every price
+const WIDE_TABS = [["all", "All prices"], ...SHOPS.filter(([id]) => id === "pc" || id === "cl")];
+const WIDE_PAGE = "h-[calc(100dvh-19.5rem)]"; // a site's page there: what the window has left under the tabs and chips
 
 function Money({ p, big, center }) {
   if (!p) return null;
@@ -406,11 +409,20 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
   const store = usePageStore();
   const fixes = useCollectrFixes();
   const pages = usePricePages(); // Settings: the sites' pages, or your own prices
-  // preview: a page to load there: the card's id (Collectr's), or pcId(id) (PriceCharting's)
-  const show = (id, preview) => {
+  // On a computer: the table, or a site's page with a chip per card (the same card in both sites' tabs)
+  const wideTab = shop === "pc" || shop === "cl" ? shop : "all";
+  const pickWide = (id) => {
+    setPcCard(id);
+    setClCard(id);
+  };
+  const openPage = (id, site) => {
+    pickWide(id);
+    setShop(site);
+    scrollTo({ top: 0 });
+  };
+  const show = (id) => {
     setCurrent(id);
     setOpen(true);
-    if (preview) setPreviewed((ids) => new Set(ids).add(preview));
   };
   useEffect(() => {
     refreshRates(false, true); // rates for comparing, also on Default (US dollars)
@@ -432,11 +444,11 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
   const pcRow = rows.find((r) => r.e.id === pcCard) || rows[0];
   // Collectr tab: the chosen card, its page loaded at once (no Preview here)
   const clRow = rows.find((r) => r.e.id === clCard) || rows[0];
-  const clLoad = pages.cl && shop === "cl" && !wide && clRow?.cl.url && online && !previewed.has(clRow.e.id) ? clRow.e.id : null;
+  const clLoad = pages.cl && shop === "cl" && clRow?.cl.url && online && !previewed.has(clRow.e.id) ? clRow.e.id : null;
   useEffect(() => {
     if (clLoad) setPreviewed((ids) => new Set(ids).add(clLoad));
   }, [clLoad]);
-  const pcLoad = pages.pc && shop === "pc" && !wide && pcRow?.e.link && online && !previewed.has(pcId(pcRow.e.id)) ? pcId(pcRow.e.id) : null;
+  const pcLoad = pages.pc && shop === "pc" && pcRow?.e.link && online && !previewed.has(pcId(pcRow.e.id)) ? pcId(pcRow.e.id) : null;
   useEffect(() => {
     if (pcLoad) setPreviewed((ids) => new Set(ids).add(pcLoad));
   }, [pcLoad]);
@@ -466,6 +478,9 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
           <Button variant="ghost" className="-ml-2 h-10 px-2 font-bold" onClick={onBack}>
             <ChevronLeft /> Edit list
           </Button>
+          {wide && (
+            <TabBar label="Prices from" data-tour="compare-tabs" tabs={WIDE_TABS} value={wideTab} onChange={(t) => setShop(t === "all" ? "tcg" : t)} triggerClassName="px-6" />
+          )}
           <span className="flex-1" />
           {loading && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Loading prices" />}
           {failed && online && (
@@ -479,15 +494,15 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
         )}
       </StickyStrip>
 
-      {wide ? (
-        <CompareTable rows={rows} money={money} onOpen={show} onShot={onShot} previewed={previewed} />
+      {wide && wideTab === "all" ? (
+        <CompareTable rows={rows} money={money} onOpen={show} onPage={openPage} onShot={onShot} previewed={previewed} />
       ) : (
         // V 1.12.7 (phones): swipe sideways on the list for the next or previous shop
-        <div ref={setShopSwipe} data-swipe-move className="relative min-h-[calc(100dvh-16rem)] space-y-3">
+        <div ref={setShopSwipe} data-swipe-move className={cn("relative space-y-3", !wide && "min-h-[calc(100dvh-16rem)]")}>
           {shop === "pc" ? (
-            <PriceChartingTab rows={rows} row={pcRow} store={store} previewed={previewed} online={online} active={!(open && current === pcRow?.e.id)} visible={visible} onPick={setPcCard} onLink={onLink} onResetLink={onResetLink} />
+            <PriceChartingTab rows={rows} row={pcRow} store={store} previewed={previewed} online={online} active={!(open && current === pcRow?.e.id)} visible={visible} wide={wide} onPick={wide ? pickWide : setPcCard} onLink={onLink} onResetLink={onResetLink} />
           ) : shop === "cl" ? (
-            <CollectrTab rows={rows} row={clRow} store={store} previewed={previewed} online={online} visible={visible} active={!(open && current === clRow?.e.id)} onPick={setClCard} />
+            <CollectrTab rows={rows} row={clRow} store={store} previewed={previewed} online={online} visible={visible} active={!(open && current === clRow?.e.id)} wide={wide} onPick={wide ? pickWide : setClCard} />
           ) : (
           <>
           <ul className="divide-y rounded-xl border bg-card">
@@ -532,7 +547,7 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
           )}
         </div>
       )}
-      {(wide || (shop !== "pc" && shop !== "cl")) && note}
+      {shop !== "pc" && shop !== "cl" && note}
 
       {at >= 0 && (
         <CardWindow
@@ -559,7 +574,7 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
 // ---- The PriceCharting tab: a chip per card on top (the list's order), the chosen card's page below. The page
 // loads as soon as its card is chosen; it is the same page as in the card's window. active: false while that
 // window shows the page instead.
-function PriceChartingTab({ rows, row, store, previewed, online, active, visible, onPick, onLink, onResetLink }) {
+function PriceChartingTab({ rows, row, store, previewed, online, active, visible, wide, onPick, onLink, onResetLink }) {
   const page = usePricePages().pc && online;
   const [fixing, setFixing] = useState(null); // the card whose page is being fixed (FixLink)
   // the chosen card's chip is always in view: when the tab opens (it starts scrolled to the left), when the screen
@@ -604,7 +619,7 @@ function PriceChartingTab({ rows, row, store, previewed, online, active, visible
         ))}
       </div>
       {fixing === row.e.id ? (
-        <div className="rounded-xl border" data-compare-fix>
+        <div className={cn("rounded-xl border", wide && "max-w-xl")} data-compare-fix>
           <FixPanel e={row.e} onLink={onLink} onResetLink={onResetLink} onDone={() => setFixing(null)} />
         </div>
       ) : !row.e.link ? (
@@ -622,13 +637,13 @@ function PriceChartingTab({ rows, row, store, previewed, online, active, visible
           {!active ? (
             <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Showing in the card's window.</p>
           ) : previewed.has(pcId(row.e.id)) ? (
-            <PageSlot key={row.e.id} store={store} id={pcId(row.e.id)} url={row.e.link} active className="h-[65dvh] min-h-96 overflow-hidden rounded-xl border" />
+            <PageSlot key={row.e.id} store={store} id={pcId(row.e.id)} url={row.e.link} active className={cn("min-h-96 overflow-hidden rounded-xl border", wide ? WIDE_PAGE : "h-[65dvh]")} />
           ) : (
             <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Loading…</p>
           )}
         </>
       ) : (
-        <PricePanel url={row.e.link} name={row.e.name} sub={[sub(row.e), row.e.version && versionName(row.e.version)].filter(Boolean).join(" · ")} noteKey={priceKey(row.e)} modified={fixedByHand(row.e)} />
+        <PricePanel url={row.e.link} name={row.e.name} sub={[sub(row.e), row.e.version && versionName(row.e.version)].filter(Boolean).join(" · ")} noteKey={priceKey(row.e)} modified={fixedByHand(row.e)} className={wide ? "max-w-xl" : undefined} />
       )}
       {row.e.link && fixing !== row.e.id && onLink && <FixRow url={row.e.link} onFix={() => setFixing(row.e.id)} />}
     </div>
@@ -638,7 +653,7 @@ function PriceChartingTab({ rows, row, store, previewed, online, active, visible
 // ---- The Collectr tab (V 1.12.7): a chip per card on top (the list's order), the chosen card's Collectr page below,
 // loaded as soon as its card is chosen; it is the same page as in the card's window. active: false while that window
 // shows the page instead.
-function CollectrTab({ rows, row, store, previewed, online, visible, active, onPick }) {
+function CollectrTab({ rows, row, store, previewed, online, visible, active, wide, onPick }) {
   const page = usePricePages().cl;
   const [fixing, setFixing] = useState(null); // the card whose page is being fixed (FixLink)
   const strip = useRef(null);
@@ -685,17 +700,17 @@ function CollectrTab({ rows, row, store, previewed, online, visible, active, onP
       </div>
       {(page || !cl.url) && <p className="truncate text-xs text-muted-foreground">{[sub(row.e), row.e.version && versionName(row.e.version)].filter(Boolean).join(" · ")}</p>}
       {fixing === row.e.id ? (
-        <div className="rounded-xl border" data-compare-fix>
+        <div className={cn("rounded-xl border", wide && "max-w-xl")} data-compare-fix>
           <CollectrFixPanel e={row.e} cl={cl} onDone={() => setFixing(null)} />
         </div>
       ) : !cl.url ? (
         <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{cl.status === "loading" ? "Loading…" : "No Collectr page for this card."}</p>
       ) : !page ? (
-        <PricePanel site="Collectr" url={cl.url} name={row.e.name} sub={[sub(row.e), row.e.version && versionName(row.e.version)].filter(Boolean).join(" · ")} noteKey={priceKey(row.e, "cl")} modified={cl.modified} />
+        <PricePanel site="Collectr" url={cl.url} name={row.e.name} sub={[sub(row.e), row.e.version && versionName(row.e.version)].filter(Boolean).join(" · ")} noteKey={priceKey(row.e, "cl")} modified={cl.modified} className={wide ? "max-w-xl" : undefined} />
       ) : has ? (
         <>
           {active ? (
-            <PageSlot key={row.e.id} store={store} id={row.e.id} url={cl.url} active className="h-[65dvh] min-h-96 overflow-hidden rounded-xl border" />
+            <PageSlot key={row.e.id} store={store} id={row.e.id} url={cl.url} active className={cn("min-h-96 overflow-hidden rounded-xl border", wide ? WIDE_PAGE : "h-[65dvh]")} />
           ) : (
             <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Showing in the card's window.</p>
           )}
@@ -770,8 +785,8 @@ function statusText(r, online) {
 }
 
 // ---- Computer: the cards as columns, every price as a row. The lowest of each row is green, the highest red.
-// onOpen(id, preview): the card window; preview also loads its PriceCharting page there
-function CompareTable({ rows, money, onOpen, onShot, previewed }) {
+// onOpen(id): the card window. onPage(id, "pc" | "cl"): that site's tab, with this card's page
+function CompareTable({ rows, money, onOpen, onPage, onShot, previewed }) {
   const pages = usePricePages();
   const lines = [
     ["TCGplayer market", (r) => r.tcg],
@@ -844,8 +859,8 @@ function CompareTable({ rows, money, onOpen, onShot, previewed }) {
             {rows.map((r) => (
               <td key={r.e.id} className="p-2 text-center">
                 {r.e.link ? (
-                  <button type="button" onClick={() => onOpen(r.e.id, pages.pc && pcId(r.e.id))} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
-                    <Eye className="size-3.5" /> {pages.pc ? "Preview" : "View"}
+                  <button type="button" onClick={() => onPage(r.e.id, "pc")} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+                    <Eye className="size-3.5" /> {pages.pc ? "Open page" : "View"}
                   </button>
                 ) : (
                   <span className="text-xs text-muted-foreground">—</span>
@@ -859,8 +874,8 @@ function CompareTable({ rows, money, onOpen, onShot, previewed }) {
             {rows.map((r) => (
               <td key={r.e.id} className="p-2 text-center">
                 {r.cl.url ? (
-                  <button type="button" onClick={() => onOpen(r.e.id, pages.cl && r.e.id)} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline" data-collectr-preview>
-                    <Eye className="size-3.5" /> {pages.cl ? "Preview" : "View"}
+                  <button type="button" onClick={() => onPage(r.e.id, "cl")} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline" data-collectr-preview>
+                    <Eye className="size-3.5" /> {pages.cl ? "Open page" : "View"}
                   </button>
                 ) : (
                   <span className="text-xs text-muted-foreground">—</span>

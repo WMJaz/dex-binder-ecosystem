@@ -158,7 +158,7 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     loaded; the Convert strip sits on top; offline: "Collectr needs internet". Wrong card? Fix it is the same
     `FixLink` panel (its `site` prop), saved per card and version in `dexCollectrFix` and in backups (`collectr`);
     every place reads that one store. Price Compare has a Collectr shop tab (a chip per card), a Preview in the card
-    window and a Collectr row in the computer table; each page loads once and moves between them (the page store).
+    window and an Open page row in the computer table; each page loads once and moves between them (the page store).
   - Settings (V 1.13.0, `Settings.jsx`, `pricepages.js`): a side menu item (drawer on a phone, window on a computer) with
     Dark mode, Currency, Install, Debug mode (while it is on) and a switch per price site, kept in `dexPricePages` (both
     on by default). On: the site's page in a frame (`ChartingPage` for PriceCharting, `CollectrTab` for Collectr), even
@@ -188,10 +188,11 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     collection (an empty list has a "click here to add" link to Find card; a bar fixed at the bottom: Compare on top, then Find card and icon buttons for Scan and My collection, which hide when the list is full). Each entry is one version, so the same card can be in twice. Compare ranks them by price on a phone
     (TCGplayer market / Cardmarket trend switch, bars, total; a PriceCharting tab with a chip per card and that card's PriceCharting panel; a card opens every shop's price, Back and Next
     or a swipe go to the next one) and shows them as columns on a computer (every price as a row, the lowest of a row
-    green and the highest red, totals). Prices come from TCGdex (`shopPrices` in `MarketPrices.jsx`) in the picked
+    green and the highest red, totals), with tabs above (V 1.13.4: All prices, the table | PriceCharting | Collectr, a
+    chip per card and its page at the window's height; the table's Open page goes there). Prices come from TCGdex (`shopPrices` in `MarketPrices.jsx`) in the picked
     currency, or US dollars on Default with Cardmarket's euros converted. The card window (not a Dialog: it stays on
     the page, hidden, once opened) has View details (the card's own window: yours, or Not in your collection) and the card's PriceCharting panel
-    below its prices (the table's View opens it). Card pictures open the Lightbox
+    below its prices . Card pictures open the Lightbox
   - Currency (`rates.js`, `Currency.jsx`, Settings › Currency): TCGplayer and Cardmarket prices shown in the picked
     currency (PHP, USD, JPY, EUR, GBP, CAD, AUD, SGD, KRW, MXN), with the shop's own price small under it; the
     prices you noted from PriceCharting show in it too. "Default" converts nothing. Prices typed in For Sale binders

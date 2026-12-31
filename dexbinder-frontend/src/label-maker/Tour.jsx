@@ -76,10 +76,11 @@ export const PAGE_TIPS = {
     { at: "compare-go", title: "Compare", body: "See the cards ranked by price, from TCGplayer and Cardmarket, in your currency." },
     // the compare screen
     { at: "compare-shops", title: "Where the prices come from", body: "TCGplayer and Cardmarket rank your cards by price. PriceCharting and Collectr show each card's page there, or your own prices if you turn the page off in Settings." },
+    { at: "compare-tabs", title: "Prices and pages", body: "All prices is the table with every card. PriceCharting and Collectr show one card's page there, big, or your own prices if you turn the page off in Settings." },
     { at: "compare-card", title: "A card's every price", body: "Tap a card for all its prices, View details and its PriceCharting and Collectr pages. Tap its picture to see it big." },
     { at: "compare-total", title: "Total", body: "What all the cards cost together at this shop." },
-    { at: "compare-chips", title: "One card at a time", body: "Tap a card to see its PriceCharting page. If the page doesn't show, turn it off in Settings: you get your own prices and a link instead." },
-    { at: "compare-table", title: "Every price side by side", body: "Each card is a column. In each row the lowest price is green and the highest red. Preview opens a card with its PriceCharting or Collectr page." },
+    { at: "compare-chips", title: "One card at a time", body: "Tap a card to see its page. If the page doesn't show, turn it off in Settings: you get your own prices and a link instead." },
+    { at: "compare-table", title: "Every price side by side", body: "Each card is a column. In each row the lowest price is green and the highest red. Open page shows a card in the PriceCharting or Collectr tab." },
   ],
   labels: [
     { at: "label-first", title: "Your labels", body: "Each one is a label. Tap it to open it, then use Find card to fill it in for you." },
