@@ -2,6 +2,14 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.13.3",
+    date: "2026-12-31",
+    title: "Find card, side by side on a computer",
+    notes: ["On a computer, Find card is bigger and has two sides: the search and its cards on the left, the card you pick on the right",
+      "The cards found stay on screen, so you can click through them while the details and prices change beside them",
+      "The price pages get about 3 times more height. On a phone, Find card is the same as before"],
+  },
+  {
     version: "1.13.2",
     date: "2026-12-31",
     title: "Better on a computer",

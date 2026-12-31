@@ -173,7 +173,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
       if (no !== pickNo.current) return;
       setPick(details);
       setMessage(
-        details.needsName ? "This card has no Pokédex number, so type its English name below to get the PriceCharting page."
+        details.needsName ? "This card has no Pokédex number, so type its English name to get the PriceCharting page."
         : collect ? "Check that this is your card, then add it."
         : "Check that this is your card. Its label's QR code opens the PriceCharting page."
       );
@@ -571,8 +571,11 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         onOpenAutoFocus={(e) => e.preventDefault()}
-        className="inset-0 m-auto flex h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:h-[92vh] sm:max-w-4xl sm:rounded-xl"
+        className="inset-0 m-auto flex h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 sm:h-[92vh] sm:max-w-4xl sm:rounded-xl xl:max-w-[min(1560px,94vw)] xl:flex-row"
       >
+        {/* V 1.13.3, a computer (xl): two sides. Left: the search and its results, which stay while you go through them;
+            right: the card picked, at the window's full height. Smaller screens: one column, as if these weren't here */}
+        <div className="contents xl:flex xl:w-[340px] xl:shrink-0 xl:flex-col xl:border-r 2xl:w-[420px]" data-find-side="results">
         <div className="shrink-0 space-y-2 p-3">
           <div className="flex items-center pr-10">
             {/* folded: Back to results is this small arrow */}
@@ -711,7 +714,9 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
           data-swipe-move={viewing ? undefined : ""}
           className={cn(
             "relative gap-2 px-3 pt-1.5 pb-2",
-            viewing ? "flex shrink-0 overflow-x-auto max-sm:hidden" : "grid min-h-0 flex-1 grid-cols-3 content-start overflow-y-auto sm:grid-cols-5 md:grid-cols-6"
+            viewing
+              ? "flex shrink-0 overflow-x-auto max-sm:hidden xl:grid xl:min-h-0 xl:flex-1 xl:shrink xl:grid-cols-3 xl:content-start xl:overflow-x-hidden xl:overflow-y-auto"
+              : "grid min-h-0 flex-1 grid-cols-3 content-start overflow-y-auto sm:grid-cols-5 md:grid-cols-6 xl:grid-cols-3"
           )}
         >
           {scan && !viewing && <ScanReport className="col-span-full" />}
@@ -761,7 +766,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
               className={cn(
                 "group flex flex-col items-center gap-1 rounded-lg border-2 border-transparent bg-muted p-1.5 text-center text-[11px] leading-tight outline-none transition duration-200",
                 "hover:-translate-y-1 hover:border-gold hover:shadow-lg hover:shadow-gold/30 focus-visible:border-gold active:scale-95 active:border-gold",
-                viewing && "w-20 shrink-0 sm:w-24",
+                viewing && "w-20 shrink-0 sm:w-24 xl:w-auto",
                 chosen === c.id && "border-gold bg-accent text-accent-foreground"
               )}
             >
@@ -791,14 +796,24 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
           ))}
         </div>
 
+        </div>
+
+        <div className="contents xl:flex xl:min-w-0 xl:flex-1 xl:flex-col" data-find-side="card">
+        {!viewing && (
+          <div className="hidden flex-1 flex-col items-center justify-center gap-1 p-6 text-center text-sm text-muted-foreground xl:flex" data-find-none>
+            <FinderMenuIcon className="mb-1 size-20" />
+            <p className="font-bold text-foreground">{scan && !hits.length ? "Scan a card" : "Pick a card"}</p>
+            <p>Its details and prices show here.</p>
+          </div>
+        )}
         {pick?.needsName && (
-          <div className="shrink-0 border-t p-3">
+          <div className="shrink-0 border-t p-3 xl:border-t-0 xl:pr-14">
             <Input className="h-11 text-base md:text-sm" value={enName} onChange={(e) => setEnName(e.target.value)} placeholder="English name of this card, e.g. Boss's Orders" aria-label="English name of this card" />
           </div>
         )}
 
         {viewing && (
-          <div ref={setSwipeBox} className="relative flex min-h-0 flex-1 flex-col border-t sm:grid sm:grid-cols-[340px_minmax(0,1fr)]">
+          <div ref={setSwipeBox} className="relative flex min-h-0 flex-1 flex-col border-t sm:grid sm:grid-cols-[340px_minmax(0,1fr)] sm:grid-rows-[minmax(0,1fr)] xl:border-t-0">
             {/* Phone: the handle on this line (V 1.12.7), then Details | Where to find | the price pages */}
             <FoldHandle folded={folded} onToggle={fold.toggle} line={false} />
             {tabs && (
@@ -829,7 +844,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             {/* The price tabs. PriceCharting: its address (the label's QR code) and the prices you noted from it */}
             <div data-swipe-move className={cn("flex min-h-0 flex-1 flex-col", (pane === "details" || pane === "where") && "max-sm:hidden", !tabs && "sm:col-span-2")}>
               {tabs && (
-                <div className="hidden shrink-0 border-b p-2 sm:block">
+                <div className="hidden shrink-0 border-b p-2 sm:block xl:pr-14">
                   <TabBar label="Prices" className="max-w-2xl" tabs={MARKETS} value={market} onChange={show} />
                 </div>
               )}
@@ -853,7 +868,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
                   New set: this is a PriceCharting search. Find your card there, then use "Wrong card? Fix it" below to keep its page. The exact page comes once the set gets its English name.
                 </p>
               )}
-              <div className={cn("relative min-h-40 flex-1", right !== "price" && "hidden")}>
+              <div className={cn("relative min-h-40 flex-1 sm:min-h-0", right !== "price" && "hidden")}>
                 {/* PriceCharting's page, or (Settings, V 1.13.0) the prices you noted from it (PricePage.jsx) */}
                 {pick && preview ? (
                   <div className="absolute inset-0 flex flex-col">
@@ -955,6 +970,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             )}
           </div>
         )}
+        </div>
         {zoom && pick && <Lightbox src={`${pick.card.image}/low.webp`} name={details.name} caption={[details.s1, details.s2].filter(Boolean).join(" · ")} onClose={() => setZoom(false)} />}
       </DialogContent>
     </Dialog>
