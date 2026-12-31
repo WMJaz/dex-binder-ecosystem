@@ -513,8 +513,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
 
       {wide && tabsEl}
 
-      <div className="lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start lg:gap-4">
-        {wide && <aside className="sticky top-24 max-h-[calc(100dvh-8rem)] overflow-y-auto pr-1" aria-label="Filters">{filtersBody}</aside>}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-4">
         <div className="space-y-3">
           {wide ? searchEl : (
             // phone: the language tabs, the search box and the sort row stay together under the top bar
@@ -576,7 +575,7 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
             <Card className="items-center gap-1 px-4 py-6 text-center text-sm text-muted-foreground">
               <FinderMenuIcon className="mb-1 size-20" />
               <p className="font-bold text-foreground">Search every {what} card</p>
-              <p>Type a name, or pick filters{wide ? " on the left" : " (the slider button)"}: type, stage, HP, rarity, set, illustrator and more.</p>
+              <p>Type a name, or pick filters{wide ? " on the right" : " (the slider button)"}: type, stage, HP, rarity, set, illustrator and more.</p>
             </Card>
           )}
           {res.state === "offline" && (
@@ -608,6 +607,8 @@ export default function Finder({ collection, online, onOpenOwned, onOpenMissing 
           )}
           </>)}
         </div>
+        {/* V 1.13.2: on the right, as the filters drawer on a phone */}
+        {wide && <aside className="sticky top-24 max-h-[calc(100dvh-8rem)] overflow-y-auto pr-1" aria-label="Filters">{filtersBody}</aside>}
       </div>
 
       {sheet && (

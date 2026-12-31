@@ -111,7 +111,7 @@ export default function MyBinder({ collection, query = "", filters, open, setOpe
             <FolderPlus /> New
           </Button>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(min(100px+8.2vw,280px),1fr))]">
           {shelf.map((b) => {
             const list = b.wish ? wishes : b.cards.map((id) => byId.get(id)).filter(Boolean);
             return (

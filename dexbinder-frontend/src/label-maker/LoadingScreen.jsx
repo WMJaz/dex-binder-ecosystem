@@ -125,7 +125,7 @@ function PageBones() {
 }
 function PriceBones() {
   return (
-    <div className="mx-auto max-w-md space-y-4 p-4">
+    <div className="mx-auto max-w-md space-y-4 p-4 sm:max-w-none sm:px-6">
       <div className="flex justify-between gap-4">
         <Bar className="h-6 w-32" />
         <Bar className="h-4 w-36" />

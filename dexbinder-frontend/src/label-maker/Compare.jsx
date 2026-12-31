@@ -458,7 +458,7 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
   );
 
   return (
-    <div className={cn("mx-auto space-y-3", wide ? "max-w-5xl" : "max-w-xl")}>
+    <div className={cn("mx-auto space-y-3", !wide && "max-w-xl")}>
       <div hidden ref={store.keep} />
       {/* Edit list (and, on a phone, the shop tabs) stay at the top while the cards scroll */}
       <StickyStrip className="space-y-3" wrap={wide ? undefined : "pb-2 mb-1!"}>

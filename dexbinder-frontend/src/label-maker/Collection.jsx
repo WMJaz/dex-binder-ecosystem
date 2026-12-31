@@ -184,7 +184,7 @@ export function StickyStrip({ className, wrap, children }) {
   return (
     <div
       ref={bar}
-      className={cn("sticky top-[calc(var(--head,0px)+var(--search,0px))] z-[9] -mx-3 border-b px-3 transition-[background-color,box-shadow]", stuck ? "bg-card shadow-sm" : "border-transparent bg-background", wrap)}
+      className={cn("sticky top-[calc(var(--head,0px)+var(--search,0px))] z-[9] -mx-3 border-b px-3 lg:-mx-6 lg:px-6 transition-[background-color,box-shadow]", stuck ? "bg-card shadow-sm" : "border-transparent bg-background", wrap)}
       data-stuck={stuck || undefined}
     >
       <div className={className}>{children}</div>
@@ -209,7 +209,7 @@ export function SearchBar({ value, onChange, tools, below }) {
     };
   }, []);
   return (
-    <div ref={bar} className="sticky top-[var(--head,0px)] z-10 -mx-3 mb-3 bg-background/95 px-3 py-2 backdrop-blur">
+    <div ref={bar} className="sticky top-[var(--head,0px)] z-10 -mx-3 mb-3 bg-background/95 px-3 lg:-mx-6 lg:px-6 py-2 backdrop-blur">
       <div className="flex gap-2">
       <div className="relative min-w-0 flex-1">
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -331,8 +331,9 @@ export function GrowingGrid({ items, resetKey, children: draw }) {
   );
 }
 
+// On a computer, as many cards in a row as fit (V 1.13.2: the page uses the whole width), a little bigger on bigger screens
 function CardGrid({ children }) {
-  return <div className="grid grid-cols-3 gap-x-2.5 gap-y-3 sm:grid-cols-4 lg:grid-cols-6">{children}</div>;
+  return <div className="grid grid-cols-3 gap-x-2.5 gap-y-3 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(min(60px+5.6vw,200px),1fr))]">{children}</div>;
 }
 
 // The details of one card you own, full screen on a phone (like Find card), a big two-column window on a computer.

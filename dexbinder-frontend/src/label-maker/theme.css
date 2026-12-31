@@ -19,8 +19,10 @@
   --destructive: #a61b1b;
   --border: #f1dcd8; --input: #e6c9c4; --ring: #cc3333;
   --gold: #ffc93c;
+  color-scheme: light;
 }
 .dark {
+  color-scheme: dark; /* the browser's own parts (scroll bars, lists, fields) follow Dark mode too */
   --background: #1a1012; --foreground: #f5e9e9;
   --card: #24171a; --card-foreground: #f5e9e9;
   --popover: #24171a; --popover-foreground: #f5e9e9;
@@ -228,3 +230,17 @@ input[type="search"]::-webkit-search-cancel-button {
    works and they can be swiped away over Find card, a card's window or a drawer (toast-guard.js keeps the window
    open). Only the toasts themselves: the empty space around them still lets taps through */
 [data-sonner-toaster] [data-sonner-toast] { pointer-events: auto !important; }
+
+/* V 1.13.2, computers (a mouse): thin scroll bars with no track or arrows, brighter under the pointer. Phones keep
+   their own, which show only while scrolling. A site's page in a frame has its own bar: that one can't be changed */
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--foreground) 22%, transparent) content-box; border: 3px solid transparent; border-radius: 9px; }
+  :hover::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--foreground) 42%, transparent); }
+  ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color: var(--primary); }
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--foreground) 35%, transparent) transparent; }
+  }
+}
+@media print { :root, .dark { color-scheme: light; } }

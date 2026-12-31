@@ -322,7 +322,7 @@ export function MarketPrices({ site, card, online = true }) {
   return (
     <div className="flex h-full flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-md space-y-4 p-4">
+      <div className="mx-auto max-w-md space-y-4 p-4 sm:max-w-none sm:px-6">
         <div className="flex items-baseline justify-between gap-2">
           <h3 className="text-lg font-extrabold">{s.name}</h3>
           <span className="text-xs text-muted-foreground">{s.where}</span>

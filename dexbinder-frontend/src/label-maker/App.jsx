@@ -917,7 +917,7 @@ export default function App() {
       {wide && <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r bg-card">{nav}</aside>}
       <header ref={header} className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur" data-vt="app-header">
         <StatusBar online={online} update={update} saveError={saveError} onInfo={() => setOfflineInfo(true)} onBackup={() => setBackupOpen(true)} />
-        <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2.5">
+        <div className="mx-auto flex max-w-6xl items-center lg:max-w-none lg:px-6 gap-2 px-3 py-2.5">
           {!wide && (
             <Button variant="ghost" size="icon" className="relative -ml-1 size-11 shrink-0" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen} data-tour="menu">
               <Menu className="size-6" />
@@ -934,7 +934,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl p-3">
+      <main className="mx-auto max-w-6xl p-3 lg:max-w-none lg:px-6">
         {page === "labels" ? (
           wide ? (
             <div className="mt-1 grid grid-cols-2 items-start gap-4">
@@ -1222,7 +1222,7 @@ export default function App() {
       {/* Advance Finder has no bottom bar: it searches and scans in the page itself */}
       {!bare && <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur lg:left-64">
         {page === "labels" ? (
-          <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]" data-tour="label-bar">
+          <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 p-3 lg:max-w-none lg:px-6 pb-[max(.75rem,env(safe-area-inset-bottom))]" data-tour="label-bar">
             <Button variant="secondary" className="h-12 text-base font-bold" onClick={add}>
               <Plus /> Add label
             </Button>
@@ -1233,7 +1233,7 @@ export default function App() {
         ) : (
           // My Collection: the same Find card window (Scan is inside it), ending with "Add to My Collection".
           // Beside it, a smaller Scan button (camera only) that opens the window on its Scan tab
-          <div className="mx-auto max-w-6xl p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+          <div className="mx-auto max-w-6xl p-3 lg:max-w-none lg:px-6 pb-[max(.75rem,env(safe-area-inset-bottom))]">
             {/* In a binder of yours (unlocked), a third button: add cards you already own, like Price Compare's */}
             <div className={cn("grid gap-3 sm:mx-auto sm:max-w-md", intoBinder ? "grid-cols-[6fr_2fr_2fr] gap-2" : "grid-cols-[7fr_3fr]")} data-tour="add">
               <Button className="h-12 text-base font-bold" disabled={!online} onClick={() => setFinding2("find")}>

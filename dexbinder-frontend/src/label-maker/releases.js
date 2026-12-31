@@ -2,6 +2,15 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.13.2",
+    date: "2026-12-31",
+    title: "Better on a computer",
+    notes: ["On a computer, every page now uses the whole width, so more binders and cards fit in a row",
+      "Scroll bars on a computer are thin, follow Dark mode, and get brighter when you point at them",
+      "Advance Finder's filters are now on the right on a computer, the same side as on a phone",
+      "TCGplayer and Cardmarket prices use the whole width of their tab in the card window"],
+  },
+  {
     version: "1.13.1",
     date: "2026-12-31",
     title: "Shorter conversion notes",

@@ -353,9 +353,9 @@ export function SharedView() {
   const openCard = cards.find((c) => c.id === open) || wantedCards.find((c) => c.id === open);
   const viewBinder = { shared: true, name: shared.name, currency: shared.currency, prices: Object.fromEntries(priced.map((c) => [c.id, c.price])) };
   return (
-    <main className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-3 p-3 pt-0 pb-0">
+    <main className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-3 p-3 pt-0 pb-0 lg:max-w-none lg:px-6">
       {/* The binder's card, the search and Sort and filter: one panel that stays at the top while you scroll */}
-      <div className={cn("sticky top-0 z-10 -mx-3 px-3 pt-3 pb-2 transition-shadow", stuck ? "bg-background shadow-md" : "bg-background")} data-shared-panel data-vt="shared-panel">
+      <div className={cn("sticky top-0 z-10 -mx-3 px-3 pt-3 lg:-mx-6 lg:px-6 pb-2 transition-shadow", stuck ? "bg-background shadow-md" : "bg-background")} data-shared-panel data-vt="shared-panel">
         <Card className="gap-1.5 px-4 py-3">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1 rounded-full bg-foreground px-2 py-0.5 text-[11px] font-bold text-background">
@@ -438,7 +438,7 @@ export function SharedView() {
         </section>
       )}
       {/* The footer stays at the bottom while you scroll */}
-      <p className="sticky bottom-0 z-10 -mx-3 mt-auto border-t bg-background/95 px-3 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] text-center text-xs text-muted-foreground backdrop-blur" data-shared-footer>
+      <p className="sticky bottom-0 z-10 -mx-3 mt-auto border-t bg-background/95 px-3 lg:-mx-6 lg:px-6 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] text-center text-xs text-muted-foreground backdrop-blur" data-shared-footer>
         {shared.at ? `Shared ${new Date(shared.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}. ` : ""}
         {shared.sale ? "Prices may have changed since." : ""}
         <br />

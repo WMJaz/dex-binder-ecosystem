@@ -298,8 +298,8 @@ function SetLoading({ count }) {
   const label = count ? `Loading all ${count} cards…` : "Loading the whole set…";
   return (
     <div role="status" aria-label={label} className="relative overflow-hidden rounded-xl">
-      <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6" aria-hidden="true">
-        {Array.from({ length: 6 }, (_, i) => (
+      <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(min(60px+5.6vw,200px),1fr))]" aria-hidden="true">
+        {Array.from({ length: 12 }, (_, i) => (
           <span key={i} className="block aspect-[63/88] animate-pulse rounded-md border bg-muted" />
         ))}
       </div>
@@ -355,7 +355,7 @@ export default function MyDex({ collection, query = "", filters, open, setOpen, 
       {(filters?.sort && filters.sort !== "newest" ? [["", shown]] : byEra(shown)).map(([era, list], i) => (
         <section key={era || "all"} className="space-y-2 pt-1" aria-label={era || "Sets"} data-tour={i === 0 ? "dex-sets" : undefined}>
           {era && <h2 className="flex items-center gap-2 px-0.5 text-xs font-extrabold tracking-wide text-primary after:h-px after:flex-1 after:bg-border">{era}</h2>}
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]">
             {list.map((g) => (
               <Card key={g.key} className="gap-0 py-0">
                 <button type="button" className="flex items-center gap-3 p-3 text-left" onClick={() => ((listY.current = window.scrollY), setOpen(g.key))}>
