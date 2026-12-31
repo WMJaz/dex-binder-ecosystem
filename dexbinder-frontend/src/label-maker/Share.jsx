@@ -15,6 +15,7 @@ import { CardSheet, CardTile, ClearButtons, GrowingGrid } from "./Collection";
 import { qrSVG } from "./label";
 import { hideSplash } from "./LoadingScreen";
 import { loadTrainer } from "./Trainer";
+import { SharedDeck } from "./DeckShare";
 import { readShare, shareLink } from "./share";
 import { allPrices, priceKey } from "./pcprices";
 import { makePictures, pageCount } from "./pictures";
@@ -318,7 +319,7 @@ export function SharedView() {
   if (error || !shared) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-3 p-6 text-center">
-        <p className="text-lg font-extrabold">{error ? "Can't open this binder" : "Opening the binder…"}</p>
+        <p className="text-lg font-extrabold">{error ? "Can't open this link" : "Opening the binder…"}</p>
         {error && <p className="text-sm text-muted-foreground">{error}</p>}
         <a href="./" className="text-sm font-semibold text-primary underline-offset-4 hover:underline">Open Dex-Binder</a>
       </main>
@@ -330,6 +331,13 @@ export function SharedView() {
     const base = f && !f.failed ? f : { cardId: c.cardId, lang: c.lang, name: c.name || (f?.failed ? c.cardId : "Loading…"), set: c.set, number: c.number || "", img: "", link: "", s2: "" };
     return { ...base, id: c.key, name: c.lang === "ja" && c.name ? c.name : base.name, qty: shared.copies ? c.qty : 1, price: c.price, added: 0, version: c.version, fav: c.fav, pc: c.pc, cl: c.cl };
   };
+  const themeButton = (
+    <button type="button" role="switch" aria-checked={dark} aria-label={showShiny ? "Dark mode, shiny" : "Dark mode"} title="Dark mode" onClick={toggleTheme} className="-my-2 -mr-1.5 flex items-center rounded-full py-1.5 pl-1.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" data-shared-theme>
+      <ThemeSwitch dark={dark} shiny={showShiny} burst={shinyBurst} />
+    </button>
+  );
+  if (shared.deck)
+    return <SharedDeck shared={shared} online={online} theme={themeButton} cards={shared.cards.map((c) => ({ ...shownCard(c), category: c.category, have: c.have }))} />;
   const cards = shared.cards.map(shownCard);
   const wantedCards = shared.wanted.map((c) => ({ ...shownCard(c), qty: 1, price: null })); // cards the trainer is looking for
   const priced = cards.filter((c) => c.price !== null);
@@ -363,9 +371,7 @@ export function SharedView() {
             </span>
             <span className="flex items-center gap-2">
               {shared.sale && <span className="rounded bg-gold px-1.5 py-px text-[10px] font-extrabold tracking-wide text-[#3a2a00]">FOR SALE</span>}
-              <button type="button" role="switch" aria-checked={dark} aria-label={showShiny ? "Dark mode, shiny" : "Dark mode"} title="Dark mode" onClick={toggleTheme} className="-my-2 -mr-1.5 flex items-center rounded-full py-1.5 pl-1.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" data-shared-theme>
-                <ThemeSwitch dark={dark} shiny={showShiny} burst={shinyBurst} />
-              </button>
+              {themeButton}
             </span>
           </div>
           <h1 className="text-xl leading-tight font-extrabold">{shared.name}</h1>

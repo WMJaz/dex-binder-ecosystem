@@ -59,7 +59,7 @@ export function CollectionPicker({ kind, title, note, cards, wishes = [], alread
   };
   // every card is already there (In this binder / In the list): nothing left to add, said once above the greyed tiles
   const tags = total ? [...cards.map((c) => already(c, false)), ...wishes.map((w) => already(w, true))] : [];
-  const allIn = tags.length && tags.every(Boolean) ? (kind === "compare" ? "All your cards are already in the list." : "All your cards are already in this binder.") : "";
+  const allIn = tags.length && tags.every(Boolean) ? (kind === "compare" ? "All your cards are already in the list." : kind === "deck" ? "All your cards are already in this deck." : "All your cards are already in this binder.") : "";
   // one list, no headings: Favorites first, then your other cards, then your Wishlist (greyed, with ♡)
   const items = [...favs.map((c) => ({ c })), ...rest.map((c) => ({ c })), ...wished.map((c) => ({ c, wish: true }))];
   return (

@@ -1,6 +1,7 @@
 // Backup files: everything saved in this browser (labels, sheet settings, collection, binders) in one .json file,
 // so it can be kept safe and moved to another device.
 import { cleanCollection } from "./collection";
+import { cleanDecks, deckPrint } from "./decks";
 import { validTrainer } from "./Trainer";
 import { allPrices, cleanPrices } from "./pcprices";
 import { allCollectrFixes, cleanCollectrFixes } from "./collectr";
@@ -15,9 +16,9 @@ const strip = (items) => items.map(({ id, ...rest }) => rest); // label ids chan
 // forSending: phones only let a site share some kinds of files (pictures, videos, PDF, plain text), and .json is not
 // one of them. So a backup that is sent is the same content as a plain .txt file. Restore reads both.
 // The Trainer name goes inside, and in the file name, so it is easy to tell whose backup a file is.
-export function makeBackup({ items, sheet, collection, trainer }, forSending = false) {
+export function makeBackup({ items, sheet, collection, trainer, decks = [] }, forSending = false) {
   // pcPrices (V 1.12.5): the prices you noted from PriceCharting (pcprices.js); collectr (V 1.12.7): Collectr pages fixed by hand
-  const data = { app: APP, version: VERSION, savedAt: new Date().toISOString(), trainer: trainer || "", labels: strip(items), sheet, collection, pcPrices: allPrices(), collectr: allCollectrFixes() };
+  const data = { app: APP, version: VERSION, savedAt: new Date().toISOString(), trainer: trainer || "", labels: strip(items), sheet, collection, decks, pcPrices: allPrices(), collectr: allCollectrFixes() };
   const d = new Date(data.savedAt);
   const name = `dex-binder-backup-${trainer ? `${trainer}-` : ""}${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
   const text = JSON.stringify(data, null, 1);
@@ -42,6 +43,8 @@ export async function readBackup(file) {
     labels: Array.isArray(data.labels) ? data.labels : [],
     sheet: isObj(data.sheet) ? data.sheet : null,
     collection: cleanCollection(data.collection),
+    decks: cleanDecks(data.decks), // V 1.14.0; older backups have none
+    hasDecks: Array.isArray(data.decks),
     pcPrices: isObj(data.pcPrices) ? cleanPrices(data.pcPrices) : null, // older backups have none
     collectr: isObj(data.collectr) ? cleanCollectrFixes(data.collectr) : null, // Collectr pages fixed by hand (V 1.12.7)
   };
@@ -66,8 +69,9 @@ export function saveToDevice(file) {
 }
 
 // A short fingerprint of the data, to tell whether anything changed since the last backup
-export function fingerprint({ items, collection }) {
-  const text = JSON.stringify([strip(items), collection]);
+export function fingerprint({ items, collection, decks = [] }) {
+  // no decks: the same print as before decks existed, so a backup made then still counts
+  const text = JSON.stringify([strip(items), collection, ...(decks.length ? [deckPrint(decks)] : [])]);
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
   return `${text.length}:${h}`;

@@ -1,0 +1,235 @@
+// Deck Builder (V 1.14.0): your decks. Saved only in this browser (localStorage), and in backups.
+//
+// [{ id, name, created, changed,
+//    energy (true: basic Energy always counts as yours), small (true: no "under 60" warning, for 40 or 20 card decks),
+//    cards: [{ id, cardId, setId, lang, name, set, number, setCount, img, version, rarityName, category, types, qty, play }] }]
+//
+// A deck never changes your collection. Each version of a card is its own entry, as in the collection; whether you
+// have it is worked out from the collection, for exactly that card and version.
+// play: what a deck needs to know of a card, from the card database (filled in while online, kept with the deck):
+//   { stage, from (evolves from), kind ("Supporter", "Item"…; an Energy's "Normal" | "Special"), mark, std (legal in
+//   Standard: true | false | null not known), at (when it was asked) }
+import { newId, readSaved } from "./collection";
+import { cleanVersion, versionBadge } from "./versions";
+import { setCode } from "./setcodes";
+
+const KEY = "dexDecks";
+export const SIZE = 60;
+const MAX_CARDS = 300; // different cards in one deck
+const text = (v, max = 200) => (v == null ? "" : String(v).slice(0, max));
+const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
+const copies = (n) => Math.max(1, Math.min(99, Math.floor(+n) || 1));
+
+function cleanPlay(p) {
+  if (!isObj(p) || !+p.at) return null;
+  return { stage: text(p.stage, 20), from: text(p.from, 80), kind: text(p.kind, 40), mark: text(p.mark, 4), std: typeof p.std === "boolean" ? p.std : null, at: +p.at };
+}
+export function cleanDeckCard(c) {
+  return {
+    id: text(c.id) || newId(),
+    cardId: text(c.cardId), setId: text(c.setId), lang: c.lang === "ja" ? "ja" : "en",
+    name: text(c.name), set: text(c.set), number: text(c.number), setCount: Math.max(0, Math.floor(+c.setCount) || 0),
+    img: text(c.img, 500), version: cleanVersion(c.version), rarityName: text(c.rarityName),
+    category: text(c.category), types: Array.isArray(c.types) ? c.types.map((t) => text(t)).slice(0, 2) : [],
+    qty: copies(c.qty),
+    play: cleanPlay(c.play),
+  };
+}
+export function cleanDecks(list) {
+  const seen = new Set();
+  return (Array.isArray(list) ? list : []).filter(isObj).map((d) => {
+    const cards = [];
+    for (const c of (Array.isArray(d.cards) ? d.cards : []).filter((x) => isObj(x) && x.cardId && x.name).slice(0, MAX_CARDS).map(cleanDeckCard)) {
+      const twin = cards.find((x) => same(x, c));
+      if (twin) twin.qty = copies(twin.qty + c.qty);
+      else cards.push(cards.some((x) => x.id === c.id) ? { ...c, id: newId() } : c);
+    }
+    const id = text(d.id) && !seen.has(text(d.id)) ? text(d.id) : newId();
+    seen.add(id);
+    return { id, name: text(d.name, 60).trim() || "Deck", created: +d.created || Date.now(), changed: +d.changed || +d.created || Date.now(), energy: d.energy !== false, small: d.small === true, cards };
+  });
+}
+export const loadDecks = () => cleanDecks(readSaved(KEY, Array.isArray));
+export function saveDecks(decks) {
+  try {
+    if (decks.length || localStorage.getItem(KEY) != null) localStorage.setItem(KEY, JSON.stringify(decks));
+    return true;
+  } catch {
+    return false;
+  }
+}
+export const isDecksKey = (key) => key === KEY;
+export const newDeck = (name) => ({ id: newId(), name, created: Date.now(), changed: Date.now(), energy: true, small: false, cards: [] });
+
+export const same = (a, b) => a.cardId === b.cardId && a.lang === b.lang && (a.version || "") === (b.version || "");
+export const total = (deck) => deck.cards.reduce((n, c) => n + c.qty, 0);
+const touched = (deck, cards) => ({ ...deck, cards, changed: Date.now() });
+
+// Adds copies of a card (the same card and version adds up). Returns { deck, entry }, or null when the deck is full of different cards
+export function addToDeck(deck, card, n = 1) {
+  const c = cleanDeckCard({ ...card, id: "", qty: n });
+  const twin = deck.cards.find((x) => same(x, c));
+  if (!twin && deck.cards.length >= MAX_CARDS) return null;
+  const entry = twin ? { ...twin, qty: copies(twin.qty + c.qty), img: twin.img || c.img } : c;
+  return { deck: touched(deck, twin ? deck.cards.map((x) => (x.id === twin.id ? entry : x)) : [...deck.cards, entry]), entry };
+}
+// 0 takes the card out
+export const setCopies = (deck, id, qty) => touched(deck, qty < 1 ? deck.cards.filter((c) => c.id !== id) : deck.cards.map((c) => (c.id === id ? { ...c, qty: copies(qty) } : c)));
+// Another version of the card; a version already in the deck: the two become one. Returns { deck, id }
+export function setDeckVersion(deck, id, version) {
+  const c = deck.cards.find((x) => x.id === id);
+  if (!c) return { deck, id };
+  const next = { ...c, version: cleanVersion(version) };
+  const twin = deck.cards.find((x) => x.id !== id && same(x, next));
+  if (!twin) return { deck: touched(deck, deck.cards.map((x) => (x.id === id ? next : x))), id };
+  return { deck: touched(deck, deck.cards.filter((x) => x.id !== id).map((x) => (x.id === twin.id ? { ...x, qty: copies(x.qty + c.qty) } : x))), id: twin.id };
+}
+
+// ---- What a card is
+const ENERGY = { Grass: "G", Fire: "R", Water: "W", Lightning: "L", Psychic: "P", Fighting: "F", Darkness: "D", Metal: "M", Fairy: "Y" };
+export const energyType = (c) => (/^(?:Basic )?(\w+) Energy$/.exec(c.name) || [])[1] || "";
+export const isBasicEnergy = (c) => c.category === "Energy" && (c.play?.kind ? c.play.kind !== "Special" : Boolean(ENERGY[energyType(c)]));
+export const isAceSpec = (c) => /ace spec/i.test(c.rarityName || "");
+const isRadiant = (c) => /^radiant /i.test(c.name) && c.category === "Pokemon";
+export const SECTIONS = [["Pokemon", "Pokémon"], ["Trainer", "Trainer"], ["Energy", "Energy"], ["", "Other"]];
+export const sectionOf = (c) => (["Pokemon", "Trainer", "Energy"].includes(c.category) ? c.category : "");
+
+// The card database's answer → play, and what the deck lacks
+export function playOf(raw, std) {
+  return {
+    category: text(raw.category), types: (raw.types || []).map(String).slice(0, 2),
+    play: { stage: text(raw.stage), from: text(raw.evolveFrom), kind: text(raw.category === "Energy" ? raw.energyType || "Normal" : raw.trainerType), mark: text(raw.regulationMark), std, at: Date.now() },
+  };
+}
+
+// ---- Have or not: the collection's copies of exactly that card and version
+const keyOf = (c) => `${c.lang}:${c.cardId}|${c.version || ""}`;
+export function ownedIndex(collection) {
+  const map = new Map();
+  for (const c of collection.cards) if (c.cardId) map.set(keyOf(c), (map.get(keyOf(c)) || 0) + c.qty);
+  return map;
+}
+// Every card with have: how many of the deck's copies you have
+export const withHave = (deck, index) =>
+  deck.cards.map((c) => ({ ...c, have: deck.energy && isBasicEnergy(c) ? c.qty : Math.min(c.qty, index.get(keyOf(c)) || 0) }));
+
+// ---- Deck order: Pokémon (a line stays together: Dreepy, Drakloak, Dragapult ex; the biggest line first), then
+// Trainers (Supporter, Item, Tool, Stadium), then Energy (basic first)
+const STAGE = { Basic: 0, Restored: 0, Baby: 0, Stage1: 1, Stage2: 2 };
+const TRAINER = ["Supporter", "Item", "Tool", "Stadium"];
+export function deckOrder(cards) {
+  const byName = new Map(cards.filter((c) => c.category === "Pokemon").map((c) => [c.name, c]));
+  const root = (c) => {
+    let at = c;
+    for (let i = 0; i < 5; i++) {
+      const under = at.play?.from && byName.get(at.play.from);
+      if (!under || under === at) break;
+      at = under;
+    }
+    return at.name;
+  };
+  const line = new Map(cards.map((c) => [c.id, c.category === "Pokemon" ? root(c) : c.name]));
+  const size = new Map();
+  for (const c of cards) size.set(line.get(c.id), (size.get(line.get(c.id)) || 0) + c.qty);
+  const section = (c) => SECTIONS.findIndex(([k]) => k === sectionOf(c));
+  const kind = (c) => {
+    if (c.category === "Pokemon") return STAGE[c.play?.stage] ?? (c.play?.from ? 3 : 0);
+    if (c.category === "Energy") return isBasicEnergy(c) ? 0 : 1;
+    const i = TRAINER.indexOf(c.play?.kind);
+    return i < 0 ? 4 : i;
+  };
+  const place = (a, b) => a.set.localeCompare(b.set) || a.number.localeCompare(b.number, undefined, { numeric: true }) || (a.version || "").localeCompare(b.version || "");
+  return [...cards].sort((a, b) => {
+    const s = section(a) - section(b);
+    if (s) return s;
+    if (a.category === "Pokemon") {
+      const la = line.get(a.id), lb = line.get(b.id);
+      return size.get(lb) - size.get(la) || la.localeCompare(lb) || kind(a) - kind(b) || a.name.localeCompare(b.name) || place(a, b);
+    }
+    return kind(a) - kind(b) || a.name.localeCompare(b.name) || place(a, b);
+  });
+}
+
+// ---- Warnings: only said, nothing is ever stopped
+export function warnings(deck) {
+  const out = [];
+  const n = total(deck);
+  if (!n) return out;
+  if (n < SIZE && !deck.small) out.push(`${n} of ${SIZE} cards. ${SIZE - n} more for a standard deck.`);
+  if (n > SIZE) out.push(`${n} cards. A standard deck has ${SIZE}.`);
+  const names = new Map();
+  for (const c of deck.cards) if (!isBasicEnergy(c)) names.set(c.name, (names.get(c.name) || 0) + c.qty);
+  for (const [name, q] of names) if (q > 4) out.push(`${q} ${name}. The limit is 4.`);
+  const count = (is) => deck.cards.filter(is).reduce((s, c) => s + c.qty, 0);
+  if (count(isAceSpec) > 1) out.push(`${count(isAceSpec)} ACE SPEC cards. The limit is 1.`);
+  if (count(isRadiant) > 1) out.push(`${count(isRadiant)} Radiant Pokémon. The limit is 1.`);
+  const old = [...new Set(deck.cards.filter((c) => c.play?.std === false && !isBasicEnergy(c)).map((c) => c.name))];
+  if (old.length) out.push(`Not in Standard now: ${old.slice(0, 4).join(", ")}${old.length > 4 ? ` and ${old.length - 4} more` : ""}.`);
+  return out;
+}
+
+// ---- As text for Pokémon TCG Live: "4 Dragapult ex TWM 130" under Pokémon, Trainer and Energy. It has no versions, so
+// a card's versions are added up. Its own spellings: promos are PR-SV…, basic Energy is "Basic {R} Energy SVE 2".
+// left: cards it can't have (Japanese cards, and sets without a code)
+const PROMOS = { svp: "PR-SV", swshp: "PR-SW", smp: "PR-SM", xyp: "PR-XY", bwp: "PR-BLW" };
+const SVE = ["Grass", "Fire", "Water", "Lightning", "Psychic", "Fighting", "Darkness", "Metal"];
+function liveLine(c) {
+  if (c.lang === "ja") return "";
+  const number = c.number.replace(/^0+(?=\d)/, "");
+  if (isBasicEnergy(c)) {
+    const type = energyType(c);
+    if (!ENERGY[type]) return "";
+    if (c.setId === "sve" || c.setId === "mee") return `Basic {${ENERGY[type]}} Energy ${setCode("en", c.setId)} ${number}`;
+    return SVE.includes(type) ? `Basic {${ENERGY[type]}} Energy SVE ${SVE.indexOf(type) + 1}` : "";
+  }
+  if (PROMOS[c.setId]) return `${c.name} ${PROMOS[c.setId]} ${number.replace(/^[A-Z]+0*/i, "")}`;
+  const code = setCode("en", c.setId);
+  return code ? `${c.name} ${code} ${number}` : "";
+}
+export function liveText(cards) {
+  const left = [];
+  const parts = [];
+  let all = 0;
+  for (const [key, title] of SECTIONS) {
+    const lines = new Map();
+    for (const c of cards.filter((x) => sectionOf(x) === key)) {
+      const line = key ? liveLine(c).replace(/’/g, "'") : "";
+      if (line) lines.set(line, (lines.get(line) || 0) + c.qty);
+      else left.push(c);
+    }
+    if (!lines.size) continue;
+    const n = [...lines.values()].reduce((s, q) => s + q, 0);
+    all += n;
+    parts.push(`${title}: ${n}\n${[...lines].map(([l, q]) => `${q} ${l}`).join("\n")}`);
+  }
+  return { text: parts.length ? `${parts.join("\n\n")}\n\nTotal Cards: ${all}` : "", left };
+}
+
+// ---- Search, sort and filter inside a deck
+export const DECK_SORTS = [["deck", "Deck order"], ["name", "Name A–Z"], ["need", "Missing first"], ["price", "Highest price"]];
+export const HAVE = [["have", "Have"], ["miss", "Missing"]];
+export const DECK_FILTER = { sort: "deck", have: "", cat: "", versions: [] };
+export const deckFilters = (f) => (f.have ? 1 : 0) + (f.cat ? 1 : 0) + f.versions.length;
+// price(c): one copy's price as a number, or 0
+export function pickDeckCards(cards, f, price = () => 0) {
+  const list = cards.filter(
+    (c) =>
+      (!f.have || (f.have === "miss" ? c.have < c.qty : c.have > 0)) &&
+      (!f.cat || sectionOf(c) === f.cat) &&
+      (!f.versions.length || f.versions.includes(versionBadge(c.version || "").tone))
+  );
+  if (f.sort === "name") return list.sort((a, b) => a.name.localeCompare(b.name));
+  if (f.sort === "need") return list.sort((a, b) => b.qty - b.have - (a.qty - a.have));
+  if (f.sort === "price") return list.sort((a, b) => price(b) - price(a));
+  return list;
+}
+
+// A backup's decks added to this device's: a deck with the same name and cards isn't added twice
+export function mergeDecks(mine, theirs) {
+  const print = (d) => JSON.stringify([d.name, d.cards.map((c) => [c.lang, c.cardId, c.version, c.qty]).sort()]);
+  const have = new Set(mine.map(print));
+  const ids = new Set(mine.map((d) => d.id));
+  return [...mine, ...theirs.filter((d) => !have.has(print(d))).map((d) => (ids.has(d.id) ? { ...d, id: newId() } : d))];
+}
+// For the backup reminder: what you did, not what the card database filled in
+export const deckPrint = (decks) => decks.map(({ changed, cards, ...d }) => ({ ...d, cards: cards.map(({ play, category, types, ...c }) => c) }));

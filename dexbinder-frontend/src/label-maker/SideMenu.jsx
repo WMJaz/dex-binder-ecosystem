@@ -5,7 +5,7 @@ import { setScanDebug, useScanDebug } from "./scandebug";
 import { cn } from "cn";
 import { TrainerFooter } from "./Trainer";
 import { useBackLayer } from "./back";
-import { BackupMenuIcon, BinderMenuIcon, CompareMenuIcon, DexMenuIcon, FinderMenuIcon, NotesMenuIcon, OfflineMenuIcon, SettingsMenuIcon, SlabMenuIcon } from "./menuIcons";
+import { BackupMenuIcon, BinderMenuIcon, CompareMenuIcon, DeckMenuIcon, DexMenuIcon, FinderMenuIcon, NotesMenuIcon, OfflineMenuIcon, SettingsMenuIcon, SlabMenuIcon } from "./menuIcons";
 
 // The app's pages and tools (V 1.13.0: Dark mode, Currency, Install and Debug mode are in Settings.jsx). The same list is the sidebar on a computer and the slide-out menu on a phone.
 export function NavList({ page, counts, remind, onGo, onBackup, onSettings, onOffline, onReleases, trainer, onTrainer }) {
@@ -13,6 +13,7 @@ export function NavList({ page, counts, remind, onGo, onBackup, onSettings, onOf
   const pages = [
     ["binder", "My Binder", BinderMenuIcon, counts.binder],
     ["dex", "My Dex", DexMenuIcon, counts.dex],
+    ["decks", "Deck Builder", DeckMenuIcon, counts.decks],
     ["finder", "Advance Finder", FinderMenuIcon, ""],
     ["compare", "Price Compare", CompareMenuIcon, counts.compare],
     ["labels", "Slab Label Maker", SlabMenuIcon, counts.labels],
@@ -23,7 +24,7 @@ export function NavList({ page, counts, remind, onGo, onBackup, onSettings, onOf
         <img src="app-icon-192.png" alt="" width="40" height="40" className="size-10 shrink-0 rounded-[10px]" />
         <div className="min-w-0">
           <p className="text-lg leading-tight font-extrabold">Dex-Binder App</p>
-          <p className="text-xs text-muted-foreground">Slab labels, binders and your Dex</p>
+          <p className="text-xs text-muted-foreground">Slab labels, binders, decks and your Dex</p>
           <VersionLine />
         </div>
       </div>

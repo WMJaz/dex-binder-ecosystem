@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
-import { BackupMenuIcon, BinderMenuIcon, CompareMenuIcon, DexMenuIcon, FinderMenuIcon, NotesMenuIcon, OfflineMenuIcon, SettingsMenuIcon, SlabMenuIcon } from "./menuIcons";
+import { BackupMenuIcon, BinderMenuIcon, CompareMenuIcon, DeckMenuIcon, DexMenuIcon, FinderMenuIcon, NotesMenuIcon, OfflineMenuIcon, SettingsMenuIcon, SlabMenuIcon } from "./menuIcons";
 import { useBackLayer } from "./back";
 
 // The guided tour: the screen dims, one part of the app lights up with a short tip beside it.
@@ -12,7 +12,7 @@ import { useBackLayer } from "./back";
 //
 // Saved as { welcome: 1, binder: 1, dex: 1, set: 1, finder: 1, compare: 1, labels: 1 } in this browser.
 const KEY = "dexTour";
-const TOURS = ["welcome", "binder", "dex", "set", "finder", "compare", "labels"];
+const TOURS = ["welcome", "binder", "dex", "set", "finder", "compare", "labels", "decks", "deck"];
 const USED = ["slabLabels", "dexCollection", "dexView", "slabSheet"]; // anything here means the app was used before
 
 export function loadTourSeen() {
@@ -30,10 +30,11 @@ export function saveTourSeen(seen) {
   } catch {}
 }
 
-const NAMES = { binder: "My Binder", dex: "My Dex", finder: "Advance Finder", compare: "Price Compare", labels: "Slab Label Maker" };
+const NAMES = { binder: "My Binder", dex: "My Dex", decks: "Deck Builder", finder: "Advance Finder", compare: "Price Compare", labels: "Slab Label Maker" };
 const PAGES = [
   [BinderMenuIcon, "My Binder", "your cards in binders"],
   [DexMenuIcon, "My Dex", "every set, and what's missing"],
+  [DeckMenuIcon, "Deck Builder", "decks, and the cards you miss"],
   [FinderMenuIcon, "Advance Finder", "search any card"],
   [CompareMenuIcon, "Price Compare", "prices of up to 5 cards"],
   [SlabMenuIcon, "Slab Label Maker", "print slab labels"],
@@ -65,6 +66,16 @@ export const PAGE_TIPS = {
     { at: "add", title: "Add cards here too", body: "Find card and the camera work on this page as well." },
   ],
   set: [{ at: "set-show", title: "All, Have and Missing", body: "Tap Missing to see the cards you still need. Tap any card for its details and prices." }],
+  decks: [
+    { at: "deck-new", title: "Make a deck", body: "Give it a name, then add cards. A deck never changes your collection." },
+    { at: "deck-list", title: "Your decks", body: "Each one shows how many cards it has, and how many of them you have." },
+  ],
+  // Deck Builder with a deck open
+  deck: [
+    { at: "deck-add", title: "Add cards", body: "Find card, the camera, or My collection. Cards you don't have can go in too: they show in gray." },
+    { at: "deck-share", title: "Share it", body: "As a picture, a list, a link, or text for Pokémon TCG Live." },
+    { at: "deck-options", title: "Deck options", body: "Rename or copy the deck, and choose how basic Energy counts." },
+  ],
   finder: [
     { at: "finder-search", title: "Search every card", body: "Type a card name, then use Filters for type, HP, set, rarity and more." },
     { at: "finder-scan", title: "Scan to find", body: "Point your camera at a card to see its matches." },

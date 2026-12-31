@@ -1,16 +1,16 @@
 // A shared binder as pictures, for posting in groups or Marketplace: 1080 px wide pages, drawn in the browser.
 // "grid": the cards with price tags (9, 20 or 30 per picture); "list": a price list with small pictures (15 rows).
 // More cards than fit: more pictures, each with the same header and "1 of 6".
-const W = 1080;
-const M = 40; // page margin
-const HEAD = 230;
-const FOOT = 80;
-const FONT = "Archivo, system-ui, sans-serif";
-const RED = "#cc3333";
-const GOLD = "#ffc93c";
-const INK = "#2a1414";
-const MUTED = "#8a6a66";
-const PAPER = "#fff6f4";
+export const W = 1080;
+export const M = 40; // page margin
+export const HEAD = 230;
+export const FOOT = 80;
+export const FONT = "Archivo, system-ui, sans-serif";
+export const RED = "#cc3333";
+export const GOLD = "#ffc93c";
+export const INK = "#2a1414";
+export const MUTED = "#8a6a66";
+export const PAPER = "#fff6f4";
 export const SIZES = { 9: { cols: 3, gap: 26, price: 38, name: 30 }, 20: { cols: 4, gap: 20, price: 32, name: 26 }, 30: { cols: 5, gap: 16, price: 26, name: 22 } };
 export const LIST_ROWS = 15;
 
@@ -26,7 +26,7 @@ const load = (src) =>
     img.onerror = () => done(null);
     img.src = src;
   });
-function picture(src) {
+export function picture(src) {
   if (!src) return Promise.resolve(null);
   if (!pictures.has(src)) pictures.set(src, load(src).then((img) => img || (/^https:/.test(src) ? load(`${src}${src.includes("?") ? "&" : "?"}draw=1`) : null)));
   return pictures.get(src);
@@ -34,17 +34,17 @@ function picture(src) {
 // TCGdex pictures come in two sizes: the big one for the Big layout
 const sized = (src, big) => (big && /assets\.tcgdex\.net/.test(src) ? src.replace(/\/low\.webp$/, "/high.webp") : src);
 
-function fit(ctx, text, max) {
+export function fit(ctx, text, max) {
   if (ctx.measureText(text).width <= max) return text;
   let t = text;
   while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
   return `${t.trimEnd()}…`;
 }
-function round(ctx, x, y, w, h, r) {
+export function round(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
 }
-function tag(ctx, text, x, y, size, bg, fg, alignRight) {
+export function tag(ctx, text, x, y, size, bg, fg, alignRight) {
   ctx.font = `800 ${size}px ${FONT}`;
   const w = ctx.measureText(text).width + size * 0.7;
   const h = size * 1.35;
@@ -60,11 +60,11 @@ function tag(ctx, text, x, y, size, bg, fg, alignRight) {
 }
 // The card's print (Normal, Holo, Reverse, Stamped…; versions.js versionBadge), as a pill in the app's badge colors
 const TONES = { plain: ["#f5f5f4", "#292524"], holo: ["#ede9fe", "#4c1d95"], reverse: ["#e0f2fe", "#0c4a6e"], stamp: ["#fef3c7", "#78350f"], prize: ["#fee2e2", "#7f1d1d"] };
-function pillWidth(ctx, text, size, max) {
+export function pillWidth(ctx, text, size, max) {
   ctx.font = `800 ${size}px ${FONT}`;
   return Math.min(max, ctx.measureText(text).width + size * 1.1);
 }
-function pill(ctx, print, x, y, size, max) {
+export function pill(ctx, print, x, y, size, max) {
   const [bg, fg] = TONES[print.tone] || TONES.plain;
   const w = pillWidth(ctx, print.text, size, max);
   const h = size * 1.4;
@@ -80,7 +80,7 @@ function pill(ctx, print, x, y, size, max) {
   ctx.textBaseline = "alphabetic";
   return w;
 }
-function placeholder(ctx, card, x, y, w, h, size) {
+export function placeholder(ctx, card, x, y, w, h, size) {
   ctx.fillStyle = "#f3e4e1";
   round(ctx, x, y, w, h, 12);
   ctx.fill();
@@ -91,7 +91,7 @@ function placeholder(ctx, card, x, y, w, h, size) {
   if (card.number) ctx.fillText(`#${card.number}`, x + w / 2, y + h / 2 + size * 1.3);
   ctx.textAlign = "left";
 }
-function header(ctx, info, page, pages) {
+export function header(ctx, info, page, pages) {
   ctx.fillStyle = RED;
   ctx.fillRect(0, 0, W, HEAD);
   let right = W - M;
@@ -107,7 +107,7 @@ function header(ctx, info, page, pages) {
     ctx.fillText(fit(ctx, info.contact, W - 2 * M), M, 200);
   }
 }
-function footer(ctx, info, page, pages, h) {
+export function footer(ctx, info, page, pages, h) {
   ctx.fillStyle = MUTED;
   ctx.font = `600 26px ${FONT}`;
   ctx.fillText(fit(ctx, `${info.date} · Made with Dex-Binder`, W - 2 * M - 160), M, h - 32);
@@ -119,7 +119,7 @@ function footer(ctx, info, page, pages, h) {
     ctx.textAlign = "left";
   }
 }
-function drawCover(ctx, img, x, y, w, h) {
+export function drawCover(ctx, img, x, y, w, h) {
   const s = Math.max(w / img.width, h / img.height);
   const sw = w / s;
   const sh = h / s;
@@ -225,12 +225,16 @@ async function listPage(info, cards, page, pages) {
   return canvas;
 }
 
+export async function fontsReady() {
+  await document.fonts?.ready;
+  await Promise.all(["600", "700", "800"].map((w) => document.fonts?.load(`${w} 32px Archivo`).catch(() => {})));
+}
+
 // info: { name, trainer, sale, total, contact, count, date }
 // cards: [{ name, number, set, img, price ("$450" | ""), qty, print ({ text, tone } | null: version not set) }]
 // Returns one JPEG per page. onPage(done, of) reports progress.
 export async function makePictures(info, cards, { style = "grid", per = 20 } = {}, onPage) {
-  await document.fonts?.ready;
-  await Promise.all(["600", "700", "800"].map((w) => document.fonts?.load(`${w} 32px Archivo`).catch(() => {})));
+  await fontsReady();
   const size = style === "list" ? LIST_ROWS : per;
   const pages = Math.max(1, Math.ceil(cards.length / size));
   const out = [];

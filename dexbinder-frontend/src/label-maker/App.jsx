@@ -4,7 +4,7 @@ import { notify } from "./notify";
 import { TabBar } from "./TabBar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { BookmarkCheck, Camera, CircleHelp, Menu, Plus, Printer, Scale, Search, Settings2 } from "lucide-react";
+import { BookmarkCheck, Camera, CircleHelp, Layers, Menu, Plus, Printer, Scale, Search, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -24,6 +24,8 @@ import { allPrices, restorePrices } from "./pcprices";
 import { allCollectrFixes, restoreCollectrFixes } from "./collectr";
 import Finder from "./Finder";
 import ComparePage from "./Compare";
+import Decks from "./Decks";
+import { addToDeck, loadDecks, mergeDecks, newDeck, isBasicEnergy, same as sameInDeck, saveDecks } from "./decks";
 import { MAX as COMPARE_MAX, fromDetails, inList, loadCompare, saveCompare } from "./compare";
 import { BINDER, DEX, FilterChips, SortFilterButton, SortFilterSheet, binderFilters, dexFilters, filterCards, filterSets, rarityOf, useSortFilter } from "./SortFilter";
 import { ALL, FAV, WISH, addCard, cardFromLabel, copiesOf, labelFromCard, dexSets, loadCollection, matchCard, mergeCollection, newId as entryId, readSaved, saveCollection, sameCardAnyVersion, setVersion, setWants, setWish, settleWants, wishFor } from "./collection";
@@ -63,7 +65,7 @@ const text = (v) => (v == null ? "" : String(v));
 
 // Same storage key and shape as the old page, so saved labels carry over.
 // Only a first visit (or unreadable data) gets the samples: a list you emptied stays empty.
-const VIEWS = ["labels", "preview", "dex", "binder", "finder", "compare"];
+const VIEWS = ["labels", "preview", "dex", "binder", "finder", "compare", "decks"];
 function loadView() {
   try {
     const v = localStorage.getItem("dexView");
@@ -143,6 +145,15 @@ export default function App() {
   const [finding2, setFinding2] = useState(false); // Find card opened from My Dex or My Binder: "find" | "scan" (its Scan tab)
   const [compare, setCompare] = useState(loadCompare); // Price Compare's cards (compare.js)
   const compareRef = useRef(compare); // the latest list, so several quick adds never count from an old copy
+  const [decks, setDecksRaw] = useState(loadDecks); // Deck Builder (decks.js)
+  const decksRef = useRef(decks); // the latest decks, so several quick adds never count from an old copy
+  const setDecks = useCallback((next) => {
+    decksRef.current = typeof next === "function" ? next(decksRef.current) : next;
+    setDecksRaw(decksRef.current);
+  }, []);
+  const [deckOpen, setDeckOpen] = useState(null); // the deck open in Deck Builder
+  const [deckFind, setDeckFind] = useState(false); // Find card opened from a deck: "find" | "scan"
+  const [deckPick, setDeckPick] = useState(false); // My collection opened from a deck
   const [compareFind, setCompareFind] = useState(false); // Find card opened from Price Compare: "find" | "scan"
   // The page on screen: "labels" or "preview" (Slab Label Maker: Edit / Preview), "dex" (My Dex) or "binder" (My Binder). Kept for next time.
   const [tab, setTab] = useState(loadView);
@@ -271,6 +282,7 @@ export default function App() {
   useEffect(() => saved("labels", store("slabLabels", items.map(({ id, ...rest }) => rest))), [items]);
   useEffect(() => saved("sheet", store("slabSheet", sheet)), [sheet]);
   useEffect(() => saved("collection", saveCollection(collection)), [collection]);
+  useEffect(() => saved("decks", saveDecks(decks)), [decks]);
 
   // The app open twice (the installed app and a browser tab): a change in one shows up in the other,
   // so the one used last never writes over the other's changes
@@ -282,12 +294,13 @@ export default function App() {
       if (all || e.key === "slabLabels") setItems((prev) => { const next = loadItems(); return strip(next) === strip(prev) ? prev : next; });
       if (all || e.key === "slabSheet") setSheet((prev) => { const next = loadSheet(); return JSON.stringify(next) === JSON.stringify(prev) ? prev : next; });
       if (all || e.key === "dexCollection") setCollection((prev) => { const next = loadCollection(); return JSON.stringify(next) === JSON.stringify(prev) ? prev : next; });
+      if (all || e.key === "dexDecks") setDecks((prev) => { const next = loadDecks(); return JSON.stringify(next) === JSON.stringify(prev) ? prev : next; });
       if (all || e.key === "dexBackup") setBackupInfo(loadBackupInfo());
       if (all || e.key === TRAINER_KEY) setTrainerState(loadTrainer());
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [setCollection]);
+  }, [setCollection, setDecks]);
 
   useEffect(() => {
     if (tab === "labels" || tab === "preview") lastLabels.current = tab;
@@ -718,11 +731,66 @@ export default function App() {
     return { name: e.name, version: e.version, note: left ? `${list.length + 1} of ${COMPARE_MAX} · ${left} more can be added` : `the list is full (${COMPARE_MAX} of ${COMPARE_MAX})` };
   };
 
+  const page = tab === "dex" || tab === "binder" || tab === "finder" || tab === "compare" || tab === "decks" ? tab : "labels";
+
+  // ---- Deck Builder (decks.js)
+  const changeDeck = (id, change) => setDecks((list) => list.map((d) => (d.id === id ? change(d) : d)));
+  const openDeck = page === "decks" && decks.find((d) => d.id === deckOpen);
+  const copyDeck = (id) => {
+    const d = decksRef.current.find((x) => x.id === id);
+    if (!d) return;
+    const names = new Set(decksRef.current.map((x) => x.name.toLowerCase()));
+    let name = `${d.name.slice(0, 32)} copy`;
+    for (let n = 2; names.has(name.toLowerCase()); n++) name = `${d.name.slice(0, 32)} copy ${n}`;
+    const twin = { ...d, ...newDeck(name), energy: d.energy, small: d.small, cards: d.cards.map((c) => ({ ...c, id: entryId() })) };
+    setDecks((list) => [...list, twin]);
+    setDeckOpen(twin.id);
+    showToast({ text: `Made “${name}”`, kind: "success" });
+  };
+  const deleteDeck = (id) => {
+    const at = decksRef.current.findIndex((d) => d.id === id);
+    if (at < 0) return;
+    const gone = decksRef.current[at];
+    setDecks((list) => list.filter((d) => d.id !== id));
+    showToast({ text: `Deleted “${gone.name}”`, label: "Undo", run: () => setDecks((list) => (list.some((d) => d.id === id) ? list : [...list.slice(0, at), gone, ...list.slice(at)])) });
+  };
+  // Find card and Scan inside a deck: into the deck only, never the collection
+  const addFoundToDeck = (details, n) => {
+    const d = openDeck && decksRef.current.find((x) => x.id === openDeck.id);
+    const r = d && details.cardId && addToDeck(d, { ...cardFromLabel(details), setCount: details.setCount }, n);
+    if (!r) return { skip: "This card can't go in the deck." };
+    changeDeck(d.id, () => r.deck);
+    keepData();
+    return { name: r.entry.name, version: r.entry.version, note: `${n > 1 ? `${n} copies · ` : ""}${r.entry.qty} in the deck` };
+  };
+  // A deck's missing cards to the Wishlist. A version you have some copies of can't be wished for (a wish is for a card
+  // you don't have), and a card is on the Wishlist once
+  const wishMissing = (cards) => {
+    let next = colRef.current;
+    let added = 0;
+    for (const c of cards) {
+      if (c.have > 0 || isBasicEnergy(c) || wishFor(next, c)) continue;
+      const { qty, have, play, id, ...card } = c;
+      next = setWish(next, card, true, c.version);
+      added++;
+    }
+    if (added) {
+      colRef.current = next;
+      setCollection(next);
+      keepData();
+    }
+    showToast(
+      added
+        ? { text: `Added ${added} ${added === 1 ? "card" : "cards"} to your Wishlist`, label: "View", run: () => (setBinderOpen(WISH), setTab("binder")) }
+        : { text: "They're already on your Wishlist, or you have some copies" }
+    );
+  };
+
   // ---- Backup. Once you have a collection that changed since the last backup, the Backup button gets a red dot
   // and the Backup window says so at the top.
-  const print = useMemo(() => fingerprint({ items, collection }), [items, collection]);
+  const print = useMemo(() => fingerprint({ items, collection, decks }), [items, collection, decks]);
   const unsaved = !backupInfo || backupInfo.print !== print;
-  const remind = unsaved && (collection.cards.length > 0 || collection.binders.length > 0);
+  const remind = unsaved && (collection.cards.length > 0 || collection.binders.length > 0 || decks.length > 0);
   const backedUp = (file) => {
     const info = { at: Date.now(), print, name: file.name };
     saveBackupInfo(info);
@@ -730,7 +798,7 @@ export default function App() {
     keepData();
   };
   const restore = (backup, mode) => {
-    const before = { items, sheet, collection, info: backupInfo, trainer, prices: allPrices(), collectr: allCollectrFixes() };
+    const before = { items, sheet, collection, decks, info: backupInfo, trainer, prices: allPrices(), collectr: allCollectrFixes() };
     if (backup.pcPrices) restorePrices(backup.pcPrices, mode); // the prices noted from PriceCharting (older backups have none)
     if (backup.collectr) restoreCollectrFixes(backup.collectr, mode); // Collectr pages fixed by hand
     // The Trainer name: Replace takes the backup's. Add keeps this device's, or takes the backup's if there is none.
@@ -742,17 +810,21 @@ export default function App() {
       setOpenId(labels[0]?.id);
       if (backup.sheet) setSheet(cleanSheet(backup.sheet));
       setCollection(backup.collection);
+      if (backup.hasDecks) setDecks(backup.decks); // a backup from before decks leaves yours as they are
+      const decksNow = backup.hasDecks ? backup.decks : decks;
       // This device now holds exactly what the backup file holds, so it counts as backed up
-      const info = { at: backup.savedAt ? +backup.savedAt : Date.now(), print: fingerprint({ items: labels, collection: backup.collection }), name: "" };
+      const info = { at: backup.savedAt ? +backup.savedAt : Date.now(), print: fingerprint({ items: labels, collection: backup.collection, decks: decksNow }), name: "" };
       saveBackupInfo(info);
       setBackupInfo(info);
     } else {
       const have = new Set(items.map(({ id, ...rest }) => JSON.stringify(rest)));
       setItems([...items, ...labels.filter(({ id, ...rest }) => !have.has(JSON.stringify(rest)))]);
       setCollection(mergeCollection(collection, backup.collection));
+      setDecks(mergeDecks(decks, backup.decks));
     }
     setBinderOpen(null);
     setDexOpen(null);
+    setDeckOpen(null);
     setCardOpen(null);
     setBackupOpen(false);
     keepData();
@@ -763,6 +835,7 @@ export default function App() {
         setItems(before.items);
         setSheet(before.sheet);
         setCollection(before.collection);
+        setDecks(before.decks);
         setBackupInfo(before.info);
         saveBackupInfo(before.info);
         setTrainer(before.trainer);
@@ -863,7 +936,6 @@ export default function App() {
 
   // Pages: Labels (Edit / Preview on a phone; side by side on a computer), My Dex, My Binder.
   // A sidebar on a computer, a slide-out menu (☰) on a phone.
-  const page = tab === "dex" || tab === "binder" || tab === "finder" || tab === "compare" ? tab : "labels";
   const cardCount = collection.cards.reduce((n, c) => n + c.qty, 0);
   const bare = page === "finder" || page === "compare"; // pages with their own buttons: no bottom bar
   const go = (p) => setTab(p === "labels" ? lastLabels.current : p);
@@ -872,11 +944,12 @@ export default function App() {
     dex: ["My Dex", `${cardCount} ${cardCount === 1 ? "card" : "cards"}`],
     binder: ["My Binder", `${collection.binders.length + 1} ${collection.binders.length ? "binders" : "binder"}`],
     finder: ["Advance Finder", "Search every card"],
+    decks: ["Deck Builder", `${decks.length} ${decks.length === 1 ? "deck" : "decks"}`],
     compare: ["Price Compare", `${compare.length} of ${COMPARE_MAX} cards`],
   };
   // Which tour belongs to the screen: a page's, or (in My Dex) the inside of a set
   const setOpenNow = page === "dex" && Boolean(dexOpen) && dexSets(collection.cards).some((g) => g.key === dexOpen);
-  const tourKey = setOpenNow ? "set" : page;
+  const tourKey = setOpenNow ? "set" : page === "decks" && decks.some((d) => d.id === deckOpen) ? "deck" : page;
   // A brand-new user: the welcome tour, on the page the app opened on
   useEffect(() => {
     if (tourSeen.welcome) return;
@@ -898,7 +971,7 @@ export default function App() {
   const nav = (
     <NavList
       page={page}
-      counts={{ labels: items.length, dex: cardCount, binder: collection.binders.length + 1, compare: compare.length || "" }}
+      counts={{ labels: items.length, dex: cardCount, binder: collection.binders.length + 1, compare: compare.length || "", decks: decks.length || "" }}
       remind={remind}
       onGo={go}
       onBackup={() => setBackupOpen(true)}
@@ -955,7 +1028,30 @@ export default function App() {
             </>
           )
         ) : (
-          page === "compare" ? (
+          page === "decks" ? (
+            <Decks
+              decks={decks}
+              collection={collection}
+              open={deckOpen}
+              setOpen={(id) => (setDeckOpen(id), scrollTo({ top: 0 }))}
+              online={online}
+              onCreate={(name) => {
+                const d = newDeck(name);
+                setDecks((list) => [...list, d]);
+                keepData();
+                return d.id;
+              }}
+              onChange={changeDeck}
+              onFacts={(id, facts) => changeDeck(id, (d) => ({ ...d, cards: d.cards.map((c) => { const f = facts.get(`${c.lang}:${c.cardId}`); return f ? { ...c, ...f } : c; }) }))}
+              onCopy={copyDeck}
+              onDelete={deleteDeck}
+              onRemoved={(card, before) => showToast({ text: `Took “${card.name}” out of the deck`, label: "Undo", run: () => changeDeck(before.id, (d) => (d.cards.some((c) => sameInDeck(c, card)) ? d : { ...d, cards: before.cards.filter((c) => c.id === card.id || d.cards.some((x) => x.id === c.id)).map((c) => d.cards.find((x) => x.id === c.id) || c).concat(d.cards.filter((x) => !before.cards.some((c) => c.id === x.id))) })) })}
+              onFind={setDeckFind}
+              onPick={() => setDeckPick(true)}
+              onWish={wishMissing}
+              onDetails={openCompared}
+            />
+          ) : page === "compare" ? (
             <ComparePage
               list={compare}
               collection={collection}
@@ -1096,7 +1192,7 @@ export default function App() {
               setBackupOpen(true);
               return;
             }
-            const file = makeBackup({ items, sheet, collection, trainer });
+            const file = makeBackup({ items, sheet, collection, trainer, decks });
             saveToDevice(file);
             backedUp(file);
           }}
@@ -1117,14 +1213,14 @@ export default function App() {
 
       {backupOpen && (
         <BackupDialog
-          summary={{ labels: items.length, cards: collection.cards.reduce((n, c) => n + c.qty, 0), binders: collection.binders.length }}
+          summary={{ labels: items.length, cards: collection.cards.reduce((n, c) => n + c.qty, 0), binders: collection.binders.length, decks: decks.length }}
           info={backupInfo}
           unsaved={unsaved}
           remind={remind}
-          hasData={items.length > 0 || collection.cards.length > 0 || collection.binders.length > 0}
+          hasData={items.length > 0 || collection.cards.length > 0 || collection.binders.length > 0 || decks.length > 0}
           trainer={trainer}
           onTrainer={setTrainer}
-          makeFile={(forSending, name) => makeBackup({ items, sheet, collection, trainer: name || trainer }, forSending)}
+          makeFile={(forSending, name) => makeBackup({ items, sheet, collection, trainer: name || trainer, decks }, forSending)}
           onSaved={backedUp}
           onRestore={(backup, mode) => {
             // Restoring a big collection takes a moment: the loading screen shows first, then the work starts,
@@ -1220,7 +1316,7 @@ export default function App() {
       )}
 
       {/* Advance Finder has no bottom bar: it searches and scans in the page itself */}
-      {!bare && <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur lg:left-64">
+      {!bare && page !== "decks" && <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur lg:left-64">
         {page === "labels" ? (
           <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 p-3 lg:max-w-none lg:px-6 pb-[max(.75rem,env(safe-area-inset-bottom))]" data-tour="label-bar">
             <Button variant="secondary" className="h-12 text-base font-bold" onClick={add}>
@@ -1275,6 +1371,44 @@ export default function App() {
           onClose={() => setFinding2(false)}
           owned={ownedOf}
           collect={{ add: addFound, wish: findWish, binder: intoBinder?.name, locked: openBinder?.locked ? openBinder.name : "" }}
+        />
+      )}
+
+      {deckFind && openDeck && (
+        <FindCard
+          onResetLink={resetLink}
+          startScan={deckFind === "scan"}
+          onClose={() => setDeckFind(false)}
+          owned={ownedOf}
+          collect={{
+            add: addFoundToDeck,
+            label: "Add to deck",
+            icon: <Layers />,
+            copies: true,
+            about: `Search for a card, or scan it, and add it to “${openDeck.name}”.`,
+            sub: (details, version) => {
+              const n = openDeck.cards.find((c) => sameInDeck(c, { ...details, version }))?.qty;
+              return n ? `${n} in this deck` : "";
+            },
+          }}
+        />
+      )}
+      {deckPick && openDeck && (
+        <CollectionPicker
+          kind="deck"
+          title={`Add cards to “${openDeck.name}”`}
+          note="Tap the cards to add, then press Add. One copy each: tap a card in the deck to change it."
+          cards={collection.cards.filter((c) => c.cardId)}
+          already={(c) => (openDeck.cards.some((x) => sameInDeck(x, c)) ? "In this deck" : "")}
+          onClose={() => setDeckPick(false)}
+          onFind={() => (setDeckPick(false), setDeckFind("find"))}
+          online={online}
+          onAdd={({ cards: got }) => {
+            changeDeck(openDeck.id, (d) => got.reduce((x, c) => addToDeck(x, c)?.deck || x, d));
+            keepData();
+            setDeckPick(false);
+            showToast({ text: `Added ${got.length} ${got.length === 1 ? "card" : "cards"} to the deck`, kind: "success" });
+          }}
         />
       )}
 
@@ -1338,7 +1472,7 @@ export default function App() {
       <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)}>
         <NavList
           page={page}
-          counts={{ labels: items.length, dex: cardCount, binder: collection.binders.length + 1, compare: compare.length || "" }}
+          counts={{ labels: items.length, dex: cardCount, binder: collection.binders.length + 1, compare: compare.length || "", decks: decks.length || "" }}
           remind={remind}
           onGo={(p) => {
             go(p);

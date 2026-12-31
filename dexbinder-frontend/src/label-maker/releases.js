@@ -2,6 +2,18 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.0",
+    date: "2026-12-31",
+    title: "Deck Builder",
+    notes: ["New in the menu: Deck Builder. Make a deck, and see which of its cards you have (in color) and which you don't (gray)",
+      "Add cards with Find card, Scan or My collection. A deck never changes your collection",
+      "It counts exactly the same card and version. Basic Energy always counts, unless you turn that off in the deck's options",
+      "Search, sort and filter inside a deck. Filter by Missing to see what the rest costs and add it to your Wishlist",
+      "A small warning button says when a deck has fewer than 60 cards, more than 4 copies, or cards not in Standard. It never stops you",
+      "Share a deck as a picture, a list, a view-only link, or text for Pokémon TCG Live. You choose if it shows what you have",
+      "Decks are in your backups"],
+  },
+  {
     version: "1.13.4",
     date: "2026-12-31",
     title: "Tabs in Price Compare on a computer",

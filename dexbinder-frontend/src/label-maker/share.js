@@ -58,6 +58,22 @@ export async function shareLink(binder, cards, { prices, copies, contact, traine
   const p = notedFrom("pc");
   const k = notedFrom("cl");
   const data = { v: 1, n: binder.name, t: trainer || "", s: sale ? 1 : 0, c: binder.currency || "$", d: Date.now(), m: contact || "", q: copies ? 1 : 0, x, ...(favs.length && { f: favs }), ...(binder.wish && { w: 1 }), ...(a.length && { a }), ...(p.length && { p }), ...(k.length && { k }) };
+  return pack(data);
+}
+
+// A deck as a link (Deck Builder, V 1.14.0): g: 1; x: [[id, copies, have, name (Japanese cards)]…] in deck order, have
+// left out (null) for "All in color"; k: how many of them are Pokémon, Trainer, Energy and other
+export async function deckLink(deck, cards, { trainer, showHave }) {
+  const kinds = ["Pokemon", "Trainer", "Energy", ""];
+  const x = cards.slice(0, MAX_CARDS).map((c) => {
+    const id = `${c.lang === "ja" ? "ja:" : ""}${c.cardId}${c.version ? `|${c.version}` : ""}`;
+    if (c.lang === "ja") return [id, c.qty, showHave ? c.have : null, c.name];
+    return showHave ? [id, c.qty, c.have] : [id, c.qty];
+  });
+  const k = kinds.map((name) => cards.filter((c) => (kinds.includes(c.category) ? c.category : "") === name).length);
+  return pack({ v: 1, g: 1, n: deck.name, t: trainer || "", d: Date.now(), h: showHave ? 1 : 0, k, x });
+}
+async function pack(data) {
   const bytes = new TextEncoder().encode(JSON.stringify(data));
   const base = `${location.origin}${location.pathname}${VIEW}`;
   if (typeof CompressionStream === "function") return `${base}z${toB64(await squeeze(bytes, new CompressionStream("deflate-raw")))}`;
@@ -99,6 +115,15 @@ export async function readShare(hash = location.hash) {
     };
   }).filter((c) => c.cardId || c.name);
   const cards = read(d.x, "v");
+  if (d.g === 1) {
+    // a deck: price's place holds how many of the copies the trainer has
+    const cut = (Array.isArray(d.k) ? d.k : []).map((n) => (Number.isInteger(n) && n > 0 ? n : 0));
+    const kindAt = (i) => ["Pokemon", "Trainer", "Energy", ""].find((_, s) => i < cut.slice(0, s + 1).reduce((a, b) => a + b, 0)) || "";
+    return {
+      deck: true, name: text(d.n, 60) || "Deck", trainer: text(d.t, 20), at: Number.isFinite(d.d) && d.d > 0 ? d.d : 0, showHave: d.h === 1, copies: true, wanted: [],
+      cards: cards.map((c) => ({ ...c, category: kindAt(+c.key.slice(1)), have: Math.min(c.qty, Math.floor(c.price || 0)), price: null })),
+    };
+  }
   const wanted = Array.isArray(d.a) ? read(d.a, "a").map((c) => ({ ...c, qty: 1, price: null })) : [];
   return {
     name: text(d.n, 60) || "Binder",

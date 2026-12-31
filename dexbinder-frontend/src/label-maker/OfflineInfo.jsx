@@ -7,6 +7,7 @@ import { allowLeave } from "./back";
 
 const OFFLINE = [
   "My Binder and My Dex: your cards, copies, versions and binders",
+  "Deck Builder: your decks, adding cards from My collection, and copying a deck as text",
   "Favorites and your Wishlist: marking cards and the two binders",
   "Changing a card's version",
   "Sort and filter, including Version",
@@ -37,6 +38,7 @@ const ONLINE = [
   "Opening a card's PriceCharting page",
   "A card's Collectr page",
   "A set's All and Missing, the first time you open that set",
+  "Deck Builder: Find card and Scan, prices, and a deck as a picture",
   "Share as pictures",
   "Opening a binder someone shared with you",
   "Check for new sets",

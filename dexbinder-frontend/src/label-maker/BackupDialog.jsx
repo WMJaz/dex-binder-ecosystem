@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { canSend, readBackup, saveToDevice, when } from "./backup";
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-const describe = ({ labels, cards, binders }) => [plural(labels, "label"), plural(cards, "card"), plural(binders, "binder")].join(" · ");
+const describe = ({ labels, cards, binders, decks }) => [plural(labels, "label"), plural(cards, "card"), plural(binders, "binder"), ...(decks ? [plural(decks, "deck")] : [])].join(" · ");
 
 // The steps for using the backup on another device
 function OtherDevice({ sent }) {
@@ -94,6 +94,7 @@ export default function BackupDialog({ summary, info, unsaved, remind, hasData, 
     labels: backup.labels.length,
     cards: backup.collection.cards.reduce((n, c) => n + c.qty, 0),
     binders: backup.collection.binders.length,
+    decks: backup.decks.length,
   };
 
   const fileInput = <input ref={input} type="file" accept=".json,application/json,.txt,text/plain" className="hidden" onChange={choose} />;

@@ -183,6 +183,16 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     - Choices slide up in shadcn's Drawer (`drawer.jsx`, on vaul) through `Panel` (`Panel.jsx`), a Dialog on screens
       768 px and wider: the card's binders (chips + Edit), version, sort and filter, Advance Finder filters, currency,
       binder type (`TypePicker` in `ForSale.jsx`) and Share. `side="right"` makes a panel slide in from the right on wide screens instead (the two filter panels).
+  - Deck Builder (V 1.14.0; `Decks.jsx`, `decks.js`, `DeckShare.jsx`, `deckpics.js`, side menu › Deck Builder): decks
+    with a name and cards (each version its own entry), saved in this browser (`dexDecks`) and in backups. A deck never
+    changes the collection. Have or not is exactly that card and version (gray when you have none, "2/4" when some);
+    basic Energy always counts unless turned off for the deck, special Energy never does. Cards are added with Find
+    card and Scan (`collect.copies`: a counter beside Add to deck) and My collection. Order: Pokémon lines, Trainers by
+    kind, Energy; what that needs (stage, kind, legality: `play`) comes from TCGdex and stays with the deck. An older
+    Trainer print counts as Standard when any print of that name is. Warnings (under 60 unless turned off, over 4, ACE
+    SPEC, Radiant, not in Standard) are behind a small button and never stop anything. Share: a picture, a list, text
+    for Pokémon TCG Live (`liveText`: promos as PR-SV…, basic Energy as `Basic {R} Energy SVE 2`, no Japanese cards), or a
+    view-only link (`deckLink` in share.js, `g: 1`). "All in color" puts nothing about what you own in the link.
   - Price Compare (`Compare.jsx`, `compare.js`, side menu › Price Compare): a list of up to 5 cards, saved in this
     browser (not in backups), filled like the Slab Label Maker: Find card or Scan (Add to Compare) or ticked from My
     collection (an empty list has a "click here to add" link to Find card; a bar fixed at the bottom: Compare on top, then Find card and icon buttons for Scan and My collection, which hide when the list is full). Each entry is one version, so the same card can be in twice. Compare ranks them by price on a phone

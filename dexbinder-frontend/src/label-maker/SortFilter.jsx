@@ -15,13 +15,13 @@ export const TYPES = [
   ["Psychic", "#9b59b6", "#fff"], ["Fighting", "#b5651d", "#fff"], ["Darkness", "#3b4252", "#fff"], ["Metal", "#7f8c8d", "#fff"],
   ["Dragon", "#a8860b", "#fff"], ["Fairy", "#e0609a", "#fff"], ["Colorless", "#c9ccd1", "#2a2a2a"],
 ];
-const CATEGORIES = [["Pokemon", "Pokémon"], ["Trainer", "Trainer"], ["Energy", "Energy"]];
+export const CATEGORIES = [["Pokemon", "Pokémon"], ["Trainer", "Trainer"], ["Energy", "Energy"]];
 const LANGS = [["en", "English"], ["ja", "Japanese"]];
 export const BINDER_SORTS = [["new", "Recently added"], ["old", "Oldest added"], ["name", "Name A–Z"], ["set", "Set"], ["rarity", "Rarity"]];
 export const DEX_SORTS = [["newest", "Newest set"], ["complete", "Most complete"], ["name", "Name A–Z"], ["recent", "Recently added to"]];
 const PROGRESS = [["progress", "In progress"], ["done", "Completed"]];
 // Version groups (versions.js badge tones): any of them
-const VERSIONS = [["plain", "Normal"], ["holo", "Holo"], ["reverse", "Reverse holo"], ["stamp", "Stamped & others"], ["prize", "Prize Pack"], ["unset", "Version not set"]];
+export const VERSIONS = [["plain", "Normal"], ["holo", "Holo"], ["reverse", "Reverse holo"], ["stamp", "Stamped & others"], ["prize", "Prize Pack"], ["unset", "Version not set"]];
 
 export const BINDER = { sort: "new", lang: "", cat: "", types: [], rarity: "", dupes: false, versions: [] };
 export const DEX = { sort: "newest", lang: "", progress: "" };
@@ -142,9 +142,10 @@ export function SortFilterButton({ count, onClick }) {
 }
 
 // The filters that are on, each with an × to take it off
-export function FilterChips({ page, f, onChange }) {
+// given: ready chips [name, what taking it off changes] (Deck Builder)
+export function FilterChips({ page, f, onChange, given }) {
   const chips =
-    page === "dex"
+    given || (page === "dex"
       ? [f.lang && [label(LANGS, f.lang), { lang: "" }], f.progress && [label(PROGRESS, f.progress), { progress: "" }]]
       : [
           f.lang && [label(LANGS, f.lang), { lang: "" }],
@@ -153,7 +154,7 @@ export function FilterChips({ page, f, onChange }) {
           f.rarity && [f.rarity, { rarity: "" }],
           f.dupes && ["2+ copies", { dupes: false }],
           ...(f.versions || []).map((v) => [label(VERSIONS, v), { versions: f.versions.filter((x) => x !== v) }]),
-        ];
+        ]);
   const on = chips.filter(Boolean);
   if (!on.length) return null;
   return (
@@ -173,7 +174,7 @@ export function FilterChips({ page, f, onChange }) {
   );
 }
 
-function Group({ title, children }) {
+export function Group({ title, children }) {
   return (
     <fieldset className="space-y-2">
       <legend className="mb-2 text-xs font-extrabold tracking-wide text-muted-foreground">{title}</legend>
@@ -182,7 +183,7 @@ function Group({ title, children }) {
   );
 }
 // One choice of a list: tapping the chosen one again sets it back to "All" (empty)
-const one = (list, value, set, allName) => [
+export const one = (list, value, set, allName) => [
   allName && <Chip key="" on={!value} onClick={() => set("")}>{allName}</Chip>,
   ...list.map(([k, name]) => (
     <Chip key={k} on={value === k} onClick={() => set(value === k && allName ? "" : k)}>{name}</Chip>

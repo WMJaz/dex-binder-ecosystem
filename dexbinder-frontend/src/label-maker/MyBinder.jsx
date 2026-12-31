@@ -18,7 +18,7 @@ const copiesOf = (cards) => cards.reduce((n, c) => n + c.qty, 0);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // Up to four card pictures as the binder's cover
-function Cover({ cards }) {
+export function Cover({ cards }) {
   const shown = cards.slice(0, 4);
   if (!shown.length) {
     return (

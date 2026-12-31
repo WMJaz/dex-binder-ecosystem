@@ -22,7 +22,7 @@ function rescue() {
     }
   };
   const labels = read("slabLabels");
-  const data = { app: "dex-binder", version: 1, savedAt: new Date().toISOString(), trainer: loadTrainer(), labels: Array.isArray(labels) ? labels : [], sheet: read("slabSheet"), collection: read("dexCollection") || { cards: [], binders: [] } };
+  const data = { app: "dex-binder", version: 1, savedAt: new Date().toISOString(), trainer: loadTrainer(), labels: Array.isArray(labels) ? labels : [], sheet: read("slabSheet"), collection: read("dexCollection") || { cards: [], binders: [] }, decks: read("dexDecks") || [] };
   const d = new Date();
   const pad = (n) => String(n).padStart(2, "0");
   saveToDevice(new File([JSON.stringify(data, null, 1)], `dex-binder-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`, { type: "application/json" }));

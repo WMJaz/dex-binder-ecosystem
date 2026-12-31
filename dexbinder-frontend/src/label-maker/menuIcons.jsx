@@ -75,6 +75,15 @@ export const CompareMenuIcon = ({ className }) => (
     <path d="M138 95h56a28 16 0 0 1-56 0Z" fill="#E24B4A" />
   </Svg>
 );
+// Deck Builder: a deck, three cards fanned out over the binder
+export const DeckMenuIcon = ({ className }) => (
+  <Svg className={className}>
+    <Logo transform="translate(4 28) scale(0.8)" />
+    <MiniCard big blue transform="translate(74 84) rotate(-16)" />
+    <MiniCard big transform="translate(106 74)" />
+    <MiniCard big blue transform="translate(146 72) rotate(16)" />
+  </Svg>
+);
 export const SlabMenuIcon = ({ className }) => (
   <Svg className={className}>
     <rect x="42" y="4" width="116" height="192" rx="14" fill="#E6F1FB" stroke="#878787" strokeWidth="5" />
