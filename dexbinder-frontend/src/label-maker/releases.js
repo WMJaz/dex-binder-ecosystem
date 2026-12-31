@@ -2,6 +2,14 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.2",
+    date: "2027-01-01",
+    title: "A deck's card window",
+    notes: ["A deck's card window now looks like the one in Price Compare: the picture on top, with View details beside it",
+      "The counter and the button to take the card out are in one row below",
+      "A shorter message when a deck has 4 of a card"],
+  },
+  {
     version: "1.14.1",
     date: "2027-01-01",
     title: "Deck Builder polish",
