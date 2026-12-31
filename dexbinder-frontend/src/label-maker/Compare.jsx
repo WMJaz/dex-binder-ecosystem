@@ -452,9 +452,8 @@ function CompareView({ list, online, wide, visible = true, onBack, onDetails, on
 
   const note = (
     <p className="text-xs text-muted-foreground">
-      Prices in {money.code ? `${money.to}` : "US dollars"}
-      {money.kept && rateDay(money.kept) ? ` · rates of ${rateDay(money.kept)}` : ""}.{" "}
-      {money.code ? "TCGplayer's dollars and Cardmarket's euros are converted." : "Cardmarket's euros are converted. Pick your currency in Settings."} TCGplayer market price and Cardmarket trend, from TCGdex.
+      Prices in {money.code ? money.to : "US dollars"}.{money.kept && rateDay(money.kept) ? ` Rate as of ${rateDay(money.kept)}.` : ""}
+      {!money.code && " Change the currency in Settings."} From TCGplayer and Cardmarket, by TCGdex.
     </p>
   );
 

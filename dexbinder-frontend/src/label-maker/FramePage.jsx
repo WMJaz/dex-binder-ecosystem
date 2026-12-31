@@ -50,7 +50,7 @@ function DollarStrip() {
     return (
       <div className={`flex shrink-0 items-center gap-1.5 px-3 py-1 text-xs font-semibold ${tone}`}>
         <Info className="size-3.5 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 flex-1">Prices in US dollars · {usd}</span>
+        <span className="min-w-0 flex-1">In US dollars · {usd}</span>
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -64,7 +64,7 @@ function DollarStrip() {
     <div className={`shrink-0 space-y-2 px-3 py-2 text-xs font-semibold ${tone}`} role="group" aria-label="Convert a price from the page">
       <div className="flex items-center gap-1.5">
         <Info className="size-3.5 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 flex-1">Prices in US dollars · {usd}</span>
+        <span className="min-w-0 flex-1">In US dollars · {usd}</span>
         <button type="button" aria-label="Close the converter" onClick={() => (setOpen(false), setTyped(""))} className="-mr-1 flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-amber-100 dark:hover:bg-amber-900">
           <X className="size-4" />
         </button>
@@ -79,7 +79,7 @@ function DollarStrip() {
             autoComplete="off"
             enterKeyHint="done"
             value={typed}
-            onChange={(e) => setTyped(e.target.value)}
+            onChange={(e) => setTyped(e.target.value.replace(/[$\s]/g, ""))}
             placeholder="208.16"
             className="h-10 w-full rounded-md border bg-background pr-2 pl-6 text-base font-semibold text-foreground tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
@@ -89,7 +89,7 @@ function DollarStrip() {
           {result !== null ? formatMoney(result, code) : "—"}
         </output>
       </div>
-      <p className="text-[11px] font-medium">Type a price from the page. Rates of {rateDay(kept) || "your last time online"}, kept for offline.</p>
+      <p className="text-[11px] font-medium">Type the price you see below.{rateDay(kept) && ` Rate as of ${rateDay(kept)}.`}</p>
     </div>
   );
 }

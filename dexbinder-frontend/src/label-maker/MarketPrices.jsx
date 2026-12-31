@@ -6,7 +6,7 @@ import { TabLoading } from "./LoadingScreen";
 import { rarityName } from "./cards";
 import { getCard, useCard } from "./cardstore";
 import { variantKey, variantOf, versionName, versionType, versionsOf } from "./versions";
-import { formatMoney, rateDay, SITE_UNIT, useCurrency } from "./rates";
+import { formatMoney, rateDay, useCurrency } from "./rates";
 
 // TCGplayer and Cardmarket prices of a card, drawn by the app.
 // Neither site lets other apps show its pages inside them (they send "frame-ancestors 'self'" / "X-Frame-Options:
@@ -330,8 +330,7 @@ export function MarketPrices({ site, card, online = true }) {
         {body}
         {data && cur.rate(data.unit) && (
           <p className="text-xs text-muted-foreground">
-            Converted at {cur.rate(data.unit)}
-            {rateDay(cur.kept) && ` (rates of ${rateDay(cur.kept)})`}. {s.name} sells in {SITE_UNIT[data.unit] || data.unit}.
+            {cur.rate(data.unit)}.{rateDay(cur.kept) && ` Rate as of ${rateDay(cur.kept)}.`}
           </p>
         )}
         {data?.updated && <p className="text-xs text-muted-foreground">Updated {day(data.updated)} · from TCGdex</p>}

@@ -2,6 +2,14 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.13.1",
+    date: "2026-12-31",
+    title: "Shorter conversion notes",
+    notes: ["The notes about converted prices are short now, like: Type the price you see below. Rate as of Dec 31",
+      "Changed on PriceCharting and Collectr pages, TCGplayer and Cardmarket prices, Price Compare and the Currency window",
+      "Typing or pasting a price with a dollar sign in Convert no longer shows two dollar signs"],
+  },
+  {
     version: "1.13.0",
     date: "2026-12-31",
     title: "Settings and price pages",

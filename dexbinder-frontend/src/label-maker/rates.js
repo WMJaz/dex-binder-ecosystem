@@ -22,7 +22,6 @@ export const CURRENCIES = [
   { code: "MXN", name: "Mexican peso" },
 ];
 const CODES = CURRENCIES.map((c) => c.code);
-export const SITE_UNIT = { USD: "US dollars", EUR: "euros" };
 
 const PICK = "dexCurrency";
 const KEPT = "dexRates"; // { date: "2026-12-23", at: when asked, source, rates: { USD: 1, EUR: 0.93, PHP: 64.2, … } }

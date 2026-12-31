@@ -47,7 +47,7 @@ export function CurrencyPicker({ online, onClose }) {
   );
   const day = rateDay(cur.kept);
   let status;
-  if (cur.kept) status = `Rates from ${day || "earlier"} · ${cur.kept.source || "Frankfurter"}. Kept on this device, so converting works offline too.`;
+  if (cur.kept) status = `${day ? `Rate as of ${day}` : "Rate"} from ${cur.kept.source || "Frankfurter"}. Works offline too.`;
   else if (cur.asking) status = "Getting today's rates…";
   else if (!online) status = "Converting needs internet once, to get the rates.";
   else if (cur.failed) status = "The rates couldn't load.";
@@ -56,7 +56,7 @@ export function CurrencyPicker({ online, onClose }) {
     <Panel
       onClose={onClose}
       title="Show prices in"
-      description="TCGplayer and Cardmarket prices are converted, with the shop's own price small under it. Prices you type in For Sale binders are never converted."
+      description="Converts TCGplayer and Cardmarket prices. Prices you type in For Sale binders stay the same."
       data="currency"
       bodyClassName="space-y-3"
       footer={
@@ -85,7 +85,7 @@ export function CurrencyPicker({ online, onClose }) {
             )}
           </p>
         )}
-        <p className="text-xs text-muted-foreground">Rates are a guide (the mid-market rate): banks, wallets and cards charge their own.</p>
+        <p className="text-xs text-muted-foreground">A guide only: banks and cards use their own rates.</p>
     </Panel>
   );
 }
