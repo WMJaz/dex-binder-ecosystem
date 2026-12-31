@@ -2,6 +2,15 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.1",
+    date: "2027-01-01",
+    title: "Deck Builder polish",
+    notes: ["A deck takes at most 4 of a card, all its versions and art together. Basic Energy has no limit",
+      "In a deck's card window, it says how many you have in your collection",
+      "Taking a card out has its own button beside the counter. Tap it to be asked, or hold it to take the card out right away",
+      "View details is now under the version's price, like in Price Compare"],
+  },
+  {
     version: "1.14.0",
     date: "2026-12-31",
     title: "Deck Builder",

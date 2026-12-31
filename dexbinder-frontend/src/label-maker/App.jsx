@@ -25,7 +25,7 @@ import { allCollectrFixes, restoreCollectrFixes } from "./collectr";
 import Finder from "./Finder";
 import ComparePage from "./Compare";
 import Decks from "./Decks";
-import { addToDeck, loadDecks, mergeDecks, newDeck, isBasicEnergy, same as sameInDeck, saveDecks } from "./decks";
+import { addToDeck, loadDecks, mergeDecks, newDeck, isBasicEnergy, roomFor, same as sameInDeck, sameName, saveDecks, LIMIT, total as deckTotal } from "./decks";
 import { MAX as COMPARE_MAX, fromDetails, inList, loadCompare, saveCompare } from "./compare";
 import { BINDER, DEX, FilterChips, SortFilterButton, SortFilterSheet, binderFilters, dexFilters, filterCards, filterSets, rarityOf, useSortFilter } from "./SortFilter";
 import { ALL, FAV, WISH, addCard, cardFromLabel, copiesOf, labelFromCard, dexSets, loadCollection, matchCard, mergeCollection, newId as entryId, readSaved, saveCollection, sameCardAnyVersion, setVersion, setWants, setWish, settleWants, wishFor } from "./collection";
@@ -757,11 +757,12 @@ export default function App() {
   // Find card and Scan inside a deck: into the deck only, never the collection
   const addFoundToDeck = (details, n) => {
     const d = openDeck && decksRef.current.find((x) => x.id === openDeck.id);
+    if (d && details.cardId && roomFor(d, cardFromLabel(details)) < 1) return { skip: `“${openDeck.name}” already has ${sameName(d, details)} ${details.name}. The limit is ${LIMIT}.` };
     const r = d && details.cardId && addToDeck(d, { ...cardFromLabel(details), setCount: details.setCount }, n);
     if (!r) return { skip: "This card can't go in the deck." };
     changeDeck(d.id, () => r.deck);
     keepData();
-    return { name: r.entry.name, version: r.entry.version, note: `${n > 1 ? `${n} copies · ` : ""}${r.entry.qty} in the deck` };
+    return { name: r.entry.name, version: r.entry.version, note: `${r.added > 1 ? `${r.added} copies · ` : ""}${sameName(r.deck, r.entry)} in the deck` };
   };
   // A deck's missing cards to the Wishlist. A version you have some copies of can't be wished for (a wish is for a card
   // you don't have), and a card is on the Wishlist once
@@ -1386,8 +1387,9 @@ export default function App() {
             icon: <Layers />,
             copies: true,
             about: `Search for a card, or scan it, and add it to “${openDeck.name}”.`,
-            sub: (details, version) => {
-              const n = openDeck.cards.find((c) => sameInDeck(c, { ...details, version }))?.qty;
+            room: (details) => roomFor(openDeck, details),
+            sub: (details) => {
+              const n = sameName(openDeck, details);
               return n ? `${n} in this deck` : "";
             },
           }}
@@ -1397,17 +1399,21 @@ export default function App() {
         <CollectionPicker
           kind="deck"
           title={`Add cards to “${openDeck.name}”`}
-          note="Tap the cards to add, then press Add. One copy each: tap a card in the deck to change it."
+          note="Tap the cards to add, then press Add. One copy each, up to 4 of a card. Tap a card in the deck to change it."
           cards={collection.cards.filter((c) => c.cardId)}
-          already={(c) => (openDeck.cards.some((x) => sameInDeck(x, c)) ? "In this deck" : "")}
+          already={(c) => (openDeck.cards.some((x) => sameInDeck(x, c)) ? "In this deck" : roomFor(openDeck, c) < 1 ? `${LIMIT} in this deck` : "")}
           onClose={() => setDeckPick(false)}
           onFind={() => (setDeckPick(false), setDeckFind("find"))}
           online={online}
           onAdd={({ cards: got }) => {
-            changeDeck(openDeck.id, (d) => got.reduce((x, c) => addToDeck(x, c)?.deck || x, d));
+            const before = decksRef.current.find((d) => d.id === openDeck.id) || openDeck;
+            const after = got.reduce((x, c) => addToDeck(x, c)?.deck || x, before);
+            changeDeck(before.id, () => after);
             keepData();
             setDeckPick(false);
-            showToast({ text: `Added ${got.length} ${got.length === 1 ? "card" : "cards"} to the deck`, kind: "success" });
+            const n = deckTotal(after) - deckTotal(before);
+            const out = got.length - n;
+            showToast({ text: `Added ${n} ${n === 1 ? "card" : "cards"} to the deck${out ? `. ${out} left out: the limit is ${LIMIT} of a card` : ""}`, kind: "success" });
           }}
         />
       )}

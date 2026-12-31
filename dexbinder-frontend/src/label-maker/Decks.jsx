@@ -2,7 +2,7 @@
 // color, cards you don't greyed (decks.js: exactly that card and version). Adding or taking out cards never changes
 // the collection. Rules only warn, in a small button that opens.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookmarkCheck, Camera, ChevronDown, ChevronLeft, Copy, EllipsisVertical, Heart, Minus, Plus, Search, Share2, Trash2, TriangleAlert } from "lucide-react";
+import { BookmarkCheck, Camera, ChevronDown, ChevronLeft, Copy, EllipsisVertical, Heart, Info, Minus, Plus, Search, Share2, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -20,7 +20,7 @@ import { VersionBadge, VersionChips } from "./VersionPicker";
 import { ShareDeck } from "./DeckShare";
 import { getCard, useCard } from "./cardstore";
 import { copiesOf, matchCard } from "./collection";
-import { DECK_FILTER, DECK_SORTS, HAVE, SECTIONS, SIZE, deckFilters, deckOrder, energyType, isBasicEnergy, ownedIndex, pickDeckCards, playOf, sectionOf, setCopies, setDeckVersion, total, warnings, withHave } from "./decks";
+import { DECK_FILTER, DECK_SORTS, HAVE, LIMIT, SECTIONS, SIZE, deckFilters, deckOrder, energyType, isBasicEnergy, ownedIndex, pickDeckCards, playOf, roomFor, sectionOf, setCopies, setDeckVersion, total, warnings, withHave } from "./decks";
 import { DeckMenuIcon } from "./menuIcons";
 import { shopPrices } from "./MarketPrices";
 import { formatMoney, useCurrency } from "./rates";
@@ -84,14 +84,16 @@ export function DeckSections({ cards, count = (c) => c.qty, children: draw }) {
   });
 }
 
-export function Stepper({ value, onChange, label = "Copies" }) {
+// − 4 +, never under 1: taking the card out has its own button
+function Stepper({ value, max, onChange, label = "Copies" }) {
+  const side = "h-full w-11 text-primary disabled:opacity-35";
   return (
     <div className="inline-flex h-11 items-center rounded-md border bg-card" role="group" aria-label={label}>
-      <button type="button" className="h-full w-11 text-primary" aria-label="One less" onClick={() => onChange(value - 1)}>
-        {value > 1 ? <Minus className="mx-auto size-4" /> : <Trash2 className="mx-auto size-4" />}
+      <button type="button" className={side} aria-label="One less" disabled={value < 2} onClick={() => onChange(value - 1)}>
+        <Minus className="mx-auto size-4" />
       </button>
       <b className="min-w-7 text-center tabular-nums" aria-live="polite">{value}</b>
-      <button type="button" className="h-full w-11 text-primary disabled:opacity-35" aria-label="One more" disabled={value >= 99} onClick={() => onChange(value + 1)}>
+      <button type="button" className={side} aria-label="One more" disabled={value >= max} onClick={() => onChange(value + 1)}>
         <Plus className="mx-auto size-4" />
       </button>
     </div>
@@ -178,6 +180,8 @@ function DeckCardPanel({ card, deck, collection, others, online, onQty, onVersio
   const { entries } = copiesOf(collection, card);
   const exact = entries.filter((e) => (e.version || "") === (card.version || "")).reduce((n, e) => n + e.qty, 0);
   const rest = entries.filter((e) => (e.version || "") !== (card.version || ""));
+  const room = roomFor(deck, card);
+  const [asking, setAsking] = useState(false);
   return (
     <Panel
       onClose={onClose}
@@ -186,12 +190,6 @@ function DeckCardPanel({ card, deck, collection, others, online, onQty, onVersio
       data="deck-card"
       close
       bodyClassName="space-y-4"
-      footer={
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="secondary" className="h-11 font-bold" onClick={onDetails}>Details and prices</Button>
-          <Button className="h-11 font-bold" onClick={onClose}>Done</Button>
-        </div>
-      }
     >
       <div className="flex gap-4">
         <span className="relative block aspect-[63/88] w-28 shrink-0 self-start overflow-hidden rounded-md border bg-muted">
@@ -199,19 +197,31 @@ function DeckCardPanel({ card, deck, collection, others, online, onQty, onVersio
         </span>
         <div className="min-w-0 flex-1 space-y-2">
           <p className="font-bold" data-deck-have>
-            {energy ? "Basic Energy: always counted" : exact ? `You have ${exact}` : "You don't have this one"}
+            {energy ? "Basic Energy: always counted" : exact ? `You have ${exact} in your collection` : "Not in your collection"}
           </p>
           {rest.length > 0 && !energy && (
             <p className="text-sm text-muted-foreground">
-              You have {rest.map((e) => `${e.qty} ${e.version ? versionName(e.version) : "with no version set"}`).join(", ")}. Only the same version counts.
+              You have {rest.map((e) => `${e.qty} ${e.version ? versionName(e.version) : "with no version set"}`).join(", ")} in your collection. Only the same version counts.
             </p>
           )}
           <p className="text-xs font-bold text-muted-foreground">In this deck</p>
-          <Stepper value={card.qty} onChange={onQty} />
+          <div className="flex items-center gap-3">
+            <Stepper value={card.qty} max={Math.min(99, card.qty + room)} onChange={onQty} />
+            <HoldButton variant="outline" size="icon" className="size-11 shrink-0 text-destructive" aria-label={`Take ${card.name} out of the deck`} title="Take out of the deck" onTap={() => setAsking(true)} onHold={() => onQty(0)}>
+              <Trash2 />
+            </HoldButton>
+          </div>
+          {room < 1 && <p className="text-xs text-muted-foreground" data-deck-limit>The limit is {LIMIT} {card.name} in a deck, all versions together.</p>}
           {others.length > 0 && <p className="text-sm text-muted-foreground">Also in {others.join(", ")}</p>}
         </div>
       </div>
       {raw && <VersionChips card={raw} name={card.name} value={card.version} onChange={onVersion} />}
+      <Button variant="secondary" size="sm" className="h-9 font-bold" onClick={onDetails}><Info /> View details</Button>
+      {asking && (
+        <ConfirmDialog holdTip title={`Take “${card.name}” out of the deck?`} action="Take out" onClose={() => setAsking(false)} onConfirm={() => (setAsking(false), onQty(0))}>
+          {card.qty > 1 ? `All ${card.qty} copies go. ` : ""}Your collection stays as it is.
+        </ConfirmDialog>
+      )}
     </Panel>
   );
 }

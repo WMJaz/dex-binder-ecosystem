@@ -65,13 +65,23 @@ export const same = (a, b) => a.cardId === b.cardId && a.lang === b.lang && (a.v
 export const total = (deck) => deck.cards.reduce((n, c) => n + c.qty, 0);
 const touched = (deck, cards) => ({ ...deck, cards, changed: Date.now() });
 
-// Adds copies of a card (the same card and version adds up). Returns { deck, entry }, or null when the deck is full of different cards
+// At most 4 of a card in a deck (V 1.14.1): by name, so its versions, art and sets count together. Basic Energy: no limit.
+// A deck that already has more (made before, or from a backup) keeps them, and only the warning says so.
+export const LIMIT = 4;
+const nameOf = (c) => String(c.name || "").replace(/’/g, "'").toLowerCase().trim();
+export const sameName = (deck, card) => deck.cards.filter((c) => nameOf(c) === nameOf(card)).reduce((n, c) => n + c.qty, 0);
+export const roomFor = (deck, card) => (isBasicEnergy(card) || deck.cards.some((c) => nameOf(c) === nameOf(card) && isBasicEnergy(c)) ? 99 : Math.max(0, LIMIT - sameName(deck, card)));
+
+// Adds copies of a card (the same card and version adds up), as many as the limit leaves room for.
+// Returns { deck, entry, added }, or null when nothing can go in
 export function addToDeck(deck, card, n = 1) {
-  const c = cleanDeckCard({ ...card, id: "", qty: n });
+  const added = Math.min(n, roomFor(deck, card));
+  if (added < 1) return null;
+  const c = cleanDeckCard({ ...card, id: "", qty: added });
   const twin = deck.cards.find((x) => same(x, c));
   if (!twin && deck.cards.length >= MAX_CARDS) return null;
   const entry = twin ? { ...twin, qty: copies(twin.qty + c.qty), img: twin.img || c.img } : c;
-  return { deck: touched(deck, twin ? deck.cards.map((x) => (x.id === twin.id ? entry : x)) : [...deck.cards, entry]), entry };
+  return { deck: touched(deck, twin ? deck.cards.map((x) => (x.id === twin.id ? entry : x)) : [...deck.cards, entry]), entry, added };
 }
 // 0 takes the card out
 export const setCopies = (deck, id, qty) => touched(deck, qty < 1 ? deck.cards.filter((c) => c.id !== id) : deck.cards.map((c) => (c.id === id ? { ...c, qty: copies(qty) } : c)));
@@ -88,7 +98,7 @@ export function setDeckVersion(deck, id, version) {
 // ---- What a card is
 const ENERGY = { Grass: "G", Fire: "R", Water: "W", Lightning: "L", Psychic: "P", Fighting: "F", Darkness: "D", Metal: "M", Fairy: "Y" };
 export const energyType = (c) => (/^(?:Basic )?(\w+) Energy$/.exec(c.name) || [])[1] || "";
-export const isBasicEnergy = (c) => c.category === "Energy" && (c.play?.kind ? c.play.kind !== "Special" : Boolean(ENERGY[energyType(c)]));
+export const isBasicEnergy = (c) => c.category === "Energy" && (c.play?.kind ? c.play.kind !== "Special" : Boolean(ENERGY[energyType(c)]) || /^基本.+エネルギー$/.test(c.name));
 export const isAceSpec = (c) => /ace spec/i.test(c.rarityName || "");
 const isRadiant = (c) => /^radiant /i.test(c.name) && c.category === "Pokemon";
 export const SECTIONS = [["Pokemon", "Pokémon"], ["Trainer", "Trainer"], ["Energy", "Energy"], ["", "Other"]];
@@ -159,7 +169,7 @@ export function warnings(deck) {
   if (n > SIZE) out.push(`${n} cards. A standard deck has ${SIZE}.`);
   const names = new Map();
   for (const c of deck.cards) if (!isBasicEnergy(c)) names.set(c.name, (names.get(c.name) || 0) + c.qty);
-  for (const [name, q] of names) if (q > 4) out.push(`${q} ${name}. The limit is 4.`);
+  for (const [name, q] of names) if (q > LIMIT) out.push(`${q} ${name}. The limit is ${LIMIT}.`);
   const count = (is) => deck.cards.filter(is).reduce((s, c) => s + c.qty, 0);
   if (count(isAceSpec) > 1) out.push(`${count(isAceSpec)} ACE SPEC cards. The limit is 1.`);
   if (count(isRadiant) > 1) out.push(`${count(isRadiant)} Radiant Pokémon. The limit is 1.`);

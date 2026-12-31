@@ -117,6 +117,7 @@ function CardPicture({ src }) {
 //   wish (optional): the Wishlist button beside it. { state(details, version) -> { state: "own" | "on" | "off",
 //   version }, toggle(details, version) -> what to say }
 //   copies (optional, Deck Builder): true: a − 1 + beside the button, add gets { copies }
+//   room(details, version) (optional): how many more can be added; 0 turns the button off, with full as the reason
 //   sub(details, version) (optional): a small line on the button ("2 in this deck")
 // startScan: open on the Scan tab (the camera button next to Find card in My Binder and My Dex)
 // onResetLink(cardId, version, url): "Use default page" in Wrong card? Fix it (App: forgets the fix, your copies follow)
@@ -398,6 +399,10 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
 
   // a new address starts loading from the beginning, so the loading screen shows again
 
+  // copies to add: never more than there's room for (a deck's 4 of a card)
+  const room = collect?.room && pick ? collect.room({ ...cardDetails(pick, typedName), version }, version) : 99;
+  const copies = Math.max(1, Math.min(howMany, room));
+  const full = collect?.full || (room < 1 ? "The limit is 4 of a card" : "");
   const use = () => {
     const link = { url: pickUrl };
     if (!pick) return setMessage("Pick a card first.");
@@ -405,7 +410,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
     const details = pick ? { ...cardDetails(pick, typedName), version } : { img: "" };
     if (!collect) return onUse({ ...details, link: link.url || "" });
     // My Collection: add it, say so, and get ready for the next card
-    const entry = collect.add({ ...details, link: link.url || "" }, howMany);
+    const entry = collect.add({ ...details, link: link.url || "" }, copies);
     if (!entry) return;
     if (entry.skip) return setMessage(entry.skip); // not added (already there): say why, on this screen
     const done = { name: entry.name, qty: entry.qty, version: versionName(entry.version), note: entry.note };
@@ -543,20 +548,20 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   // Phone, a card open (V 1.12.7): the same buttons; folded, one row with Add wide and the Wishlist as a heart
   const wishTone = wishNow.state === "on" && "border-[#ed93b1] bg-[#fbeaf0] text-[#72243e] hover:bg-[#f4c0d1] hover:text-[#72243e] dark:border-[#ed93b1] dark:bg-[#72243e]/40 dark:text-[#f4c0d1] dark:hover:bg-[#72243e]/60 dark:hover:text-[#f4c0d1]";
   const subNote = collect?.sub && details ? collect.sub(details, version) : "";
-  const subLines = collect ? [collect.full, subNote, collect.binder && `+ ${collect.binder}`, collect.locked && `“${collect.locked}” is locked: not added there`].filter(Boolean) : [];
+  const subLines = collect ? [full, subNote, collect.binder && `+ ${collect.binder}`, collect.locked && `“${collect.locked}” is locked: not added there`].filter(Boolean) : [];
   const addTo = action.startsWith("Add to ") ? action.slice(3) : ""; // folded: "Add", the rest shrinks away
   const stepper = collect?.copies && ((words) => (
     <div className="flex size-full min-h-11 items-center justify-between rounded-md border bg-card" role="group" aria-label="Copies to add" data-find-copies>
-      <button type="button" className="h-full w-11 text-primary disabled:opacity-35" aria-label="One less" disabled={howMany < 2} onClick={() => setHowMany(howMany - 1)}><Minus className="mx-auto size-4" /></button>
-      <b className="min-w-5 text-center tabular-nums" aria-live="polite">{howMany}{words && <span className="font-semibold"> {howMany === 1 ? "copy" : "copies"}</span>}</b>
-      <button type="button" className="h-full w-11 text-primary disabled:opacity-35" aria-label="One more" disabled={howMany >= 60} onClick={() => setHowMany(howMany + 1)}><Plus className="mx-auto size-4" /></button>
+      <button type="button" className="h-full w-11 text-primary disabled:opacity-35" aria-label="One less" disabled={copies < 2} onClick={() => setHowMany(copies - 1)}><Minus className="mx-auto size-4" /></button>
+      <b className="min-w-5 text-center tabular-nums" aria-live="polite">{copies}{words && <span className="font-semibold"> {copies === 1 ? "copy" : "copies"}</span>}</b>
+      <button type="button" className="h-full w-11 text-primary disabled:opacity-35" aria-label="One more" disabled={copies >= Math.min(room, 60)} onClick={() => setHowMany(copies + 1)}><Plus className="mx-auto size-4" /></button>
     </div>
   ));
   const barItems = !collect
     ? [{ key: "use", h: 44, el: () => <Button className="size-full font-bold" disabled={!pick} onClick={use}>{action}</Button> }]
     : [
         { key: "add", h: subLines.length ? 32 + 16 * subLines.length : 44, fh: subLines.length ? 32 + 16 * subLines.length : 44, el: (f) => (
-          <Button className="size-full flex-col gap-0 py-1.5 font-bold" disabled={!pick || Boolean(collect.full)} onClick={use}>
+          <Button className="size-full flex-col gap-0 py-1.5 font-bold" disabled={!pick || Boolean(full)} onClick={use}>
             <span className="flex items-center gap-2">
               {collect.icon || <BookmarkPlus />}
               <span>{addTo ? <>Add<Shrink folded={f}>&nbsp;{addTo.slice(1)}</Shrink></> : action}</span>
@@ -958,9 +963,9 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             {collect ? (
               <>
                 {stepper && <div className="h-11 shrink-0 sm:w-32">{stepper(false)}</div>}
-                <Button className="h-auto min-h-11 shrink-0 flex-col gap-0 py-1.5 font-bold" disabled={!pick || Boolean(collect.full)} onClick={use}>
+                <Button className="h-auto min-h-11 shrink-0 flex-col gap-0 py-1.5 font-bold" disabled={!pick || Boolean(full)} onClick={use}>
                   <span className="flex items-center gap-2">{collect.icon || <BookmarkPlus />} {action}</span>
-                  {collect.full && <span className="text-xs font-normal opacity-90">{collect.full}</span>}
+                  {full && <span className="text-xs font-normal opacity-90">{full}</span>}
                   {subNote && <span className="text-xs font-normal opacity-90">{subNote}</span>}
                   {collect.binder && <span className="text-xs font-normal opacity-90">+ {collect.binder}</span>}
                   {collect.locked && <span className="text-xs font-normal opacity-90">“{collect.locked}” is locked: not added there</span>}
