@@ -33,6 +33,17 @@ const sum = (cards, k = "qty") => cards.reduce((n, c) => n + c[k], 0);
 const GRID = "grid grid-cols-3 gap-x-2.5 gap-y-3 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(min(60px+5.6vw,200px),1fr))]";
 
 // One card of a deck: its copies in the corner, or "2/4" (you have 2 of the 4)
+// A fan of cards: how many a deck wants (V 1.14.3)
+function CardsIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d="m3.6 7.2 7.1-3.1a1 1 0 0 1 1.3.5L17 16.5a1 1 0 0 1-.5 1.3l-7.2 3.1a1 1 0 0 1-1.2-.5L3.1 8.5a1 1 0 0 1 .5-1.3z" />
+      <path d="M15 4h1a1 1 0 0 1 1 1v3.5" />
+      <path d="m20 6 .8.3a1 1 0 0 1 .5 1.3L19 13" />
+    </svg>
+  );
+}
+
 export function DeckTile({ card, onClick, showHave = true }) {
   const short = showHave && card.have < card.qty;
   const none = showHave && !card.have;
@@ -54,8 +65,10 @@ export function DeckTile({ card, onClick, showHave = true }) {
         ) : (
           <CardImage key={card.img} src={card.img} name={card.name} number={card.number} faded={none} />
         )}
-        <span className={cn("absolute top-1 right-1 rounded-full px-1.5 text-[11px] font-bold tabular-nums shadow-sm", short ? "bg-gold text-[#3a2a00]" : "bg-foreground/85 text-background")}>
-          {short ? `${card.have}/${card.qty}` : `×${card.qty}`}
+        <span className={cn("absolute top-1 right-1 flex items-center gap-1 rounded-full px-1.5 py-px text-[11px] font-bold tabular-nums shadow-sm", short ? "bg-gold text-[#3a2a00]" : "bg-foreground/85 text-background")} data-deck-badge>
+          {/* the ones in your collection (My collection's icon), then how many the deck wants */}
+          {showHave && <><BookmarkCheck className="-mr-0.5 size-3" strokeWidth={2.5} aria-hidden="true" />{card.have}<span className="h-3 w-px bg-current opacity-40" /></>}
+          <CardsIcon className="-mr-0.5 size-3" />{card.qty}
         </span>
         {card.version && (
           <span className="absolute start-1 bottom-1 flex max-w-[calc(100%-0.5rem)] shadow-sm">

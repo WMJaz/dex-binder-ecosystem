@@ -180,7 +180,13 @@ export function FoldBar({ folded, items, className }) {
     items.filter((it) => it.out).forEach((it) => (place[it.key] = { top: 0, left: 0, width, height: it.h, gone: true }));
     height = h;
   } else {
-    items.forEach((it) => {
+    items.forEach((it, i) => {
+      const last = it.beside && place[items[i - 1]?.key]; // beside: shares the row of the one before it, on its right (V 1.14.3)
+      if (last) {
+        last.width = Math.max(0, width - it.w - 8);
+        place[it.key] = { top: last.top, left: last.width + 8, width: it.w, height: last.height };
+        return;
+      }
       place[it.key] = { top: height, left: 0, width, height: it.h };
       height += it.h + 8;
     });

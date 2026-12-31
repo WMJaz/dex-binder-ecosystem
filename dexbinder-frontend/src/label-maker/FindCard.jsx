@@ -550,13 +550,14 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const subNote = collect?.sub && details ? collect.sub(details, version) : "";
   const subLines = collect ? [full, subNote, collect.binder && `+ ${collect.binder}`, collect.locked && `“${collect.locked}” is locked: not added there`].filter(Boolean) : [];
   const addTo = action.startsWith("Add to ") ? action.slice(3) : ""; // folded: "Add", the rest shrinks away
-  const stepper = collect?.copies && ((words) => (
+  // only once a card is picked (V 1.14.3)
+  const stepper = collect?.copies && pick && (
     <div className="flex size-full min-h-11 items-center justify-between rounded-md border bg-card" role="group" aria-label="Copies to add" data-find-copies>
       <button type="button" className="h-full w-11 text-primary disabled:opacity-35" aria-label="One less" disabled={copies < 2} onClick={() => setHowMany(copies - 1)}><Minus className="mx-auto size-4" /></button>
-      <b className="min-w-5 text-center tabular-nums" aria-live="polite">{copies}{words && <span className="font-semibold"> {copies === 1 ? "copy" : "copies"}</span>}</b>
+      <b className="min-w-5 text-center tabular-nums" aria-live="polite">{copies}</b>
       <button type="button" className="h-full w-11 text-primary disabled:opacity-35" aria-label="One more" disabled={copies >= Math.min(room, 60)} onClick={() => setHowMany(copies + 1)}><Plus className="mx-auto size-4" /></button>
     </div>
-  ));
+  );
   const barItems = !collect
     ? [{ key: "use", h: 44, el: () => <Button className="size-full font-bold" disabled={!pick} onClick={use}>{action}</Button> }]
     : [
@@ -569,7 +570,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
             {subLines.map((t) => <span key={t} className="max-w-full truncate text-xs font-normal opacity-90">{t}</span>)}
           </Button>
         ) },
-        stepper && { key: "copies", h: subLines.length ? 32 + 16 * subLines.length : 44, w: 124, el: (f) => stepper(!f) },
+        stepper && { key: "copies", h: subLines.length ? 32 + 16 * subLines.length : 44, w: 124, beside: true, el: () => stepper },
         collect.wish && pick && wishNow.state !== "own" && { key: "wish", h: 44, el: (f) => (
           <Button
             variant="outline"
@@ -962,7 +963,6 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
           <div hidden={scan && !hits.length && !chosen} className="mt-auto flex shrink-0 flex-col gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:flex-row">
             {collect ? (
               <>
-                {stepper && <div className="h-11 shrink-0 sm:w-32">{stepper(false)}</div>}
                 <Button className="h-auto min-h-11 shrink-0 flex-col gap-0 py-1.5 font-bold" disabled={!pick || Boolean(full)} onClick={use}>
                   <span className="flex items-center gap-2">{collect.icon || <BookmarkPlus />} {action}</span>
                   {full && <span className="text-xs font-normal opacity-90">{full}</span>}
@@ -970,6 +970,7 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
                   {collect.binder && <span className="text-xs font-normal opacity-90">+ {collect.binder}</span>}
                   {collect.locked && <span className="text-xs font-normal opacity-90">“{collect.locked}” is locked: not added there</span>}
                 </Button>
+                {stepper && <div className="min-h-11 w-[124px] shrink-0">{stepper}</div>}
                 {collect.wish && pick && wishNow.state !== "own" && (
                   <Button
                     variant="outline"

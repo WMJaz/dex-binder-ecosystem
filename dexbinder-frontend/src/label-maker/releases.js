@@ -2,6 +2,13 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.3",
+    date: "2027-01-01",
+    title: "Clearer card counts in a deck",
+    notes: ["On each card of a deck, the bookmark shows how many you have and the cards icon how many the deck needs",
+      "In Find card, the number of copies shows only after you pick a card, small and beside Add to deck"],
+  },
+  {
     version: "1.14.2",
     date: "2027-01-01",
     title: "A deck's card window",
