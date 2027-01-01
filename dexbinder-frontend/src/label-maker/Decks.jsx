@@ -23,7 +23,7 @@ import { ShareDeck } from "./DeckShare";
 import { getCard } from "./cardstore";
 import { copiesOf, matchCard } from "./collection";
 import { CARDS_ICON, DECK_FILTER, DECK_SORTS, HAVE, LIST_FILTER, LIST_HAVE, LIST_SORTS, SECTIONS, deckFilters, deckOrder, energyType, isBasicEnergy, listFilters, ownedIndex, pickDeckCards, pickDecks, playOf, roomFor, sectionOf, setCopies, setDeckVersion, total, warnings, withHave } from "./decks";
-import { DeckMenuIcon } from "./menuIcons";
+import { EmptyDeckIcon } from "./deckIcons";
 import { shopPrices } from "./MarketPrices";
 import { formatMoney, useCurrency } from "./rates";
 import { setCode } from "./setcodes";
@@ -318,7 +318,7 @@ function ListSortFilter({ f, shown, onChange, onReset, onClose }) {
       footer={<Button className="h-12 w-full text-base font-bold" onClick={onClose}>{shown ? `Show ${plural(shown, "deck")}` : "No decks match. Close"}</Button>}
     >
       <Group title="SORT BY">{one(LIST_SORTS, f.sort, (sort) => onChange({ sort }))}</Group>
-      <Group title="TYPE">{one(FORMATS.map((x) => [x.id, x.name]), f.format, (format) => onChange({ format }), "All")}</Group>
+      <Group title="FORMAT">{one(FORMATS.map((x) => [x.id, x.name]), f.format, (format) => onChange({ format }), "All")}</Group>
       <Group title="YOUR CARDS">{one(LIST_HAVE, f.have, (have) => onChange({ have }), "All")}</Group>
     </Panel>
   );
@@ -425,7 +425,7 @@ export default function Decks({ decks, collection, open, setOpen, online, onCrea
       </div>
       {!decks.length ? (
         <Card className="mx-auto max-w-xl items-center gap-1 px-4 py-8 text-center text-sm text-muted-foreground" data-decks-empty>
-          <DeckMenuIcon className="mb-1 size-20" />
+          <EmptyDeckIcon className="mb-2 size-24" />
           <p className="font-bold text-foreground">No decks yet</p>
           <p>Make a deck and see which of its cards you have. It never changes your collection.</p>
         </Card>
@@ -439,7 +439,7 @@ export default function Decks({ decks, collection, open, setOpen, online, onCrea
           {shown.map(({ deck: d, cards, n, have }) => (
             <Card key={d.id} className="gap-0 overflow-hidden py-0">
               <button type="button" className="flex flex-col gap-2 p-2.5 text-left" onClick={() => setOpen(d.id)} data-deck={d.id}>
-                <Cover cards={cards.filter((c) => c.img)} />
+                <Cover cards={cards.filter((c) => c.img)} empty={<EmptyDeckIcon className="w-[54%]" />} />
                 <span className="min-w-0">
                   <span className="block truncate font-bold">{d.name}</span>
                   <span className="block text-xs text-muted-foreground">{sizeText(d, n)}{n > 0 && ` · you have ${have}`}</span>
@@ -588,7 +588,7 @@ function OneDeck({ deck, decks, collection, index, online, taken, onBack, onChan
       )}
       {!n ? (
         <Card className="items-center gap-1 px-4 py-8 text-center text-sm text-muted-foreground" data-deck-empty>
-          <DeckMenuIcon className="mb-1 size-20" />
+          <EmptyDeckIcon className="mb-2 size-24" />
           <p className="font-bold text-foreground">No cards yet</p>
           <p>Add cards with the buttons below. Cards you don't have can go in too.</p>
         </Card>

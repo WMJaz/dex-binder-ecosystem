@@ -17,13 +17,13 @@ const norm = (s) => String(s || "").toLowerCase().trim();
 const copiesOf = (cards) => cards.reduce((n, c) => n + c.qty, 0);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-// Up to four card pictures as the binder's cover
-export function Cover({ cards }) {
+// Up to four card pictures as the binder's cover. empty: the picture when there are none (a deck has its own)
+export function Cover({ cards, empty }) {
   const shown = cards.slice(0, 4);
   if (!shown.length) {
     return (
       <span className="flex aspect-[4/3] items-center justify-center rounded-md border border-dashed text-muted-foreground">
-        <OpenBinderIcon className="w-[62%]" />
+        {empty || <OpenBinderIcon className="w-[62%]" />}
       </span>
     );
   }

@@ -190,7 +190,7 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     basic Energy always counts unless turned off for the deck, special Energy never does. Cards are added with Find
     card and Scan (`collect.copies`: a counter beside Add to deck) and My collection. Order: Pokémon lines, Trainers by
     kind, Energy; what that needs (stage, kind, legality: `play`) comes from TCGdex and stays with the deck. An older
-    Trainer print counts as Standard when any print of that name is. A deck has a type (`formats.js`, `Formats.jsx`, V 1.14.10): Standard, Expanded, Gym
+    Trainer print counts as Standard when any print of that name is. A deck has a format (`formats.js`, `Formats.jsx`, V 1.14.10; its emblems in `deckIcons.jsx`): Standard, Expanded, Gym
     Leader Challenge, Build & Battle or Free. It sets the size, how many of a card by name go in (`roomFor`; basic Energy
     has no limit) and the warnings, and each has its rules in the app with the official link. Banned lists aren't checked
     yet. Decks from before are Standard, or Free when their under-60 warning was off. A deck

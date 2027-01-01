@@ -67,14 +67,14 @@ export const PAGE_TIPS = {
   ],
   set: [{ at: "set-show", title: "All, Have and Missing", body: "Tap Missing to see the cards you still need. Tap any card for its details and prices." }],
   decks: [
-    { at: "deck-new", title: "Make a deck", body: "Give it a name and a type, then add cards. A deck never changes your collection." },
+    { at: "deck-new", title: "Make a deck", body: "Give it a name and a format, then add cards. A deck never changes your collection." },
     { at: "deck-list", title: "Your decks", body: "Each one shows how many cards it has, and how many of them you have." },
   ],
   // Deck Builder with a deck open
   deck: [
     { at: "deck-add", title: "Add cards", body: "Find card, the camera, or My collection. Cards you don't have can go in too: they show in gray." },
     { at: "deck-share", title: "Share it", body: "As a picture, a list, a link, or text for Pokémon TCG Live." },
-    { at: "deck-options", title: "Deck options", body: "Rename or copy the deck, change its type, and choose how basic Energy counts." },
+    { at: "deck-options", title: "Deck options", body: "Rename or copy the deck, change its format, and choose how basic Energy counts." },
   ],
   finder: [
     { at: "finder-search", title: "Search every card", body: "Type a card name, then use Filters for type, HP, set, rarity and more." },

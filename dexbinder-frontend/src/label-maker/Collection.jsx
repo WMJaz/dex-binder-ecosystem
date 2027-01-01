@@ -1018,7 +1018,7 @@ export function NameDialog({ title, initial = "", action, taken, onSave, onClose
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className={cn("gap-4 p-4 sm:p-6", !startType && "top-[30%]")}>
         <DialogTitle className="font-extrabold">{title}</DialogTitle>
-        <DialogDescription className="sr-only">Type the {noun}'s name{startType && ", and pick its type"}.</DialogDescription>
+        <DialogDescription className="sr-only">Type the {noun}'s name{startType && `, and pick its ${noun === "deck" ? "format" : "type"}`}.</DialogDescription>
         <form
           className="grid gap-3"
           onSubmit={(e) => {

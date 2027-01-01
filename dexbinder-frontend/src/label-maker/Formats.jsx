@@ -1,21 +1,12 @@
-// A deck's type (V 1.14.10): the row with the chosen type and Change, the drawer with every type, each with a ? that
+// A deck's format (V 1.14.10): the row with the chosen format and Change, the drawer with every format, each with a ? that
 // shows its rules (in the same drawer, with a way back), and the small label beside a deck's name. Like a binder's type.
 import { useState } from "react";
-import { Award, Check, ChevronLeft, CircleHelp, ExternalLink, Infinity as Any, Layers, Package, Trophy } from "lucide-react";
+import { Check, ChevronLeft, CircleHelp, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
+import { FormatEmblem } from "./deckIcons";
 import { FORMATS, formatOf } from "./formats";
 import { Panel } from "./Panel";
-
-const ICONS = { standard: Trophy, expanded: Layers, glc: Award, battle: Package, free: Any };
-function FormatIcon({ id }) {
-  const Icon = ICONS[id];
-  return (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-      <Icon className="size-5" />
-    </span>
-  );
-}
 
 export const FormatTag = ({ deck, className }) => {
   const f = formatOf(deck);
@@ -25,7 +16,10 @@ export const FormatTag = ({ deck, className }) => {
 function Rules({ f }) {
   return (
     <div className="space-y-3" data-format-rules={f.id}>
-      <p className="text-sm text-muted-foreground">{f.about}</p>
+      <div className="flex items-center gap-3">
+        <FormatEmblem id={f.id} className="size-14 shrink-0" />
+        <p className="text-sm text-muted-foreground">{f.about}</p>
+      </div>
       <ul className="list-disc space-y-2 pl-5 text-sm marker:text-primary">
         {f.rules.map((r) => <li key={r}>{r}</li>)}
       </ul>
@@ -44,20 +38,20 @@ function Rules({ f }) {
 
 export function FormatPicker({ value, onChange }) {
   const [open, setOpen] = useState(false);
-  const [asked, setAsked] = useState(null); // the type whose rules show
+  const [asked, setAsked] = useState(null); // the format whose rules show
   const now = formatOf({ format: value });
   const rules = FORMATS.find((f) => f.id === asked);
   const close = () => (setOpen(false), setAsked(null));
   return (
     <div className="grid gap-1.5" data-format-picker>
-      <p className="text-sm font-semibold">Type</p>
+      <p className="text-sm font-semibold">Format</p>
       <button
         type="button"
         onClick={() => setOpen(true)}
         className="flex w-full items-center gap-3 rounded-xl border-2 border-primary/40 bg-primary/5 p-3 text-left transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        aria-label={`Type: ${now.name}. Change`}
+        aria-label={`Format: ${now.name}. Change`}
       >
-        <FormatIcon id={now.id} />
+        <FormatEmblem id={now.id} className="size-11 shrink-0" />
         <span className="min-w-0 flex-1">
           <span className="block font-bold">{now.name}</span>
           <span className="block text-xs text-muted-foreground">{now.hint}</span>
@@ -66,21 +60,21 @@ export function FormatPicker({ value, onChange }) {
       </button>
       {open && (
         <Panel
-          title={rules ? rules.name : "Deck type"}
+          title={rules ? rules.name : "Deck format"}
           description={rules ? "The rules for building this deck." : "What this deck is for. You can change it later."}
           onClose={close}
           data="format"
           close
-          footer={rules && <Button variant="secondary" className="h-11 w-full font-bold" onClick={() => setAsked(null)}><ChevronLeft /> All types</Button>}
+          footer={rules && <Button variant="secondary" className="h-11 w-full font-bold" onClick={() => setAsked(null)}><ChevronLeft /> All formats</Button>}
         >
           {rules ? (
             <Rules f={rules} />
           ) : (
-            <div className="grid gap-2" role="radiogroup" aria-label="Deck type">
+            <div className="grid gap-2" role="radiogroup" aria-label="Deck format">
               {FORMATS.map((f) => (
                 <div key={f.id} className={cn("flex items-center rounded-xl border-2 transition-colors", f.id === now.id ? "border-primary bg-primary/5" : "hover:bg-muted")}>
                   <button type="button" role="radio" aria-checked={f.id === now.id} onClick={() => (onChange(f.id), close())} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-2.5 pl-3 text-left" data-format={f.id}>
-                    <FormatIcon id={f.id} />
+                    <FormatEmblem id={f.id} className="size-11 shrink-0" />
                     <span className="min-w-0 flex-1">
                       <span className="block font-bold">{f.name}</span>
                       <span className="block text-xs text-muted-foreground">{f.hint}</span>

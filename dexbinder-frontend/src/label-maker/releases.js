@@ -2,6 +2,14 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.11",
+    date: "2027-01-01",
+    title: "New deck pictures",
+    notes: ["Each deck format has its own emblem",
+      "A deck with no cards yet shows a deck box, not an empty binder",
+      "Deck type is now called Deck format"],
+  },
+  {
     version: "1.14.10",
     date: "2027-01-01",
     title: "Deck types",
