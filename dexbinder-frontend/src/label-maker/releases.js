@@ -2,6 +2,12 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.13",
+    date: "2027-01-01",
+    title: "No warnings",
+    notes: ["A deck with nothing to fix now shows a green check with No warnings"],
+  },
+  {
     version: "1.14.12",
     date: "2027-01-01",
     title: "Format labels moved",

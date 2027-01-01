@@ -2,7 +2,7 @@
 // color, cards you don't greyed (decks.js: exactly that card and version). Adding or taking out cards never changes
 // the collection. Rules only warn, behind a small button that opens a panel.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookmarkCheck, Camera, ChevronLeft, ChevronRight, Copy, EllipsisVertical, FolderPlus, Heart, Info, Minus, Plus, Search, Share2, Trash2, TriangleAlert } from "lucide-react";
+import { BookmarkCheck, Camera, ChevronLeft, ChevronRight, CircleCheck, Copy, EllipsisVertical, FolderPlus, Heart, Info, Minus, Plus, Search, Share2, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -576,6 +576,12 @@ function OneDeck({ deck, decks, collection, index, online, taken, onBack, onChan
             <ChevronRight className="size-4" />
           </button>
         </div>
+      )}
+      {/* nothing to warn about: said too (V 1.14.13), once every card's facts are in */}
+      {n > 0 && !warn.length && deck.cards.every((c) => c.play) && (
+        <p className="flex h-9 w-fit items-center gap-1.5 rounded-full bg-emerald-600/15 px-3 text-xs font-bold text-emerald-800 dark:text-emerald-300" role="status" data-deck-fine>
+          <CircleCheck className="size-4" /> No warnings
+        </p>
       )}
       {f.have === "miss" && missing.length > 0 && (
         <div className="flex max-w-2xl items-center gap-3 rounded-lg border bg-card p-3" data-deck-missing>
