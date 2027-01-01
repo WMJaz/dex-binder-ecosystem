@@ -551,8 +551,8 @@ export default function FindCard({ onUse, onClose, collect, owned, startScan = f
   const subNote = collect?.sub && details ? collect.sub(details, version) : "";
   const subLines = collect && !maxed ? [full, subNote, collect.binder && `+ ${collect.binder}`, collect.locked && `“${collect.locked}” is locked: not added there`].filter(Boolean) : [];
   const addTo = action.startsWith("Add to ") ? action.slice(3) : ""; // folded: "Add", the rest shrinks away
-  // only once a card is picked (V 1.14.3)
-  const stepper = collect?.copies && pick && (
+  // only once a card is picked (V 1.14.3), and not when it is maxed (V 1.14.5)
+  const stepper = collect?.copies && pick && !maxed && (
     <div className="flex size-full min-h-11 items-center justify-between rounded-md border bg-card" role="group" aria-label="Copies to add" data-find-copies>
       <button type="button" className="h-full w-11 text-primary disabled:opacity-35" aria-label="One less" disabled={copies < 2} onClick={() => setHowMany(copies - 1)}><Minus className="mx-auto size-4" /></button>
       <b className="min-w-5 text-center tabular-nums" aria-live="polite">{copies}</b>

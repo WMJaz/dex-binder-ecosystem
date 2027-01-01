@@ -2,6 +2,12 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.5",
+    date: "2027-01-01",
+    title: "Maxed, without the counter",
+    notes: ["In Find card, the counter hides when a card is Maxed"],
+  },
+  {
     version: "1.14.4",
     date: "2027-01-01",
     title: "Maxed",
