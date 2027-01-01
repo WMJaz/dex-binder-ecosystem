@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
+import { SMALL, useGrow } from "./useGrow";
 
 const WIDE = "(min-width: 768px)";
 export function useWide() {
@@ -24,12 +25,13 @@ export function useWide() {
 // side="right": on a wide screen it slides in from the right edge (full height) instead of opening as a window in the
 // middle (V 1.12.2: the two filter panels). Phones always get the drawer from the bottom.
 // lead / under: a picture beside the title and what goes under it (V 1.14.2: a deck's card), as in Price Compare's window
-// grow: the phone drawer opens at most 60% of the screen high, and goes up to 90% once you scroll down in it (V 1.14.7)
+// grow: the phone drawer opens at most 60% of the screen high, and grows to 90% with the finger (V 1.14.8, useGrow.js)
 // close: an X in the phone drawer's header too (the window and the side panel always have one)
 export function Panel({ open = true, onClose, title, description, hideDescription, children, footer, action, className, bodyClassName, data, snapPoints, side, close, lead, under, grow }) {
   const wide = useWide();
   const change = (o) => !o && onClose?.();
-  const [tall, setTall] = useState(false); // until it closes: the panel is mounted again each time it opens
+  const [body, setBody] = useState(null);
+  useGrow(grow && !wide ? body : null);
   if (wide && side === "right")
     return (
       <Drawer open={open} onOpenChange={change} direction="right" repositionInputs={false}>
@@ -77,7 +79,7 @@ export function Panel({ open = true, onClose, title, description, hideDescriptio
     );
   return (
     <Drawer open={open} onOpenChange={change} snapPoints={snapPoints} repositionInputs={false}>
-      <DrawerContent className={cn("max-h-[90dvh]", grow && "transition-[max-height,transform] duration-300", grow && !tall && "max-h-[60dvh]!", className)} data-panel={data} data-panel-kind="drawer" data-tall={grow ? tall : undefined}>
+      <DrawerContent className={cn("max-h-[90dvh]", className)} style={grow ? { maxHeight: `${SMALL * 100}dvh` } : undefined} data-panel={data} data-panel-kind="drawer">
         <DrawerHeader className={cn("shrink-0 border-b pb-3 text-left group-data-[vaul-drawer-direction=bottom]/drawer-content:text-left md:text-left", lead && "flex-row gap-4")}>
           {lead}
           <div className={cn("flex flex-col gap-0.5 md:gap-1.5", lead && "min-w-0 flex-1 items-start")}>
@@ -100,7 +102,7 @@ export function Panel({ open = true, onClose, title, description, hideDescriptio
             {under}
           </div>
         </DrawerHeader>
-        <div className={cn("min-h-0 flex-1 overflow-y-auto p-4", bodyClassName)} data-vaul-no-drag onScroll={grow && !tall ? (e) => e.currentTarget.scrollTop > 6 && setTall(true) : undefined}>{children}</div>
+        <div ref={setBody} className={cn("min-h-0 flex-1 overflow-y-auto p-4", grow && "overscroll-contain", bodyClassName)} data-vaul-no-drag>{children}</div>
         {footer && <DrawerFooter className="shrink-0 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">{footer}</DrawerFooter>}
       </DrawerContent>
     </Drawer>

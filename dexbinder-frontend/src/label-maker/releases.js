@@ -2,6 +2,12 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.8",
+    date: "2027-01-01",
+    title: "Smoother card window in a deck",
+    notes: ["On a phone, a deck's card window now follows your finger: pull up to make it taller, pull down to make it small again. No more sudden jump"],
+  },
+  {
     version: "1.14.7",
     date: "2027-01-01",
     title: "Card text in a deck",
