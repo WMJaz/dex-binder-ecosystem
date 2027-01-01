@@ -2,6 +2,13 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.7",
+    date: "2027-01-01",
+    title: "Card text in a deck",
+    notes: ["A deck's card window now shows if the card is legal in Standard and Expanded, and the card's text",
+      "On a phone it opens small. Scroll down to read the card text and it gets taller"],
+  },
+  {
     version: "1.14.6",
     date: "2027-01-01",
     title: "Cards with no version set count in a deck",

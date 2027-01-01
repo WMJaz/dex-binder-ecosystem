@@ -191,7 +191,8 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     card and Scan (`collect.copies`: a counter beside Add to deck) and My collection. Order: Pokémon lines, Trainers by
     kind, Energy; what that needs (stage, kind, legality: `play`) comes from TCGdex and stays with the deck. An older
     Trainer print counts as Standard when any print of that name is. At most 4 of a card by name go in (`roomFor`, V 1.14.1; basic Energy has no limit). A deck
-    card's window has the picture on top (`Panel`'s `lead` and `under`, V 1.14.2). Warnings (under 60 unless turned off, over 4 from older data, ACE
+    card's window has the picture on top (`Panel`'s `lead` and `under`, V 1.14.2), legality beside it and the card's text at the end; its phone drawer
+    opens at most 60% high and grows when scrolled (`grow`, V 1.14.7). Warnings (under 60 unless turned off, over 4 from older data, ACE
     SPEC, Radiant, not in Standard) are behind a small button and never stop anything. Share: a picture, a list, text
     for Pokémon TCG Live (`liveText`: promos as PR-SV…, basic Energy as `Basic {R} Energy SVE 2`, no Japanese cards), or a
     view-only link (`deckLink` in share.js, `g: 1`). "All in color" puts nothing about what you own in the link.

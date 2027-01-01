@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
 import { Chip } from "./Chip";
 import { CardImage, ClearButtons, ConfirmDialog, NameDialog, SearchBar, StickyStrip } from "./Collection";
-import { EnergyIcon } from "./CardText";
+import { CardText, EnergyIcon, LegalTags, useCardText } from "./CardText";
 import { EmptyState } from "./EmptyState";
 import { Field } from "./fields";
 import { HoldButton } from "./HoldButton";
@@ -18,7 +18,7 @@ import { Panel } from "./Panel";
 import { FilterChips, Group, SortFilterButton, VERSIONS, one } from "./SortFilter";
 import { VersionBadge, VersionChips } from "./VersionPicker";
 import { ShareDeck } from "./DeckShare";
-import { getCard, useCard } from "./cardstore";
+import { getCard } from "./cardstore";
 import { copiesOf, matchCard } from "./collection";
 import { CARDS_ICON, DECK_FILTER, DECK_SORTS, HAVE, SECTIONS, SIZE, deckFilters, deckOrder, energyType, isBasicEnergy, ownedIndex, pickDeckCards, playOf, roomFor, sectionOf, setCopies, setDeckVersion, total, warnings, withHave } from "./decks";
 import { DeckMenuIcon } from "./menuIcons";
@@ -186,7 +186,10 @@ function useDeckPrices(cards, on, online) {
 
 // ---- A card of the deck: its copies, its version, whether you have it
 function DeckCardPanel({ card, deck, collection, others, online, onQty, onVersion, onDetails, onSetVersion, onClose }) {
-  const { card: raw } = useCard(card.cardId, card.lang, online);
+  const info = useCardText(card.cardId, card.lang, online);
+  const raw = info.raw;
+  // Standard as the deck's warnings see it: an older print of a Trainer that is still legal counts (playOf)
+  const legal = info.data?.legal && typeof card.play?.std === "boolean" ? { ...info, data: { ...info.data, legal: { ...info.data.legal, standard: card.play.std } } } : info;
   const energy = deck.energy && isBasicEnergy(card);
   const { entries } = copiesOf(collection, card);
   const exact = entries.filter((e) => (e.version || "") === (card.version || "")).reduce((n, e) => n + e.qty, 0);
@@ -202,6 +205,7 @@ function DeckCardPanel({ card, deck, collection, others, online, onQty, onVersio
       description={[card.set, card.number && `#${card.number}`].filter(Boolean).join(" · ")}
       data="deck-card"
       close
+      grow
       bodyClassName="space-y-4"
       lead={
         <span className="relative block aspect-[63/88] w-28 shrink-0 self-start overflow-hidden rounded-md border bg-muted">
@@ -218,6 +222,7 @@ function DeckCardPanel({ card, deck, collection, others, online, onQty, onVersio
               You have {rest.map((e) => `${e.qty} ${versionName(e.version)}`).join(", ")}. Only the same version counts.
             </p>
           )}
+          <div className="mt-1 text-xs" data-deck-legal><LegalTags state={legal} lang={card.lang} /></div>
           <div className="mt-auto pt-2">
             <Button variant="secondary" size="sm" className="h-9 font-bold" onClick={onDetails}><Info /> View details</Button>
           </div>
@@ -242,6 +247,7 @@ function DeckCardPanel({ card, deck, collection, others, online, onQty, onVersio
         {others.length > 0 && <p className="text-sm text-muted-foreground">Also in {others.join(", ")}</p>}
       </div>
       {raw && <VersionChips card={raw} name={card.name} value={card.version} onChange={onVersion} />}
+      <CardText state={info} />
       {asking && (
         <ConfirmDialog holdTip title={`Take “${card.name}” out of the deck?`} action="Take out" onClose={() => setAsking(false)} onConfirm={() => (setAsking(false), onQty(0))}>
           {card.qty > 1 ? `All ${card.qty} copies go. ` : ""}Your collection stays as it is.
