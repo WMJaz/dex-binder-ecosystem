@@ -3,7 +3,7 @@
 // entries, and lookUp finds their cards. The list decides the card and, when it says one, the version; else the version
 // you have of that card, else its most common one.
 import { cardDetails, loadCard, loadSet, num, searchCards, setIdOf } from "./cards";
-import { PROMOS, SVE, cleanDeckCard, ENERGY, same } from "./decks";
+import { PROMOS, SVE, cleanDeckCard, ENERGY, orderFacts, same } from "./decks";
 import { setsOfCode } from "./setcodes";
 import { VIEW, readShare } from "./share";
 import { commonVersion, versionsOf } from "./versions";
@@ -123,5 +123,5 @@ function made(details, raw, e, collection) {
   const list = versionsOf(raw);
   const mine = collection.cards.filter((c) => c.cardId === details.cardId && c.lang === details.lang && c.version).sort((a, b) => b.qty - a.qty)[0];
   const version = e.version || (e.reverse && list.find((v) => v.key === "reverse")?.key) || mine?.version || commonVersion(list);
-  return { ...cleanDeckCard({ ...details, set: details.s1, category: details.category || e.category, version, qty: e.qty }), raw };
+  return { ...cleanDeckCard({ ...details, ...orderFacts(raw), set: details.s1, category: details.category || e.category, version, qty: e.qty }), raw };
 }

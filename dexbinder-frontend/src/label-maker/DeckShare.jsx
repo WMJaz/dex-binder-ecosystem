@@ -1,10 +1,11 @@
 // Share a deck (V 1.14.0): as a picture, a list, text for Pokémon TCG Live, or a link; and the page that link
 // opens, where anyone can copy the deck (V 1.14.15: Save to my decks, Copy text, Show QR code). "What I have" or "All in color" is chosen here, before sharing: with All in color the link holds nothing
 // about what you own, and whoever opens it can't switch.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronRight, Copy, Download, Layers, Loader2, QrCode, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Toaster } from "@/components/ui/sonner";
 import { ChoiceBar } from "./ChoiceBar";
 import { CardSheet } from "./Collection";
 import { DeckSections, DeckTile } from "./Decks";
@@ -12,8 +13,10 @@ import { FormatTag } from "./Formats";
 import { formatOf } from "./formats";
 import { Panel } from "./Panel";
 import { TabBar } from "./TabBar";
+import { saveToDevice } from "./backup";
+import { getCard } from "./cardstore";
 import { deckPicture } from "./deckpics";
-import { cleanDeckCard, freeName, liveText, loadDecks, nameTaken, newDeck, saveDecks } from "./decks";
+import { cleanDeckCard, freeName, liveText, loadDecks, nameTaken, newDeck, orderFacts, saveDecks } from "./decks";
 import { Way } from "./DeckImport";
 import { qrSVG } from "./label";
 import { notify } from "./notify";
@@ -28,7 +31,7 @@ const fileName = (name) => name.replace(/[^\p{L}\p{N} ._-]/gu, "").replace(/\s+/
 const copyText = async (text, said) => {
   try {
     await navigator.clipboard.writeText(text);
-    notify({ text: said, kind: "success" });
+    notify({ text: said, kind: "success", position: "top-center" });
     return true;
   } catch {
     window.prompt("Copy this:", text);
@@ -36,10 +39,10 @@ const copyText = async (text, said) => {
   }
 };
 
+// At the top: these drawers have their buttons at the bottom
 const download = (f) => {
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(f), download: f.name });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  saveToDevice(f);
+  notify({ text: `Downloading “${f.name}”`, kind: "success", position: "top-center" });
 };
 
 // cards: in deck order, with have
@@ -208,10 +211,15 @@ function CopyDeck({ shared, cards, ready, failed, onClose }) {
   const [error, setError] = useState("");
   const { text } = useMemo(() => liveText(cards), [cards]);
   const code = useMemo(() => (qr && location.href.length <= QR_MAX ? qrSVG(location.href) : ""), [qr]);
-  const save = () => {
+  const busy = useRef(false);
+  const save = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    const facts = await Promise.all(cards.map((c) => getCard(c.cardId, c.lang).then(orderFacts, () => ({})))); // kept already: the page just loaded them
+    busy.current = false;
     const decks = loadDecks(); // read now: the app may be open in another tab
     const name = freeName(shared.name || "Shared deck", (n) => nameTaken(decks, n));
-    const deck = { ...newDeck(name, shared.format || "standard"), cards: cards.map((c) => cleanDeckCard({ ...c, id: "" })) };
+    const deck = { ...newDeck(name, shared.format || "standard"), cards: cards.map((c, i) => cleanDeckCard({ ...c, ...facts[i], id: "" })) };
     if (!saveDecks([...decks, deck])) return setError("This browser's storage is full, so the deck wasn't saved.");
     try {
       localStorage.setItem("dexView", "decks"); // Open Dex-Binder goes to Deck Builder
@@ -220,6 +228,7 @@ function CopyDeck({ shared, cards, ready, failed, onClose }) {
     }
     setError("");
     setSaved(name);
+    notify({ text: `Saved as “${name}”`, kind: "success", position: "top-center" });
   };
   if (qr)
     return (
@@ -276,6 +285,7 @@ export function SharedDeck({ shared, cards, online, theme, ready, failed }) {
         {shared.at ? `Shared ${new Date(shared.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}. ` : ""}
         Made with <a href="./" className="font-semibold text-primary underline-offset-4 hover:underline">Dex-Binder</a>
       </p>
+      <Toaster position="top-center" />
       {copying && <CopyDeck {...{ shared, cards, ready, failed }} onClose={() => setCopying(false)} />}
       {card && <CardSheet key={card.id} card={card} viewOnly={{ copies: true, by: shared.trainer }} online={online} lockedHere onClose={() => setOpen(null)} />}
     </main>

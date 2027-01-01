@@ -2,6 +2,13 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.16",
+    date: "2027-01-01",
+    title: "Deck messages",
+    notes: ["Saving a deck picture, downloading its text, copying, and copying a shared deck now show a short message",
+      "An imported or copied deck shows the same cards on its cover as the original"],
+  },
+  {
     version: "1.14.15",
     date: "2027-01-01",
     title: "Import a deck",

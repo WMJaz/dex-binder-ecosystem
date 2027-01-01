@@ -124,6 +124,13 @@ export function playOf(raw, std, exp) {
   };
 }
 
+// For a deck just imported or copied: what its order needs, from the card alone. Legality comes when it's opened (at: 1, long ago)
+export const orderFacts = (raw) => {
+  if (!raw) return {};
+  const f = playOf(raw, null, null);
+  return { ...f, play: { ...f.play, at: 1 } };
+};
+
 // ---- Have or not: the collection's copies of exactly that card and version
 const keyOf = (c) => `${c.lang}:${c.cardId}|${c.version || ""}`;
 export function ownedIndex(collection) {
