@@ -2,7 +2,7 @@
 // Dex-Binder link (pasted, or read from its QR code), or a .txt file of either. What comes out is always a list of
 // entries, and lookUp finds their cards. The list decides the card and, when it says one, the version; else the version
 // you have of that card, else its most common one.
-import { cardDetails, loadCard, loadSet, num, searchCards } from "./cards";
+import { cardDetails, loadCard, loadSet, num, searchCards, setIdOf } from "./cards";
 import { PROMOS, SVE, cleanDeckCard, ENERGY, same } from "./decks";
 import { setsOfCode } from "./setcodes";
 import { VIEW, readShare } from "./share";
@@ -66,7 +66,7 @@ export const fromShared = (shared) => ({
 async function findId(e) {
   const want = norm(e.name);
   const number = (n) => num(String(n).replace(/^[A-Za-z]+(?=\d)/, "")).toLowerCase();
-  const sets = PROMO_SET[e.code] ? [PROMO_SET[e.code]] : e.code ? setsOfCode(e.code) : [];
+  const sets = PROMO_SET[e.code] ? [PROMO_SET[e.code]] : e.code ? [e.code, e.code.split("-")[0]].map(setsOfCode).find((l) => l.length) || [] : []; // "LOR-TG": its main set's code
   const lists = (await Promise.all(sets.map((s) => loadSet(s)))).flat();
   const named = (c) => norm(c.name) === want || (e.energy && norm(c.name) === norm(`Basic ${e.name}`));
   const close = (c) => norm(c.name).startsWith(want) || want.startsWith(norm(c.name));
@@ -76,9 +76,10 @@ async function findId(e) {
   // basic Energy from any set is the same card
   if (e.energy && SVE.includes(e.energy)) return `sve-${String(SVE.indexOf(e.energy) + 1).padStart(3, "0")}`;
   if (e.code) return "";
-  // only a name: the newest card called that
+  // only a name: the newest set's plain print (its lowest number: the secret rares come after)
   const { list = [] } = (await searchCards(e.name, "", "")) || {};
-  return list.find((c) => norm(c.name) === want)?.id || "";
+  const all = list.filter((c) => norm(c.name) === want);
+  return all.filter((c) => setIdOf(c) === setIdOf(all[0])).sort((a, b) => parseInt(number(a.localId), 10) - parseInt(number(b.localId), 10))[0]?.id || "";
 }
 
 // Finds every entry's card. collection: for the version you have. onStep(done, all)
