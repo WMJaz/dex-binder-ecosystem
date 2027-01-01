@@ -1,8 +1,8 @@
 // Deck Builder (V 1.14.0): the list of your decks, and one deck. A deck looks like a set in My Dex: cards you have in
 // color, cards you don't greyed (decks.js: exactly that card and version). Adding or taking out cards never changes
-// the collection. Rules only warn, in a small button that opens.
+// the collection. Rules only warn, behind a small button that opens a panel.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookmarkCheck, Camera, ChevronDown, ChevronLeft, Copy, EllipsisVertical, Heart, Info, Minus, Plus, Search, Share2, Trash2, TriangleAlert } from "lucide-react";
+import { BookmarkCheck, Camera, ChevronLeft, ChevronRight, Copy, EllipsisVertical, Heart, Info, Minus, Plus, Search, Share2, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -417,9 +417,8 @@ export default function Decks({ decks, collection, open, setOpen, online, onCrea
 function OneDeck({ deck, decks, collection, index, online, taken, onBack, onChange, onCopy, onDelete, onWish, onDetails, onRemoved }) {
   const [query, setQuery] = useState("");
   const [f, setF] = useState(DECK_FILTER);
-  const [dialog, setDialog] = useState(null); // "options" | "share" | "sort"
+  const [dialog, setDialog] = useState(null); // "options" | "share" | "sort" | "warnings"
   const [cardId, setCardId] = useState(null);
-  const [told, setTold] = useState(false); // the warnings are open
   const { convert, code } = useCurrency();
   const change = (patch) => setF((x) => ({ ...x, ...patch }));
   const cards = useMemo(() => deckOrder(withHave(deck, index)), [deck, index]);
@@ -501,18 +500,13 @@ function OneDeck({ deck, decks, collection, index, online, taken, onBack, onChan
         <div data-deck-warnings>
           <button
             type="button"
-            aria-expanded={told}
-            onClick={() => setTold(!told)}
+            aria-haspopup="dialog"
+            onClick={() => setDialog("warnings")}
             className="inline-flex h-9 items-center gap-1.5 rounded-full bg-amber-100 px-3 text-xs font-bold text-amber-900 dark:bg-amber-900/60 dark:text-amber-100"
           >
             <TriangleAlert className="size-4" /> {plural(warn.length, "warning")}
-            <ChevronDown className={cn("size-4 transition-transform motion-reduce:transition-none", told && "rotate-180")} />
+            <ChevronRight className="size-4" />
           </button>
-          {told && (
-            <ul className="mt-2 max-w-2xl space-y-1 rounded-lg bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-900 dark:bg-amber-900/60 dark:text-amber-100">
-              {warn.map((w) => <li key={w}>{w}</li>)}
-            </ul>
-          )}
         </div>
       )}
       {f.have === "miss" && missing.length > 0 && (
@@ -562,6 +556,23 @@ function OneDeck({ deck, decks, collection, index, online, taken, onBack, onChan
         />
       )}
       {dialog === "sort" && <DeckSortFilter f={f} shown={sum(shown)} onChange={change} onReset={() => setF(DECK_FILTER)} onClose={() => setDialog(null)} />}
+      {dialog === "warnings" && (
+        <Panel onClose={() => setDialog(null)} title="Warnings" description="What to check in this deck" hideDescription data="deck-warnings" close>
+          <ul className="list-disc space-y-3 pl-5 marker:text-amber-600 dark:marker:text-amber-400">
+            {warn.map((w) => (
+              <li key={w.title}>
+                <p className="font-bold">{w.title}</p>
+                {w.text && <p className="text-sm text-muted-foreground">{w.text}</p>}
+                {w.list.length > 0 && (
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm marker:text-muted-foreground">
+                    {w.list.map((t) => <li key={t}>{t}</li>)}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
       {dialog === "options" && (
         <DeckOptions
           deck={deck}

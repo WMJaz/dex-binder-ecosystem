@@ -183,20 +183,28 @@ export function deckOrder(cards) {
 }
 
 // ---- Warnings: only said, nothing is ever stopped
+// Each: { title, text, list: names } (V 1.14.9; shown in a panel, one bullet each)
 export function warnings(deck) {
   const out = [];
   const n = total(deck);
   if (!n) return out;
-  if (n < SIZE && !deck.small) out.push(`${n} of ${SIZE} cards. ${SIZE - n} more for a standard deck.`);
-  if (n > SIZE) out.push(`${n} cards. A standard deck has ${SIZE}.`);
+  const say = (title, text, list = []) => out.push({ title, text, list });
+  const count = (is) => deck.cards.filter(is).reduce((s, c) => s + c.qty, 0);
+  const cards = (q) => `${q} ${q === 1 ? "card" : "cards"}`;
+  if (n < SIZE && !deck.small) say(`${cards(SIZE - n)} short`, `You have ${n}. A standard deck has ${SIZE}.`);
+  if (n > SIZE) say(`${cards(n - SIZE)} too many`, `You have ${n}. A standard deck has ${SIZE}.`);
+  // a finished deck without a Basic Pokémon can't start a game. Only once TCGdex has told every Pokémon's stage
+  const mons = deck.cards.filter((c) => c.category === "Pokemon");
+  const basic = (c) => c.play.stage === "Basic" || c.play.stage === "Baby" || (!c.play.stage && !c.play.from);
+  if ((n >= SIZE || deck.small) && mons.every((c) => c.play) && !mons.some(basic)) say("No Basic Pokémon", "A deck needs at least 1 to start a game.");
   const names = new Map();
   for (const c of deck.cards) if (!isBasicEnergy(c)) names.set(c.name, (names.get(c.name) || 0) + c.qty);
-  for (const [name, q] of names) if (q > LIMIT) out.push(`${q} ${name}. The limit is ${LIMIT}.`);
-  const count = (is) => deck.cards.filter(is).reduce((s, c) => s + c.qty, 0);
-  if (count(isAceSpec) > 1) out.push(`${count(isAceSpec)} ACE SPEC cards. The limit is 1.`);
-  if (count(isRadiant) > 1) out.push(`${count(isRadiant)} Radiant Pokémon. The limit is 1.`);
+  const over = [...names].filter(([, q]) => q > LIMIT);
+  if (over.length) say("Too many of the same card", `The limit is ${LIMIT}, all versions together.`, over.map(([name, q]) => `${name}: ${q}`));
+  if (count(isAceSpec) > 1) say("Too many ACE SPEC cards", `You have ${count(isAceSpec)}. The limit is 1.`);
+  if (count(isRadiant) > 1) say("Too many Radiant Pokémon", `You have ${count(isRadiant)}. The limit is 1.`);
   const old = [...new Set(deck.cards.filter((c) => c.play?.std === false && !isBasicEnergy(c)).map((c) => c.name))];
-  if (old.length) out.push(`Not in Standard now: ${old.slice(0, 4).join(", ")}${old.length > 4 ? ` and ${old.length - 4} more` : ""}.`);
+  if (old.length) say("Not in Standard now", "", old);
   return out;
 }
 
