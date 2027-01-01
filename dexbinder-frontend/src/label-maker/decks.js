@@ -100,7 +100,9 @@ export function setDeckVersion(deck, id, version) {
 // ---- What a card is
 const ENERGY = { Grass: "G", Fire: "R", Water: "W", Lightning: "L", Psychic: "P", Fighting: "F", Darkness: "D", Metal: "M", Fairy: "Y" };
 export const energyType = (c) => (/^(?:Basic )?(\w+) Energy$/.exec(c.name) || [])[1] || "";
-export const isBasicEnergy = (c) => c.category === "Energy" && (c.play?.kind ? c.play.kind !== "Special" : Boolean(ENERGY[energyType(c)]) || /^基本.+エネルギー$/.test(c.name));
+// By name: TCGdex calls some special ones "Normal" too (Ignition Energy). Japanese names vary, so there its word counts
+export const isBasicEnergy = (c) =>
+  c.category === "Energy" && c.play?.kind !== "Special" && (c.lang === "ja" ? Boolean(c.play?.kind) || /^基本.+エネルギー$/.test(c.name) : Boolean(ENERGY[energyType(c)]));
 export const isAceSpec = (c) => /ace spec/i.test(c.rarityName || "");
 const isRadiant = (c) => /^radiant /i.test(c.name) && c.category === "Pokemon";
 export const SECTIONS = [["Pokemon", "Pokémon"], ["Trainer", "Trainer"], ["Energy", "Energy"], ["", "Other"]];

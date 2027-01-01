@@ -2,6 +2,12 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.14",
+    date: "2027-01-01",
+    title: "Special Energy fix",
+    notes: ["Ignition Energy and other special Energy no longer count as basic Energy in a deck: the limit applies, and they are in the text for Pokémon TCG Live"],
+  },
+  {
     version: "1.14.13",
     date: "2027-01-01",
     title: "No warnings",
