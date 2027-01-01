@@ -8,6 +8,8 @@ import { Card } from "@/components/ui/card";
 import { ChoiceBar } from "./ChoiceBar";
 import { CardSheet } from "./Collection";
 import { DeckSections, DeckTile } from "./Decks";
+import { FormatTag } from "./Formats";
+import { formatOf } from "./formats";
 import { Panel } from "./Panel";
 import { TabBar } from "./TabBar";
 import { deckPicture } from "./deckpics";
@@ -77,6 +79,7 @@ function AsPicture({ deck, cards, style, showHave }) {
     setError(false);
     const info = {
       name: deck.name,
+      format: formatOf(deck).name,
       trainer: loadTrainer(),
       count: sum(cards),
       total: showHave ? `I have ${sum(cards, "have")}` : "",
@@ -206,7 +209,7 @@ export function SharedDeck({ shared, cards, online, theme }) {
           </span>
           {theme}
         </div>
-        <h1 className="text-xl leading-tight font-extrabold break-words">{shared.name}</h1>
+        <h1 className="text-xl leading-tight font-extrabold break-words">{shared.name} {shared.format && <FormatTag deck={shared} className="align-middle" />}</h1>
         <p className="text-sm text-muted-foreground">
           {shared.trainer && `by ${shared.trainer} · `}Deck · {plural(sum(cards), "card")}
           {shared.showHave && ` · ${shared.trainer || "this trainer"} has ${sum(cards, "have")}`}

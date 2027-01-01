@@ -2,6 +2,17 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.10",
+    date: "2027-01-01",
+    title: "Deck types",
+    notes: ["A deck now has a type: Standard, Expanded, Gym Leader Challenge, Build & Battle or Free. Its size, copy limit and warnings follow it",
+      "Tap the ? beside a type to read its rules, with a link to the official page",
+      "Your decks are Standard now, or Free if you had turned off Warn under 60 cards. Change it in the deck's options",
+      "Search, sort and filter your decks, also by type",
+      "New deck moved to the top, and your decks look like My Binder",
+      "The type shows on shared decks too"],
+  },
+  {
     version: "1.14.9",
     date: "2027-01-01",
     title: "Clearer deck warnings",

@@ -2,7 +2,7 @@
 // color, cards you don't greyed (decks.js: exactly that card and version). Adding or taking out cards never changes
 // the collection. Rules only warn, behind a small button that opens a panel.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookmarkCheck, Camera, ChevronLeft, ChevronRight, Copy, EllipsisVertical, Heart, Info, Minus, Plus, Search, Share2, Trash2, TriangleAlert } from "lucide-react";
+import { BookmarkCheck, Camera, ChevronLeft, ChevronRight, Copy, EllipsisVertical, FolderPlus, Heart, Info, Minus, Plus, Search, Share2, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -12,6 +12,8 @@ import { CardImage, ClearButtons, ConfirmDialog, NameDialog, SearchBar, StickySt
 import { CardText, EnergyIcon, LegalTags, useCardText } from "./CardText";
 import { EmptyState } from "./EmptyState";
 import { Field } from "./fields";
+import { FormatPicker, FormatTag } from "./Formats";
+import { FORMATS, formatOf } from "./formats";
 import { HoldButton } from "./HoldButton";
 import { Cover } from "./MyBinder";
 import { Panel } from "./Panel";
@@ -20,7 +22,7 @@ import { VersionBadge, VersionChips } from "./VersionPicker";
 import { ShareDeck } from "./DeckShare";
 import { getCard } from "./cardstore";
 import { copiesOf, matchCard } from "./collection";
-import { CARDS_ICON, DECK_FILTER, DECK_SORTS, HAVE, SECTIONS, SIZE, deckFilters, deckOrder, energyType, isBasicEnergy, ownedIndex, pickDeckCards, playOf, roomFor, sectionOf, setCopies, setDeckVersion, total, warnings, withHave } from "./decks";
+import { CARDS_ICON, DECK_FILTER, DECK_SORTS, HAVE, LIST_FILTER, LIST_HAVE, LIST_SORTS, SECTIONS, deckFilters, deckOrder, energyType, isBasicEnergy, listFilters, ownedIndex, pickDeckCards, pickDecks, playOf, roomFor, sectionOf, setCopies, setDeckVersion, total, warnings, withHave } from "./decks";
 import { DeckMenuIcon } from "./menuIcons";
 import { shopPrices } from "./MarketPrices";
 import { formatMoney, useCurrency } from "./rates";
@@ -29,6 +31,8 @@ import { versionName } from "./versions";
 
 const norm = (s) => String(s || "").toLowerCase().trim();
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+// "44/60 cards", or "44 cards" for a type of any size
+const sizeText = (deck, n = total(deck)) => (formatOf(deck).size ? `${n}/${formatOf(deck).size} cards` : plural(n, "card"));
 const sum = (cards, k = "qty") => cards.reduce((n, c) => n + c[k], 0);
 const GRID = "grid grid-cols-3 gap-x-2.5 gap-y-3 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(min(60px+5.6vw,200px),1fr))]";
 
@@ -115,17 +119,19 @@ function Stepper({ value, max, onChange, label = "Copies" }) {
 // and stays with the deck. Asked again after 14 days (legality changes with each rotation).
 const OLD = 14 * 24 * 3600 * 1000;
 const byName = new Map(); // a Trainer's or special Energy's name → whether any print of it is legal: an older print is too
-async function standardNow(raw) {
-  const own = raw.legal && typeof raw.legal === "object" ? Boolean(raw.legal.standard) : null;
+// where: "standard" | "expanded"
+async function legalNow(raw, where) {
+  const own = raw.legal && typeof raw.legal === "object" ? Boolean(raw.legal[where]) : null;
+  const name = `${where}:${raw.name}`;
   if (own !== false || raw.category === "Pokemon") return own;
-  if (!byName.has(raw.name))
+  if (!byName.has(name))
     byName.set(
-      raw.name,
-      fetch(`https://api.tcgdex.net/v2/en/cards?name=${encodeURIComponent(`eq:${raw.name}`)}&legal.standard=true&pagination:page=1&pagination:itemsPerPage=1`)
+      name,
+      fetch(`https://api.tcgdex.net/v2/en/cards?name=${encodeURIComponent(`eq:${raw.name}`)}&legal.${where}=true&pagination:page=1&pagination:itemsPerPage=1`)
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
         .then((list) => Array.isArray(list) && list.length > 0)
     );
-  return byName.get(raw.name).catch(() => (byName.delete(raw.name), null));
+  return byName.get(name).catch(() => (byName.delete(name), null));
 }
 function useDeckFacts(deck, online, onFacts) {
   const asked = useRef(new Set());
@@ -133,14 +139,15 @@ function useDeckFacts(deck, online, onFacts) {
   useEffect(() => {
     if (!deck) return;
     const key = (c) => `${c.lang}:${c.cardId}:${online}`;
-    const todo = deck.cards.filter((c) => (!c.play || Date.now() - c.play.at > OLD) && !asked.current.has(key(c))).slice(0, 6);
+    const todo = deck.cards.filter((c) => (!c.play || !("exp" in c.play) || Date.now() - c.play.at > OLD) && !asked.current.has(key(c))).slice(0, 6);
     if (!todo.length) return;
     let live = true;
     Promise.all(
       todo.map(async (c) => {
         try {
           const raw = await getCard(c.cardId, c.lang);
-          return raw && [`${c.lang}:${c.cardId}`, { ...playOf(raw, c.lang === "ja" ? null : await standardNow(raw)), rarityName: String(raw.rarity || "") }];
+          const legal = raw && c.lang !== "ja" ? await Promise.all([legalNow(raw, "standard"), legalNow(raw, "expanded")]) : [null, null];
+          return raw && [`${c.lang}:${c.cardId}`, { ...playOf(raw, ...legal), rarityName: String(raw.rarity || "") }];
         } catch {
           return null; // offline and never opened: next time
         }
@@ -188,8 +195,9 @@ function useDeckPrices(cards, on, online) {
 function DeckCardPanel({ card, deck, collection, others, online, onQty, onVersion, onDetails, onSetVersion, onClose }) {
   const info = useCardText(card.cardId, card.lang, online);
   const raw = info.raw;
-  // Standard as the deck's warnings see it: an older print of a Trainer that is still legal counts (playOf)
-  const legal = info.data?.legal && typeof card.play?.std === "boolean" ? { ...info, data: { ...info.data, legal: { ...info.data.legal, standard: card.play.std } } } : info;
+  // legal as the deck's warnings see it: an older print of a Trainer that is still legal counts (playOf)
+  const { std, exp } = card.play || {};
+  const legal = info.data?.legal ? { ...info, data: { ...info.data, legal: { standard: std ?? info.data.legal.standard, expanded: exp ?? info.data.legal.expanded } } } : info;
   const energy = deck.energy && isBasicEnergy(card);
   const { entries } = copiesOf(collection, card);
   const exact = entries.filter((e) => (e.version || "") === (card.version || "")).reduce((n, e) => n + e.qty, 0);
@@ -278,9 +286,9 @@ function DeckOptions({ deck, taken, onSave, onCopy, onDelete, onClose }) {
   return (
     <Panel onClose={close} title="Deck options" data="deck-options" close bodyClassName="space-y-4">
       <Field label="Deck name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} error={error} />
+      <FormatPicker value={deck.format} onChange={(format) => onSave({ format })} />
       <div className="divide-y rounded-lg border px-3">
         {row("deck-energy", "Always count basic Energy", "Off: only the ones in your collection. Special Energy always needs to be yours.", deck.energy, (energy) => onSave({ energy }))}
-        {row("deck-small", `Warn under ${SIZE} cards`, "Turn off for smaller decks, like 40 or 20.", !deck.small, (on) => onSave({ small: !on }))}
       </div>
       <Button variant="secondary" className="h-11 w-full font-bold" onClick={onCopy}><Copy /> Copy this deck</Button>
       <HoldButton variant="ghost" className="h-11 w-full font-bold text-destructive" onTap={() => setAsking(true)} onHold={onDelete}>
@@ -291,6 +299,27 @@ function DeckOptions({ deck, taken, onSave, onCopy, onDelete, onClose }) {
           Only the deck goes. Your collection stays as it is.
         </ConfirmDialog>
       )}
+    </Panel>
+  );
+}
+
+// The list's own: how the decks are ordered, and which types show
+function ListSortFilter({ f, shown, onChange, onReset, onClose }) {
+  return (
+    <Panel
+      onClose={onClose}
+      title="Sort and filter"
+      description="Choose the order, and which decks to show."
+      hideDescription
+      data="decks-sort"
+      side="right"
+      bodyClassName="space-y-5"
+      action={(listFilters(f) > 0 || f.sort !== "recent") && <Button variant="link" className="h-8 px-0 font-semibold" onClick={onReset}>Reset</Button>}
+      footer={<Button className="h-12 w-full text-base font-bold" onClick={onClose}>{shown ? `Show ${plural(shown, "deck")}` : "No decks match. Close"}</Button>}
+    >
+      <Group title="SORT BY">{one(LIST_SORTS, f.sort, (sort) => onChange({ sort }))}</Group>
+      <Group title="TYPE">{one(FORMATS.map((x) => [x.id, x.name]), f.format, (format) => onChange({ format }), "All")}</Group>
+      <Group title="YOUR CARDS">{one(LIST_HAVE, f.have, (have) => onChange({ have }), "All")}</Group>
     </Panel>
   );
 }
@@ -325,6 +354,9 @@ function DeckSortFilter({ f, shown, onChange, onReset, onClose }) {
 // onChange(id, deck => deck), onFacts(id, Map), onWish(cards): missing cards to the Wishlist, onDetails(card)
 export default function Decks({ decks, collection, open, setOpen, online, onCreate, onChange, onFacts, onCopy, onDelete, onFind, onPick, onWish, onDetails, onRemoved }) {
   const [naming, setNaming] = useState(false);
+  const [query, setQuery] = useState("");
+  const [f, setF] = useState(LIST_FILTER); // the list's sort and filter
+  const [sorting, setSorting] = useState(false);
   const deck = decks.find((d) => d.id === open);
   const taken = (name, except) => decks.some((d) => d.id !== except && norm(d.name) === norm(name));
   const index = useMemo(() => ownedIndex(collection), [collection]);
@@ -363,38 +395,65 @@ export default function Decks({ decks, collection, open, setOpen, online, onCrea
         )}
       </>
     );
+  const rows = decks.map((d) => {
+    const cards = deckOrder(withHave(d, index));
+    return { deck: d, cards, n: total(d), have: sum(cards, "have") };
+  });
+  const shown = pickDecks(rows, query, f);
+  const change = (patch) => setF((x) => ({ ...x, ...patch }));
+  const filtered = listFilters(f) > 0;
+  const chips = [f.format && [formatOf(f).name, { format: "" }], f.have && [LIST_HAVE.find(([k]) => k === f.have)[1], { have: "" }]];
   return (
     <div className="space-y-3">
+      {decks.length > 0 && (
+        <SearchBar
+          label="Search my decks"
+          placeholder="Search deck or card name"
+          value={query}
+          onChange={setQuery}
+          tools={<SortFilterButton count={listFilters(f)} onClick={() => setSorting(true)} />}
+          below={<FilterChips given={chips} onChange={change} />}
+        />
+      )}
+      <div className="flex items-center gap-3">
+        <p className="min-w-0 flex-1 text-sm text-muted-foreground" role="status" data-decks-count>
+          {query.trim() || filtered ? `${shown.length} of ${plural(decks.length, "deck")}` : plural(decks.length, "deck")}
+        </p>
+        <Button className="h-11 font-bold" onClick={() => setNaming(true)} data-tour="deck-new">
+          <FolderPlus /> New
+        </Button>
+      </div>
       {!decks.length ? (
         <Card className="mx-auto max-w-xl items-center gap-1 px-4 py-8 text-center text-sm text-muted-foreground" data-decks-empty>
           <DeckMenuIcon className="mb-1 size-20" />
           <p className="font-bold text-foreground">No decks yet</p>
           <p>Make a deck and see which of its cards you have. It never changes your collection.</p>
         </Card>
+      ) : !shown.length ? (
+        <EmptyState title={query.trim() ? `No deck matches “${query.trim()}”` : "No decks match your filters"} text={query.trim() && filtered ? "with your filters on." : "Try something else."} data="decks">
+          <ClearButtons query={query.trim()} filtered={filtered} onClearSearch={() => setQuery("")} onClearFilters={() => setF({ ...LIST_FILTER, sort: f.sort })} />
+        </EmptyState>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]" data-tour="deck-list">
-          {[...decks].sort((a, b) => b.changed - a.changed).map((d) => {
-            const cards = deckOrder(withHave(d, index));
-            const n = total(d);
-            return (
-              <Card key={d.id} className="gap-0 overflow-hidden py-0">
-                <button type="button" className="flex items-center gap-3 p-2.5 text-left" onClick={() => setOpen(d.id)} data-deck={d.id}>
-                  <span className="block w-32 shrink-0"><Cover cards={cards.filter((c) => c.img)} /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 font-bold break-words">{d.name}</span>
-                    <span className="block text-xs text-muted-foreground">{d.small ? plural(n, "card") : `${n}/${SIZE} cards`}</span>
-                    {n > 0 && <span className="block text-xs text-muted-foreground">You have {sum(cards, "have")}</span>}
-                  </span>
-                </button>
-              </Card>
-            );
-          })}
+        // the same shelf as My Binder
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(min(100px+8.2vw,280px),1fr))]" data-tour="deck-list">
+          {shown.map(({ deck: d, cards, n, have }) => (
+            <Card key={d.id} className="gap-0 overflow-hidden py-0">
+              <button type="button" className="flex flex-col gap-2 p-2.5 text-left" onClick={() => setOpen(d.id)} data-deck={d.id}>
+                <Cover cards={cards.filter((c) => c.img)} />
+                <span className="min-w-0">
+                  <span className="block truncate font-bold">{d.name}</span>
+                  <span className="block text-xs text-muted-foreground">{sizeText(d, n)}{n > 0 && ` · you have ${have}`}</span>
+                  <FormatTag deck={d} className="mt-1" />
+                </span>
+              </button>
+            </Card>
+          ))}
+          {!query.trim() && !filtered && (
+            <button type="button" onClick={() => setNaming(true)} className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed text-sm font-semibold text-muted-foreground hover:bg-muted">
+              <Plus className="size-6" /> New deck
+            </button>
+          )}
         </div>
-      )}
-      {bar(
-        <Button className="h-12 w-full text-base font-bold" onClick={() => setNaming(true)} data-tour="deck-new">
-          <Plus /> New deck
-        </Button>
       )}
       {naming && (
         <NameDialog
@@ -402,14 +461,17 @@ export default function Decks({ decks, collection, open, setOpen, online, onCrea
           title="New deck"
           action="Create"
           placeholder="e.g. Dragapult ex"
+          type="standard"
+          Picker={FormatPicker}
           taken={(n) => taken(n)}
           onClose={() => setNaming(false)}
-          onSave={(name) => {
+          onSave={(name, format) => {
             setNaming(false);
-            setOpen(onCreate(name));
+            setOpen(onCreate(name, format));
           }}
         />
       )}
+      {sorting && <ListSortFilter f={f} shown={shown.length} onChange={change} onReset={() => setF(LIST_FILTER)} onClose={() => setSorting(false)} />}
     </div>
   );
 }
@@ -480,9 +542,12 @@ function OneDeck({ deck, decks, collection, index, online, taken, onBack, onChan
           <ChevronLeft className="size-6" />
         </Button>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-lg leading-tight font-extrabold">{deck.name}</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="truncate text-lg leading-tight font-extrabold">{deck.name}</h2>
+            <FormatTag deck={deck} />
+          </div>
           <p className="text-xs text-muted-foreground" data-deck-count>
-            {deck.small ? plural(n, "card") : `${n}/${SIZE} cards`}
+            {sizeText(deck, n)}
             {n > 0 && ` · you have ${have}`}
           </p>
         </div>

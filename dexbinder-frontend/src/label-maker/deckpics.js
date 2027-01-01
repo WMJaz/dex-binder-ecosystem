@@ -163,7 +163,7 @@ function list(info, cards, showHave) {
   return canvas;
 }
 
-// info: { name, trainer, count, total, date }; cards in deck order, with have; showHave: missing cards greyed
+// info: { name, format, trainer, count, total, date }; cards in deck order, with have; showHave: missing cards greyed
 export async function deckPicture(info, cards, style, showHave) {
   await fontsReady();
   const canvas = style === "list" ? list(info, cards, showHave) : await grid(info, cards, showHave);

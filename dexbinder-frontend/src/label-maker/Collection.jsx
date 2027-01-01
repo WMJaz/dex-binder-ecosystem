@@ -195,7 +195,7 @@ export function StickyStrip({ className, wrap, children }) {
 // The search bar of My Collection. It stays pinned under the header while the page scrolls.
 // tools: shown beside the search box (the Sort and filter button); below: under it (the filters that are on)
 // Its height goes in --search, so a bar pinned under it (My Dex's "All sets") stacks below it instead of on it.
-export function SearchBar({ value, onChange, tools, below, label = "Search my cards" }) {
+export function SearchBar({ value, onChange, tools, below, label = "Search my cards", placeholder = "Search name, set or number" }) {
   const bar = useRef(null);
   useEffect(() => {
     const el = bar.current;
@@ -220,7 +220,7 @@ export function SearchBar({ value, onChange, tools, below, label = "Search my ca
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && value && (e.preventDefault(), onChange(""))}
-          placeholder="Search name, set or number"
+          placeholder={placeholder}
           aria-label={label}
         />
         {value && (
@@ -1008,7 +1008,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
 // Asks for a binder name (new binder, or rename)
 // type: also choose the binder's type (Collection or For Sale); onSave(name, type)
 // noun: "binder", or "deck" (Deck Builder: no type to pick)
-export function NameDialog({ title, initial = "", action, taken, onSave, onClose, type: startType, typeNote, noun = "binder", placeholder = "e.g. Eeveelutions, Card show" }) {
+export function NameDialog({ title, initial = "", action, taken, onSave, onClose, type: startType, typeNote, noun = "binder", placeholder = "e.g. Eeveelutions, Card show", Picker = TypePicker }) {
   const [name, setName] = useState(initial);
   const [type, setType] = useState(startType);
   const [tried, setTried] = useState(false);
@@ -1018,7 +1018,7 @@ export function NameDialog({ title, initial = "", action, taken, onSave, onClose
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className={cn("gap-4 p-4 sm:p-6", !startType && "top-[30%]")}>
         <DialogTitle className="font-extrabold">{title}</DialogTitle>
-        <DialogDescription className="sr-only">Type the {noun}'s name.</DialogDescription>
+        <DialogDescription className="sr-only">Type the {noun}'s name{startType && ", and pick its type"}.</DialogDescription>
         <form
           className="grid gap-3"
           onSubmit={(e) => {
@@ -1028,7 +1028,7 @@ export function NameDialog({ title, initial = "", action, taken, onSave, onClose
           }}
         >
           <Field label={noun === "deck" ? "Deck name" : "Binder name"} value={name} autoFocus={!startType} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder={placeholder} error={tried ? error : ""} />
-          {startType && <TypePicker value={type} onChange={setType} />}
+          {startType && <Picker value={type} onChange={setType} />}
           {typeNote && type !== startType && <p className="text-xs text-muted-foreground">{typeNote(type)}</p>}
           <div className="grid grid-cols-2 gap-2">
             <Button type="button" variant="outline" className="h-11" onClick={onClose}>Cancel</Button>

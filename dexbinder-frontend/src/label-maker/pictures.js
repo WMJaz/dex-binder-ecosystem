@@ -100,7 +100,7 @@ export function header(ctx, info, page, pages) {
   ctx.font = `800 64px ${FONT}`;
   ctx.fillText(fit(ctx, info.name, right - M), M, 100);
   ctx.font = `600 32px ${FONT}`;
-  const line = [info.trainer && `by ${info.trainer}`, `${info.count} card${info.count === 1 ? "" : "s"}`, info.total].filter(Boolean).join(" · ");
+  const line = [info.trainer && `by ${info.trainer}`, `${info.count} card${info.count === 1 ? "" : "s"}`, info.total, info.format].filter(Boolean).join(" · ");
   ctx.fillText(fit(ctx, line, W - 2 * M), M, 152);
   if (info.contact) {
     ctx.font = `700 32px ${FONT}`;

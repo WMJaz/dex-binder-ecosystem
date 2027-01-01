@@ -25,7 +25,7 @@ import { allCollectrFixes, restoreCollectrFixes } from "./collectr";
 import Finder from "./Finder";
 import ComparePage from "./Compare";
 import Decks from "./Decks";
-import { addToDeck, loadDecks, mergeDecks, newDeck, isBasicEnergy, roomFor, same as sameInDeck, sameName, saveDecks, LIMIT, total as deckTotal } from "./decks";
+import { addToDeck, loadDecks, mergeDecks, newDeck, isBasicEnergy, roomFor, same as sameInDeck, sameName, saveDecks, limitOf, total as deckTotal } from "./decks";
 import { MAX as COMPARE_MAX, fromDetails, inList, loadCompare, saveCompare } from "./compare";
 import { BINDER, DEX, FilterChips, SortFilterButton, SortFilterSheet, binderFilters, dexFilters, filterCards, filterSets, rarityOf, useSortFilter } from "./SortFilter";
 import { ALL, FAV, WISH, addCard, cardFromLabel, copiesOf, labelFromCard, dexSets, loadCollection, matchCard, mergeCollection, newId as entryId, readSaved, saveCollection, sameCardAnyVersion, setVersion, setWants, setWish, settleWants, wishFor } from "./collection";
@@ -742,7 +742,7 @@ export default function App() {
     const names = new Set(decksRef.current.map((x) => x.name.toLowerCase()));
     let name = `${d.name.slice(0, 32)} copy`;
     for (let n = 2; names.has(name.toLowerCase()); n++) name = `${d.name.slice(0, 32)} copy ${n}`;
-    const twin = { ...d, ...newDeck(name), energy: d.energy, small: d.small, cards: d.cards.map((c) => ({ ...c, id: entryId() })) };
+    const twin = { ...d, ...newDeck(name, d.format), energy: d.energy, cards: d.cards.map((c) => ({ ...c, id: entryId() })) };
     setDecks((list) => [...list, twin]);
     setDeckOpen(twin.id);
     showToast({ text: `Made “${name}”`, kind: "success" });
@@ -757,7 +757,7 @@ export default function App() {
   // Find card and Scan inside a deck: into the deck only, never the collection
   const addFoundToDeck = (details, n) => {
     const d = openDeck && decksRef.current.find((x) => x.id === openDeck.id);
-    if (d && details.cardId && roomFor(d, cardFromLabel(details)) < 1) return { skip: `“${openDeck.name}” already has ${sameName(d, details)} ${details.name}. The limit is ${LIMIT}.` };
+    if (d && details.cardId && roomFor(d, cardFromLabel(details)) < 1) return { skip: `“${openDeck.name}” already has ${sameName(d, details)} ${details.name}. The limit is ${limitOf(d)}.` };
     const r = d && details.cardId && addToDeck(d, { ...cardFromLabel(details), setCount: details.setCount }, n);
     if (!r) return { skip: "This card can't go in the deck." };
     changeDeck(d.id, () => r.deck);
@@ -1036,8 +1036,8 @@ export default function App() {
               open={deckOpen}
               setOpen={(id) => (setDeckOpen(id), scrollTo({ top: 0 }))}
               online={online}
-              onCreate={(name) => {
-                const d = newDeck(name);
+              onCreate={(name, format) => {
+                const d = newDeck(name, format);
                 setDecks((list) => [...list, d]);
                 keepData();
                 return d.id;
@@ -1399,9 +1399,9 @@ export default function App() {
         <CollectionPicker
           kind="deck"
           title={`Add cards to “${openDeck.name}”`}
-          note="Tap the cards to add, then press Add. One copy each, up to 4 of a card. Tap a card in the deck to change it."
+          note={`Tap the cards to add, then press Add. One copy each${limitOf(openDeck) > 1 ? `, up to ${limitOf(openDeck)} of a card` : ""}. Tap a card in the deck to change it.`}
           cards={collection.cards.filter((c) => c.cardId)}
-          already={(c) => (openDeck.cards.some((x) => sameInDeck(x, c)) ? "In this deck" : roomFor(openDeck, c) < 1 ? `${LIMIT} in this deck` : "")}
+          already={(c) => (openDeck.cards.some((x) => sameInDeck(x, c)) ? "In this deck" : roomFor(openDeck, c) < 1 ? `${limitOf(openDeck)} in this deck` : "")}
           onClose={() => setDeckPick(false)}
           onFind={() => (setDeckPick(false), setDeckFind("find"))}
           online={online}
@@ -1413,7 +1413,7 @@ export default function App() {
             setDeckPick(false);
             const n = deckTotal(after) - deckTotal(before);
             const out = got.length - n;
-            showToast({ text: `Added ${n} ${n === 1 ? "card" : "cards"} to the deck${out ? `. ${out} left out: the limit is ${LIMIT} of a card` : ""}`, kind: "success" });
+            showToast({ text: `Added ${n} ${n === 1 ? "card" : "cards"} to the deck${out ? `. ${out} left out: the limit is ${limitOf(openDeck)} of a card` : ""}`, kind: "success" });
           }}
         />
       )}

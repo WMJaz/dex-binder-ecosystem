@@ -190,9 +190,12 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     basic Energy always counts unless turned off for the deck, special Energy never does. Cards are added with Find
     card and Scan (`collect.copies`: a counter beside Add to deck) and My collection. Order: Pokémon lines, Trainers by
     kind, Energy; what that needs (stage, kind, legality: `play`) comes from TCGdex and stays with the deck. An older
-    Trainer print counts as Standard when any print of that name is. At most 4 of a card by name go in (`roomFor`, V 1.14.1; basic Energy has no limit). A deck
+    Trainer print counts as Standard when any print of that name is. A deck has a type (`formats.js`, `Formats.jsx`, V 1.14.10): Standard, Expanded, Gym
+    Leader Challenge, Build & Battle or Free. It sets the size, how many of a card by name go in (`roomFor`; basic Energy
+    has no limit) and the warnings, and each has its rules in the app with the official link. Banned lists aren't checked
+    yet. Decks from before are Standard, or Free when their under-60 warning was off. A deck
     card's window has the picture on top (`Panel`'s `lead` and `under`, V 1.14.2), legality beside it and the card's text at the end; its phone drawer
-    opens at most 60% high and grows with the finger (`grow`, `useGrow.js`, V 1.14.8). Warnings (under 60 unless turned off, over 4 from older data, ACE
+    opens at most 60% high and grows with the finger (`grow`, `useGrow.js`, V 1.14.8). Warnings (size, too many of a card, ACE
     SPEC, Radiant, not in Standard) are behind a small button and never stop anything. Share: a picture, a list, text
     for Pokémon TCG Live (`liveText`: promos as PR-SV…, basic Energy as `Basic {R} Energy SVE 2`, no Japanese cards), or a
     view-only link (`deckLink` in share.js, `g: 1`). "All in color" puts nothing about what you own in the link.

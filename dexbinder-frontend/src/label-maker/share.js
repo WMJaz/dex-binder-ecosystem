@@ -8,6 +8,7 @@
 // skip it.
 // p (V 1.12.6): the prices you noted from PriceCharting (pcprices.js), by the card's place in x:
 // [[place, [[grade, usd, at], …]], …]; older viewers skip it. k (V 1.13.0): the same, from Collectr.
+import { isFormat } from "./formats";
 import { CURRENCIES } from "./collection";
 import { cleanVersion } from "./versions";
 import { allPrices, packPrices, priceKey, unpackPrices } from "./pcprices";
@@ -71,7 +72,7 @@ export async function deckLink(deck, cards, { trainer, showHave }) {
     return showHave ? [id, c.qty, c.have] : [id, c.qty];
   });
   const k = kinds.map((name) => cards.filter((c) => (kinds.includes(c.category) ? c.category : "") === name).length);
-  return pack({ v: 1, g: 1, n: deck.name, t: trainer || "", d: Date.now(), h: showHave ? 1 : 0, k, x });
+  return pack({ v: 1, g: 1, m: deck.format, n: deck.name, t: trainer || "", d: Date.now(), h: showHave ? 1 : 0, k, x });
 }
 async function pack(data) {
   const bytes = new TextEncoder().encode(JSON.stringify(data));
@@ -120,7 +121,7 @@ export async function readShare(hash = location.hash) {
     const cut = (Array.isArray(d.k) ? d.k : []).map((n) => (Number.isInteger(n) && n > 0 ? n : 0));
     const kindAt = (i) => ["Pokemon", "Trainer", "Energy", ""].find((_, s) => i < cut.slice(0, s + 1).reduce((a, b) => a + b, 0)) || "";
     return {
-      deck: true, name: text(d.n, 60) || "Deck", trainer: text(d.t, 20), at: Number.isFinite(d.d) && d.d > 0 ? d.d : 0, showHave: d.h === 1, copies: true, wanted: [],
+      deck: true, format: isFormat(d.m) ? d.m : "", name: text(d.n, 60) || "Deck", trainer: text(d.t, 20), at: Number.isFinite(d.d) && d.d > 0 ? d.d : 0, showHave: d.h === 1, copies: true, wanted: [],
       cards: cards.map((c) => ({ ...c, category: kindAt(+c.key.slice(1)), have: Math.min(c.qty, Math.floor(c.price || 0)), price: null })),
     };
   }

@@ -1,20 +1,21 @@
 // Deck Builder (V 1.14.0): your decks. Saved only in this browser (localStorage), and in backups.
 //
 // [{ id, name, created, changed,
-//    energy (true: basic Energy always counts as yours), small (true: no "under 60" warning, for 40 or 20 card decks),
+//    energy (true: basic Energy always counts as yours), format (its type, formats.js; decks from before V 1.14.10 had
+//    small: true for no "under 60" warning: those became Free, the others Standard),
 //    cards: [{ id, cardId, setId, lang, name, set, number, setCount, img, version, rarityName, category, types, qty, play }] }]
 //
 // A deck never changes your collection. Each version of a card is its own entry, as in the collection; whether you
 // have it is worked out from the collection, for exactly that card and version.
 // play: what a deck needs to know of a card, from the card database (filled in while online, kept with the deck):
 //   { stage, from (evolves from), kind ("Supporter", "Item"…; an Energy's "Normal" | "Special"), mark, std (legal in
-//   Standard: true | false | null not known), at (when it was asked) }
+//   Standard: true | false | null not known), exp (the same for Expanded; missing when not asked yet), at (when it was asked) }
 import { newId, readSaved } from "./collection";
 import { cleanVersion, versionBadge } from "./versions";
 import { setCode } from "./setcodes";
+import { formatOf, hasRuleBox, isFormat } from "./formats";
 
 const KEY = "dexDecks";
-export const SIZE = 60;
 const MAX_CARDS = 300; // different cards in one deck
 const text = (v, max = 200) => (v == null ? "" : String(v).slice(0, max));
 const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
@@ -22,7 +23,7 @@ const copies = (n) => Math.max(1, Math.min(99, Math.floor(+n) || 1));
 
 function cleanPlay(p) {
   if (!isObj(p) || !+p.at) return null;
-  return { stage: text(p.stage, 20), from: text(p.from, 80), kind: text(p.kind, 40), mark: text(p.mark, 4), std: typeof p.std === "boolean" ? p.std : null, at: +p.at };
+  return { stage: text(p.stage, 20), from: text(p.from, 80), kind: text(p.kind, 40), mark: text(p.mark, 4), std: typeof p.std === "boolean" ? p.std : null, ...("exp" in p && { exp: typeof p.exp === "boolean" ? p.exp : null }), at: +p.at };
 }
 export function cleanDeckCard(c) {
   return {
@@ -46,7 +47,7 @@ export function cleanDecks(list) {
     }
     const id = text(d.id) && !seen.has(text(d.id)) ? text(d.id) : newId();
     seen.add(id);
-    return { id, name: text(d.name, 60).trim() || "Deck", created: +d.created || Date.now(), changed: +d.changed || +d.created || Date.now(), energy: d.energy !== false, small: d.small === true, cards };
+    return { id, name: text(d.name, 60).trim() || "Deck", created: +d.created || Date.now(), changed: +d.changed || +d.created || Date.now(), energy: d.energy !== false, format: isFormat(d.format) ? d.format : d.small === true ? "free" : "standard", cards };
   });
 }
 export const loadDecks = () => cleanDecks(readSaved(KEY, Array.isArray));
@@ -59,18 +60,19 @@ export function saveDecks(decks) {
   }
 }
 export const isDecksKey = (key) => key === KEY;
-export const newDeck = (name) => ({ id: newId(), name, created: Date.now(), changed: Date.now(), energy: true, small: false, cards: [] });
+export const newDeck = (name, format = "standard") => ({ id: newId(), name, created: Date.now(), changed: Date.now(), energy: true, format, cards: [] });
 
 export const same = (a, b) => a.cardId === b.cardId && a.lang === b.lang && (a.version || "") === (b.version || "");
 export const total = (deck) => deck.cards.reduce((n, c) => n + c.qty, 0);
 const touched = (deck, cards) => ({ ...deck, cards, changed: Date.now() });
 
-// At most 4 of a card in a deck (V 1.14.1): by name, so its versions, art and sets count together. Basic Energy: no limit.
+// At most so many of a card in a deck (V 1.14.1; formats.js: 4, GLC 1, or any number): by name, so its versions, art
+// and sets count together. Basic Energy: no limit.
 // A deck that already has more (made before, or from a backup) keeps them, and only the warning says so.
-export const LIMIT = 4;
+export const limitOf = (deck) => formatOf(deck).limit;
 const nameOf = (c) => String(c.name || "").replace(/’/g, "'").toLowerCase().trim();
 export const sameName = (deck, card) => deck.cards.filter((c) => nameOf(c) === nameOf(card)).reduce((n, c) => n + c.qty, 0);
-export const roomFor = (deck, card) => (isBasicEnergy(card) || deck.cards.some((c) => nameOf(c) === nameOf(card) && isBasicEnergy(c)) ? 99 : Math.max(0, LIMIT - sameName(deck, card)));
+export const roomFor = (deck, card) => (!limitOf(deck) || isBasicEnergy(card) || deck.cards.some((c) => nameOf(c) === nameOf(card) && isBasicEnergy(c)) ? 99 : Math.max(0, limitOf(deck) - sameName(deck, card)));
 
 // Adds copies of a card (the same card and version adds up), as many as the limit leaves room for.
 // Returns { deck, entry, added }, or null when nothing can go in
@@ -105,10 +107,10 @@ export const SECTIONS = [["Pokemon", "Pokémon"], ["Trainer", "Trainer"], ["Ener
 export const sectionOf = (c) => (["Pokemon", "Trainer", "Energy"].includes(c.category) ? c.category : "");
 
 // The card database's answer → play, and what the deck lacks
-export function playOf(raw, std) {
+export function playOf(raw, std, exp) {
   return {
     category: text(raw.category), types: (raw.types || []).map(String).slice(0, 2),
-    play: { stage: text(raw.stage), from: text(raw.evolveFrom), kind: text(raw.category === "Energy" ? raw.energyType || "Normal" : raw.trainerType), mark: text(raw.regulationMark), std, at: Date.now() },
+    play: { stage: text(raw.stage), from: text(raw.evolveFrom), kind: text(raw.category === "Energy" ? raw.energyType || "Normal" : raw.trainerType), mark: text(raw.regulationMark), std, exp, at: Date.now() },
   };
 }
 
@@ -182,29 +184,46 @@ export function deckOrder(cards) {
   });
 }
 
-// ---- Warnings: only said, nothing is ever stopped
+// ---- Warnings: only said, nothing is ever stopped. What they look at depends on the deck's type (formats.js)
 // Each: { title, text, list: names } (V 1.14.9; shown in a panel, one bullet each)
+const joined = (l) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l.at(-1)}`);
 export function warnings(deck) {
   const out = [];
   const n = total(deck);
-  if (!n) return out;
+  const f = formatOf(deck);
+  if (!n || !f.size) return out;
   const say = (title, text, list = []) => out.push({ title, text, list });
   const count = (is) => deck.cards.filter(is).reduce((s, c) => s + c.qty, 0);
+  const names = (is) => [...new Set(deck.cards.filter(is).map((c) => c.name))];
   const cards = (q) => `${q} ${q === 1 ? "card" : "cards"}`;
-  if (n < SIZE && !deck.small) say(`${cards(SIZE - n)} short`, `You have ${n}. A standard deck has ${SIZE}.`);
-  if (n > SIZE) say(`${cards(n - SIZE)} too many`, `You have ${n}. A standard deck has ${SIZE}.`);
+  if (n !== f.size) say(`${cards(Math.abs(f.size - n))} ${n < f.size ? "short" : "too many"}`, `You have ${n}. This deck needs ${f.size}.`);
   // a finished deck without a Basic Pokémon can't start a game. Only once TCGdex has told every Pokémon's stage
   const mons = deck.cards.filter((c) => c.category === "Pokemon");
   const basic = (c) => c.play.stage === "Basic" || c.play.stage === "Baby" || (!c.play.stage && !c.play.from);
-  if ((n >= SIZE || deck.small) && mons.every((c) => c.play) && !mons.some(basic)) say("No Basic Pokémon", "A deck needs at least 1 to start a game.");
-  const names = new Map();
-  for (const c of deck.cards) if (!isBasicEnergy(c)) names.set(c.name, (names.get(c.name) || 0) + c.qty);
-  const over = [...names].filter(([, q]) => q > LIMIT);
-  if (over.length) say("Too many of the same card", `The limit is ${LIMIT}, all versions together.`, over.map(([name, q]) => `${name}: ${q}`));
-  if (count(isAceSpec) > 1) say("Too many ACE SPEC cards", `You have ${count(isAceSpec)}. The limit is 1.`);
-  if (count(isRadiant) > 1) say("Too many Radiant Pokémon", `You have ${count(isRadiant)}. The limit is 1.`);
-  const old = [...new Set(deck.cards.filter((c) => c.play?.std === false && !isBasicEnergy(c)).map((c) => c.name))];
-  if (old.length) say("Not in Standard now", "", old);
+  if (n >= f.size && mons.every((c) => c.play) && !mons.some(basic)) say("No Basic Pokémon", "A deck needs at least 1 to start a game.");
+  if (f.id === "glc") {
+    const typed = mons.filter((c) => c.types.length);
+    const all = [...new Set(typed.flatMap((c) => c.types))];
+    // a Pokémon with two types fits either
+    if (typed.length && !all.some((t) => typed.every((c) => c.types.includes(t)))) say("More than 1 Pokémon type", `You have ${joined(all)}.`);
+  }
+  if (f.limit) {
+    const by = new Map();
+    for (const c of deck.cards) if (!isBasicEnergy(c)) by.set(c.name, (by.get(c.name) || 0) + c.qty);
+    const over = [...by].filter(([, q]) => q > f.limit);
+    if (over.length) say("Too many of the same card", `The limit is ${f.limit}, all versions together.`, over.map(([name, q]) => `${name}: ${q}`));
+  }
+  if (f.id === "glc") {
+    const box = names(hasRuleBox);
+    if (box.length) say("Rule Box cards not allowed", "", box);
+    const ace = names(isAceSpec);
+    if (ace.length) say("ACE SPEC cards not allowed", "", ace);
+  } else if (f.legal) {
+    if (count(isAceSpec) > 1) say("Too many ACE SPEC cards", `You have ${count(isAceSpec)}. The limit is 1.`);
+    if (count(isRadiant) > 1) say("Too many Radiant Pokémon", `You have ${count(isRadiant)}. The limit is 1.`);
+  }
+  const old = f.legal ? names((c) => c.play?.[f.legal] === false && !isBasicEnergy(c)) : [];
+  if (old.length) say(f.legal === "std" ? "Not in Standard now" : "Not in Expanded", "", old);
   return out;
 }
 
@@ -245,6 +264,22 @@ export function liveText(cards) {
   return { text: parts.length ? `${parts.join("\n\n")}\n\nTotal Cards: ${all}` : "", left };
 }
 
+// ---- The list of decks: search (its name, or a card in it), sort and filter (V 1.14.10)
+export const LIST_SORTS = [["recent", "Last changed"], ["name", "Name A–Z"], ["new", "Newest"], ["have", "Most complete"]];
+export const LIST_FILTER = { sort: "recent", format: "", have: "" };
+export const LIST_HAVE = [["all", "Have all cards"], ["miss", "Missing cards"]];
+export const listFilters = (f) => (f.format ? 1 : 0) + (f.have ? 1 : 0);
+// rows: [{ deck, n, have }]
+export function pickDecks(rows, query, f) {
+  const q = query.toLowerCase().trim();
+  const part = (r) => (r.n ? r.have / r.n : 0);
+  return rows
+    .filter(({ deck: d, n, have }) => (!q || d.name.toLowerCase().includes(q) || d.cards.some((c) => c.name.toLowerCase().includes(q))) && (!f.format || d.format === f.format) && (!f.have || (f.have === "all" ? n > 0 && have >= n : have < n)))
+    .sort((a, b) =>
+      f.sort === "name" ? a.deck.name.localeCompare(b.deck.name) : f.sort === "new" ? b.deck.created - a.deck.created : (f.sort === "have" && part(b) - part(a)) || b.deck.changed - a.deck.changed
+    );
+}
+
 // ---- Search, sort and filter inside a deck
 export const DECK_SORTS = [["deck", "Deck order"], ["name", "Name A–Z"], ["need", "Missing first"], ["price", "Highest price"]];
 export const HAVE = [["have", "Have"], ["miss", "Missing"]];
@@ -271,5 +306,6 @@ export function mergeDecks(mine, theirs) {
   const ids = new Set(mine.map((d) => d.id));
   return [...mine, ...theirs.filter((d) => !have.has(print(d))).map((d) => (ids.has(d.id) ? { ...d, id: newId() } : d))];
 }
-// For the backup reminder: what you did, not what the card database filled in
-export const deckPrint = (decks) => decks.map(({ changed, cards, ...d }) => ({ ...d, cards: cards.map(({ play, category, types, ...c }) => c) }));
+// For the backup reminder: what you did, not what the card database filled in. (Written as before V 1.14.10, so a
+// backup made then still counts)
+export const deckPrint = (decks) => decks.map(({ changed, cards, format, ...d }) => ({ ...d, small: format === "free", ...(!["standard", "free"].includes(format) && { format }), cards: cards.map(({ play, category, types, ...c }) => c) }));
