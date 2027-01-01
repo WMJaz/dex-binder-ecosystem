@@ -119,9 +119,31 @@ export function ownedIndex(collection) {
   for (const c of collection.cards) if (c.cardId) map.set(keyOf(c), (map.get(keyOf(c)) || 0) + c.qty);
   return map;
 }
-// Every card with have: how many of the deck's copies you have
-export const withHave = (deck, index) =>
-  deck.cards.map((c) => ({ ...c, have: deck.energy && isBasicEnergy(c) ? c.qty : Math.min(c.qty, index.get(keyOf(c)) || 0) }));
+// Every card with have: how many of the deck's copies you have. Copies whose version was never set count too (V 1.14.6),
+// after the exact ones and each only once: loose is how many of those this card can count (the others in the deck took
+// the rest), noVersion how many you have in all.
+export function withHave(deck, index) {
+  const bare = (c) => keyOf({ ...c, version: "" });
+  const left = new Map();
+  const list = deck.cards.map((c) => {
+    const key = bare(c);
+    if (!left.has(key)) left.set(key, index.get(key) || 0);
+    if (deck.energy && isBasicEnergy(c)) return { ...c, have: c.qty, taken: 0 };
+    const have = Math.min(c.qty, index.get(keyOf(c)) || 0);
+    if (!c.version) left.set(key, left.get(key) - have);
+    return { ...c, have, taken: 0 };
+  });
+  for (const c of list) {
+    if (!c.version || c.have >= c.qty) continue;
+    c.taken = Math.min(c.qty - c.have, left.get(bare(c)));
+    c.have += c.taken;
+    left.set(bare(c), left.get(bare(c)) - c.taken);
+  }
+  return list.map(({ taken, ...c }) => ({ ...c, loose: c.version ? taken + left.get(bare(c)) : 0, noVersion: c.version ? index.get(bare(c)) || 0 : 0 }));
+}
+// The two icons of a card's count: yours (My collection's bookmark) and the deck's (a fan of cards), on a 24 grid
+export const MINE_ICON = ["m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z", "m9 10 2 2 4-4"];
+export const CARDS_ICON = ["m3.6 7.2 7.1-3.1a1 1 0 0 1 1.3.5L17 16.5a1 1 0 0 1-.5 1.3l-7.2 3.1a1 1 0 0 1-1.2-.5L3.1 8.5a1 1 0 0 1 .5-1.3z", "M15 4h1a1 1 0 0 1 1 1v3.5", "m20 6 .8.3a1 1 0 0 1 .5 1.3L19 13"];
 
 // ---- Deck order: Pokémon (a line stays together: Dreepy, Drakloak, Dragapult ex; the biggest line first), then
 // Trainers (Supporter, Item, Tool, Stadium), then Energy (basic first)

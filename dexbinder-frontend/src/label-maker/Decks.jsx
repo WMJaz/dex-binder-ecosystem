@@ -20,7 +20,7 @@ import { VersionBadge, VersionChips } from "./VersionPicker";
 import { ShareDeck } from "./DeckShare";
 import { getCard, useCard } from "./cardstore";
 import { copiesOf, matchCard } from "./collection";
-import { DECK_FILTER, DECK_SORTS, HAVE, SECTIONS, SIZE, deckFilters, deckOrder, energyType, isBasicEnergy, ownedIndex, pickDeckCards, playOf, roomFor, sectionOf, setCopies, setDeckVersion, total, warnings, withHave } from "./decks";
+import { CARDS_ICON, DECK_FILTER, DECK_SORTS, HAVE, SECTIONS, SIZE, deckFilters, deckOrder, energyType, isBasicEnergy, ownedIndex, pickDeckCards, playOf, roomFor, sectionOf, setCopies, setDeckVersion, total, warnings, withHave } from "./decks";
 import { DeckMenuIcon } from "./menuIcons";
 import { shopPrices } from "./MarketPrices";
 import { formatMoney, useCurrency } from "./rates";
@@ -37,9 +37,7 @@ const GRID = "grid grid-cols-3 gap-x-2.5 gap-y-3 sm:grid-cols-4 lg:grid-cols-[re
 function CardsIcon({ className }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      <path d="m3.6 7.2 7.1-3.1a1 1 0 0 1 1.3.5L17 16.5a1 1 0 0 1-.5 1.3l-7.2 3.1a1 1 0 0 1-1.2-.5L3.1 8.5a1 1 0 0 1 .5-1.3z" />
-      <path d="M15 4h1a1 1 0 0 1 1 1v3.5" />
-      <path d="m20 6 .8.3a1 1 0 0 1 .5 1.3L19 13" />
+      {CARDS_ICON.map((d) => <path key={d} d={d} />)}
     </svg>
   );
 }
@@ -187,12 +185,14 @@ function useDeckPrices(cards, on, online) {
 }
 
 // ---- A card of the deck: its copies, its version, whether you have it
-function DeckCardPanel({ card, deck, collection, others, online, onQty, onVersion, onDetails, onClose }) {
+function DeckCardPanel({ card, deck, collection, others, online, onQty, onVersion, onDetails, onSetVersion, onClose }) {
   const { card: raw } = useCard(card.cardId, card.lang, online);
   const energy = deck.energy && isBasicEnergy(card);
   const { entries } = copiesOf(collection, card);
   const exact = entries.filter((e) => (e.version || "") === (card.version || "")).reduce((n, e) => n + e.qty, 0);
-  const rest = entries.filter((e) => (e.version || "") !== (card.version || ""));
+  const { loose, noVersion } = card; // yours with no version set: they count, until it's set (V 1.14.6)
+  const mine = exact + loose;
+  const rest = entries.filter((e) => e.version && e.version !== card.version);
   const room = roomFor(deck, card);
   const [asking, setAsking] = useState(false);
   return (
@@ -211,11 +211,11 @@ function DeckCardPanel({ card, deck, collection, others, online, onQty, onVersio
       under={
         <>
           <p className="mt-1 text-sm font-bold" data-deck-have>
-            {energy ? "Basic Energy: always counted" : exact ? `You have ${exact} in your collection` : "Not in your collection"}
+            {energy ? "Basic Energy: always counted" : mine ? `You have ${mine} in your collection` : "Not in your collection"}
           </p>
           {rest.length > 0 && !energy && (
             <p className="text-xs text-muted-foreground">
-              You have {rest.map((e) => `${e.qty} ${e.version ? versionName(e.version) : "with no version set"}`).join(", ")}. Only the same version counts.
+              You have {rest.map((e) => `${e.qty} ${versionName(e.version)}`).join(", ")}. Only the same version counts.
             </p>
           )}
           <div className="mt-auto pt-2">
@@ -224,6 +224,12 @@ function DeckCardPanel({ card, deck, collection, others, online, onQty, onVersio
         </>
       }
     >
+      {noVersion > 0 && !energy && (
+        <div className="flex items-center justify-between gap-3 rounded-lg bg-[#fef3c7] py-1 pr-1 pl-3 text-sm text-[#78350f] dark:bg-[#451a03] dark:text-[#fef3c7]" data-deck-noversion>
+          <span>{loose ? `${noVersion} ${noVersion === 1 ? "has" : "have"} no version set` : `${noVersion} already counted, no version set`}</span>
+          <Button variant="ghost" size="sm" className="h-9 shrink-0 px-2 font-bold text-current underline underline-offset-4 hover:bg-black/5 hover:text-current dark:hover:bg-white/10" onClick={onSetVersion}>Set version</Button>
+        </div>
+      )}
       <div className="space-y-2">
         <div className="flex items-center gap-3">
           <p className="flex-1 text-sm font-bold">In this deck</p>
@@ -545,6 +551,7 @@ function OneDeck({ deck, decks, collection, index, online, taken, onBack, onChan
             setCardId(r.id);
           }}
           onDetails={() => (setCardId(null), onDetails(card))}
+          onSetVersion={() => (setCardId(null), onDetails({ ...card, version: "" }))}
           onClose={() => setCardId(null)}
         />
       )}

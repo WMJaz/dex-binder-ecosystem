@@ -185,7 +185,8 @@ A personal cert-lookup style app for ungraded Pokémon cards.
       binder type (`TypePicker` in `ForSale.jsx`) and Share. `side="right"` makes a panel slide in from the right on wide screens instead (the two filter panels).
   - Deck Builder (V 1.14.0; `Decks.jsx`, `decks.js`, `DeckShare.jsx`, `deckpics.js`, side menu › Deck Builder): decks
     with a name and cards (each version its own entry), saved in this browser (`dexDecks`) and in backups. A deck never
-    changes the collection. Have or not is exactly that card and version (gray when you have none, "2/4" when some);
+    changes the collection. Have or not is exactly that card and version (gray when you have none; the badge shows yours | the deck's).
+    Copies with no version set count too, after the exact ones and each once (`withHave`, V 1.14.6);
     basic Energy always counts unless turned off for the deck, special Energy never does. Cards are added with Find
     card and Scan (`collect.copies`: a counter beside Add to deck) and My collection. Order: Pokémon lines, Trainers by
     kind, Energy; what that needs (stage, kind, legality: `play`) comes from TCGdex and stays with the deck. An older

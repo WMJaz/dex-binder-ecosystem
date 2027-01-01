@@ -2,6 +2,13 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.6",
+    date: "2027-01-01",
+    title: "Cards with no version set count in a deck",
+    notes: ["Cards in your collection with no version set now count as yours in a deck. The card's window says so, with Set version beside it",
+      "The picture of a deck shows the same bookmark and cards icons as the app"],
+  },
+  {
     version: "1.14.5",
     date: "2027-01-01",
     title: "Maxed, without the counter",

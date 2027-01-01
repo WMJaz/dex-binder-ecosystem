@@ -1,7 +1,7 @@
 // A deck as one picture (V 1.14.0), drawn in the browser with the same look as a shared binder's pictures (pictures.js).
 // "pic": the cards with their copies, under Pokémon, Trainer and Energy; "list": one line per card.
-import { FOOT, FONT, GOLD, HEAD, INK, M, MUTED, PAPER, RED, W, drawCover, fit, fontsReady, footer, header, picture, pill, pillWidth, placeholder, round, tag } from "./pictures";
-import { SECTIONS, sectionOf } from "./decks";
+import { FOOT, FONT, GOLD, HEAD, INK, M, MUTED, PAPER, RED, W, drawCover, fit, fontsReady, footer, header, picture, pill, pillWidth, placeholder, round } from "./pictures";
+import { CARDS_ICON, MINE_ICON, SECTIONS, sectionOf } from "./decks";
 import { versionBadge } from "./versions";
 import { setCode } from "./setcodes";
 
@@ -27,6 +27,44 @@ function title(ctx, text, n, y) {
   ctx.fillStyle = MUTED;
   ctx.fillText(String(n), W - M, y + 42);
   ctx.textAlign = "left";
+}
+
+// A card's count as in the app (V 1.14.6): yours | the deck's, with their icons; without yours when that isn't shown
+function counts(ctx, c, showHave, right, y) {
+  const short = showHave && c.have < c.qty;
+  const SIZE = 24, ICON = 22, H = 36, PAD = 9, GAP = 3;
+  ctx.font = `800 ${SIZE}px ${FONT}`;
+  const wide = (n) => ICON + GAP + ctx.measureText(String(n)).width;
+  const w = PAD * 2 + (showHave ? wide(c.have) + 14 : 0) + wide(c.qty);
+  let x = right - w;
+  round(ctx, x, y, w, H, H / 2);
+  ctx.fillStyle = short ? GOLD : RED;
+  ctx.fill();
+  const ink = short ? "#3a2a00" : "#fff";
+  const part = (icon, n) => {
+    ctx.save();
+    ctx.translate(x, y + (H - ICON) / 2);
+    ctx.scale(ICON / 24, ICON / 24);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = ctx.lineJoin = "round";
+    for (const d of icon) ctx.stroke(new Path2D(d));
+    ctx.restore();
+    ctx.fillStyle = ink;
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(n), x + ICON + GAP, y + H / 2 + 1);
+    ctx.textBaseline = "alphabetic";
+    x += wide(n);
+  };
+  x += PAD;
+  if (showHave) {
+    part(MINE_ICON, c.have);
+    ctx.globalAlpha = 0.5;
+    ctx.fillRect(x + 6, y + 9, 2, H - 18);
+    ctx.globalAlpha = 1;
+    x += 14;
+  }
+  part(CARDS_ICON, c.qty);
 }
 
 async function grid(info, cards, showHave) {
@@ -67,8 +105,7 @@ async function grid(info, cards, showHave) {
         ctx.fillRect(x, at, cw, ch);
         ctx.restore();
       }
-      const short = showHave && c.have < c.qty;
-      tag(ctx, short ? `${c.have}/${c.qty}` : `×${c.qty}`, x + cw - 6, at + 6, 28, short ? GOLD : RED, short ? "#3a2a00" : "#fff", true);
+      counts(ctx, c, showHave, x + cw - 6, at + 6);
       const p = print(c);
       if (p) pill(ctx, p, x + 6, at + ch - 36, 20, cw - 12);
       ctx.fillStyle = none ? MUTED : INK;

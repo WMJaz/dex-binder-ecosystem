@@ -693,7 +693,7 @@ export default function App() {
   // "Not in your collection" window, as Advance Finder opens it
   const openCompared = (e) => {
     const same = (c) => c.cardId === e.cardId && c.lang === e.lang;
-    const mine = collection.cards.find((c) => same(c) && c.version === e.version) || collection.cards.find(same);
+    const mine = collection.cards.find((c) => same(c) && (c.version || "") === (e.version || "")) || collection.cards.find(same);
     if (mine) return setCardOpen({ id: mine.id });
     setMissingOpen({ base: { cardId: e.cardId, lang: e.lang, name: e.name, number: e.number, img: e.img, set: e.set, setId: e.setId, setCount: e.setCount } });
   };
@@ -771,7 +771,7 @@ export default function App() {
     let added = 0;
     for (const c of cards) {
       if (c.have > 0 || isBasicEnergy(c) || wishFor(next, c)) continue;
-      const { qty, have, play, id, ...card } = c;
+      const { qty, have, loose, noVersion, play, id, ...card } = c;
       next = setWish(next, card, true, c.version);
       added++;
     }
