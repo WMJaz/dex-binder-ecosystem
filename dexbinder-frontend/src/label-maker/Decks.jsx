@@ -439,11 +439,14 @@ export default function Decks({ decks, collection, open, setOpen, online, onCrea
           {shown.map(({ deck: d, cards, n, have }) => (
             <Card key={d.id} className="gap-0 overflow-hidden py-0">
               <button type="button" className="flex flex-col gap-2 p-2.5 text-left" onClick={() => setOpen(d.id)} data-deck={d.id}>
-                <Cover cards={cards.filter((c) => c.img)} empty={<EmptyDeckIcon className="w-[54%]" />} />
+                <span className="relative block">
+                  <Cover cards={cards.filter((c) => c.img)} empty={<EmptyDeckIcon className="mt-[11%] w-[46%]" />} />
+                  {/* in the corner, like a binder's FOR SALE */}
+                  <FormatTag deck={d} className="absolute top-1.5 right-1.5 border-0 bg-gold font-extrabold tracking-wide text-[#3a2a00] uppercase shadow-sm" />
+                </span>
                 <span className="min-w-0">
                   <span className="block truncate font-bold">{d.name}</span>
                   <span className="block text-xs text-muted-foreground">{sizeText(d, n)}{n > 0 && ` · you have ${have}`}</span>
-                  <FormatTag deck={d} className="mt-1" />
                 </span>
               </button>
             </Card>
@@ -542,14 +545,14 @@ function OneDeck({ deck, decks, collection, index, online, taken, onBack, onChan
           <ChevronLeft className="size-6" />
         </Button>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h2 className="truncate text-lg leading-tight font-extrabold">{deck.name}</h2>
+          <h2 className="truncate text-lg leading-tight font-extrabold">{deck.name}</h2>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <p className="text-xs text-muted-foreground" data-deck-count>
+              {sizeText(deck, n)}
+              {n > 0 && ` · you have ${have}`}
+            </p>
             <FormatTag deck={deck} />
           </div>
-          <p className="text-xs text-muted-foreground" data-deck-count>
-            {sizeText(deck, n)}
-            {n > 0 && ` · you have ${have}`}
-          </p>
         </div>
         {n > 0 && (
           <Button variant="ghost" size="icon" className="size-11" onClick={() => setDialog("share")} aria-label="Share deck" title="Share deck" data-tour="deck-share">
