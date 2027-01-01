@@ -1036,8 +1036,9 @@ export default function App() {
               open={deckOpen}
               setOpen={(id) => (setDeckOpen(id), scrollTo({ top: 0 }))}
               online={online}
-              onCreate={(name, format) => {
-                const d = newDeck(name, format);
+              finder={{ owned: ownedOf, onResetLink: resetLink }}
+              onCreate={(name, format, cards) => {
+                const d = { ...newDeck(name, format), cards };
                 setDecks((list) => [...list, d]);
                 keepData();
                 return d.id;

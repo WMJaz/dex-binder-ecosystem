@@ -2,6 +2,15 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.15",
+    date: "2027-01-01",
+    title: "Import a deck",
+    notes: ["New deck has an Import tab: paste a deck list or a Dex-Binder link, upload a .txt file, or scan a QR code",
+      "Before the deck is made you see every card found. Tap one to change its version, and use Find card for a line that was not found",
+      "A shared deck can be copied: save it to your decks, copy its text, or show a QR code",
+      "Share, Text: you can now download the deck list as a .txt file"],
+  },
+  {
     version: "1.14.14",
     date: "2027-01-01",
     title: "Special Energy fix",

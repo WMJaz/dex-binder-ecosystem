@@ -60,6 +60,14 @@ export function saveDecks(decks) {
   }
 }
 export const isDecksKey = (key) => key === KEY;
+// A name no deck has yet: "Serperior Deck", then "Serperior Deck 2"
+const plain = (s) => String(s || "").toLowerCase().trim();
+export const nameTaken = (decks, name) => decks.some((d) => plain(d.name) === plain(name));
+export function freeName(name, taken) {
+  const base = name.slice(0, 40).trim();
+  if (!base || !taken(base)) return base;
+  for (let n = 2; ; n++) if (!taken(`${base.slice(0, 36).trim()} ${n}`)) return `${base.slice(0, 36).trim()} ${n}`;
+}
 export const newDeck = (name, format = "standard") => ({ id: newId(), name, created: Date.now(), changed: Date.now(), energy: true, format, cards: [] });
 
 export const same = (a, b) => a.cardId === b.cardId && a.lang === b.lang && (a.version || "") === (b.version || "");
@@ -98,7 +106,7 @@ export function setDeckVersion(deck, id, version) {
 }
 
 // ---- What a card is
-const ENERGY = { Grass: "G", Fire: "R", Water: "W", Lightning: "L", Psychic: "P", Fighting: "F", Darkness: "D", Metal: "M", Fairy: "Y" };
+export const ENERGY = { Grass: "G", Fire: "R", Water: "W", Lightning: "L", Psychic: "P", Fighting: "F", Darkness: "D", Metal: "M", Fairy: "Y" };
 export const energyType = (c) => (/^(?:Basic )?(\w+) Energy$/.exec(c.name) || [])[1] || "";
 // By name: TCGdex calls some special ones "Normal" too (Ignition Energy). Japanese names vary, so there its word counts
 export const isBasicEnergy = (c) =>
@@ -232,8 +240,8 @@ export function warnings(deck) {
 // ---- As text for Pokémon TCG Live: "4 Dragapult ex TWM 130" under Pokémon, Trainer and Energy. It has no versions, so
 // a card's versions are added up. Its own spellings: promos are PR-SV…, basic Energy is "Basic {R} Energy SVE 2".
 // left: cards it can't have (Japanese cards, and sets without a code)
-const PROMOS = { svp: "PR-SV", swshp: "PR-SW", smp: "PR-SM", xyp: "PR-XY", bwp: "PR-BLW" };
-const SVE = ["Grass", "Fire", "Water", "Lightning", "Psychic", "Fighting", "Darkness", "Metal"];
+export const PROMOS = { svp: "PR-SV", swshp: "PR-SW", smp: "PR-SM", xyp: "PR-XY", bwp: "PR-BLW" };
+export const SVE = ["Grass", "Fire", "Water", "Lightning", "Psychic", "Fighting", "Darkness", "Metal"];
 function liveLine(c) {
   if (c.lang === "ja") return "";
   const number = c.number.replace(/^0+(?=\d)/, "");

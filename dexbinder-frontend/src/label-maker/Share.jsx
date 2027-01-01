@@ -337,7 +337,7 @@ export function SharedView() {
     </button>
   );
   if (shared.deck)
-    return <SharedDeck shared={shared} online={online} theme={themeButton} cards={shared.cards.map((c) => ({ ...shownCard(c), category: c.category, have: c.have }))} />;
+    return <SharedDeck shared={shared} online={online} ready={shared.cards.every((c) => found[c.key])} failed={shared.cards.some((c) => found[c.key]?.failed)} theme={themeButton} cards={shared.cards.map((c) => ({ ...shownCard(c), category: c.category, have: c.have }))} />;
   const cards = shared.cards.map(shownCard);
   const wantedCards = shared.wanted.map((c) => ({ ...shownCard(c), qty: 1, price: null })); // cards the trainer is looking for
   const priced = cards.filter((c) => c.price !== null);

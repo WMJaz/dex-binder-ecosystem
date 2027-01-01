@@ -198,7 +198,10 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     opens at most 60% high and grows with the finger (`grow`, `useGrow.js`, V 1.14.8). Warnings (size, too many of a card, ACE
     SPEC, Radiant, not in Standard) are behind a small button and never stop anything. Share: a picture, a list, text
     for Pokémon TCG Live (`liveText`: promos as PR-SV…, basic Energy as `Basic {R} Energy SVE 2`, no Japanese cards), or a
-    view-only link (`deckLink` in share.js, `g: 1`). "All in color" puts nothing about what you own in the link.
+    link (`deckLink` in share.js, `g: 1`). Import (V 1.14.15, New deck › Import: `DeckImport.jsx`, `deckimport.js`): a
+    pasted deck list or link, a .txt file, or a QR code (`qr.js`: the phone's reader, else `qr-reader.js` beside the app,
+    which is jsQR 1.4.0, Apache-2.0, loaded only then). The list decides card and version; with no version, the one you have, else the most common. Every
+    card is checked before the deck is made. A shared deck's page has Copy this deck (save, text, QR code). "All in color" puts nothing about what you own in the link.
   - Price Compare (`Compare.jsx`, `compare.js`, side menu › Price Compare): a list of up to 5 cards, saved in this
     browser (not in backups), filled like the Slab Label Maker: Find card or Scan (Add to Compare) or ticked from My
     collection (an empty list has a "click here to add" link to Find card; a bar fixed at the bottom: Compare on top, then Find card and icon buttons for Scan and My collection, which hide when the list is full). Each entry is one version, so the same card can be in twice. Compare ranks them by price on a phone

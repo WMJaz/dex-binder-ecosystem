@@ -8,10 +8,11 @@ import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
 import { Chip } from "./Chip";
-import { CardImage, ClearButtons, ConfirmDialog, NameDialog, SearchBar, StickyStrip } from "./Collection";
+import { CardImage, ClearButtons, ConfirmDialog, SearchBar, StickyStrip } from "./Collection";
 import { CardText, EnergyIcon, LegalTags, useCardText } from "./CardText";
 import { EmptyState } from "./EmptyState";
 import { Field } from "./fields";
+import { NewDeck } from "./DeckImport";
 import { FormatPicker, FormatTag } from "./Formats";
 import { FORMATS, formatOf } from "./formats";
 import { HoldButton } from "./HoldButton";
@@ -352,7 +353,7 @@ function DeckSortFilter({ f, shown, onChange, onReset, onClose }) {
 // ---- The page
 // open: the open deck's id. onFind("find" | "scan"), onPick(): the bottom bar's buttons (App opens the windows)
 // onChange(id, deck => deck), onFacts(id, Map), onWish(cards): missing cards to the Wishlist, onDetails(card)
-export default function Decks({ decks, collection, open, setOpen, online, onCreate, onChange, onFacts, onCopy, onDelete, onFind, onPick, onWish, onDetails, onRemoved }) {
+export default function Decks({ decks, collection, open, setOpen, online, finder, onCreate, onChange, onFacts, onCopy, onDelete, onFind, onPick, onWish, onDetails, onRemoved }) {
   const [naming, setNaming] = useState(false);
   const [query, setQuery] = useState("");
   const [f, setF] = useState(LIST_FILTER); // the list's sort and filter
@@ -459,18 +460,13 @@ export default function Decks({ decks, collection, open, setOpen, online, onCrea
         </div>
       )}
       {naming && (
-        <NameDialog
-          noun="deck"
-          title="New deck"
-          action="Create"
-          placeholder="e.g. Dragapult ex"
-          type="standard"
-          Picker={FormatPicker}
+        <NewDeck
           taken={(n) => taken(n)}
+          {...{ collection, online, finder }}
           onClose={() => setNaming(false)}
-          onSave={(name, format) => {
+          onCreate={(name, format, cards) => {
             setNaming(false);
-            setOpen(onCreate(name, format));
+            setOpen(onCreate(name, format, cards));
           }}
         />
       )}

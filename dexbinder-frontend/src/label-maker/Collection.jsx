@@ -1008,7 +1008,8 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
 // Asks for a binder name (new binder, or rename)
 // type: also choose the binder's type (Collection or For Sale); onSave(name, type)
 // noun: "binder", or "deck" (Deck Builder: no type to pick)
-export function NameDialog({ title, initial = "", action, taken, onSave, onClose, type: startType, typeNote, noun = "binder", placeholder = "e.g. Eeveelutions, Card show", Picker = TypePicker }) {
+// top: tabs under the title; body: shown instead of the form (New deck's Import tab)
+export function NameDialog({ title, initial = "", action, taken, onSave, onClose, type: startType, typeNote, noun = "binder", placeholder = "e.g. Eeveelutions, Card show", Picker = TypePicker, top, body }) {
   const [name, setName] = useState(initial);
   const [type, setType] = useState(startType);
   const [tried, setTried] = useState(false);
@@ -1019,7 +1020,8 @@ export function NameDialog({ title, initial = "", action, taken, onSave, onClose
       <DialogContent className={cn("gap-4 p-4 sm:p-6", !startType && "top-[30%]")}>
         <DialogTitle className="font-extrabold">{title}</DialogTitle>
         <DialogDescription className="sr-only">Type the {noun}'s name{startType && `, and pick its ${noun === "deck" ? "format" : "type"}`}.</DialogDescription>
-        <form
+        {top}
+        {body || <form
           className="grid gap-3"
           onSubmit={(e) => {
             e.preventDefault();
@@ -1034,7 +1036,7 @@ export function NameDialog({ title, initial = "", action, taken, onSave, onClose
             <Button type="button" variant="outline" className="h-11" onClick={onClose}>Cancel</Button>
             <Button className="h-11 font-bold">{action}</Button>
           </div>
-        </form>
+        </form>}
       </DialogContent>
     </Dialog>
   );
