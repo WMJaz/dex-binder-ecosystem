@@ -1,13 +1,9 @@
-venv/
 __pycache__/
-*.pyc
 .env
-db.sqlite3
-media/
-staticfiles/
 node_modules/
 dist/
-.claude/
+.*/
+!.github/
 
 # test screenshots saved while testing the app
 /dexbinder-frontend/*.png

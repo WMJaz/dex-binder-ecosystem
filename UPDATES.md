@@ -1,8 +1,8 @@
 # Dex-Binder updates
 
-Status of every data list the app uses. Written by Claude (`node tools/updates.mjs`); the app's Debug mode shows the same, view only.
+Status of every data list the app uses. Written by `node tools/updates.mjs`; the app's Debug mode shows the same, view only.
 
-**Last checked by Claude:** Dec 30, 2026, 11:47 PM
+**Last checked:** Dec 30, 2026, 11:47 PM
 
 | What | Used for | How it updates | Schedule | Status | Last updated |
 |---|---|---|---|---|---|
@@ -10,13 +10,13 @@ Status of every data list the app uses. Written by Claude (`node tools/updates.m
 | Scanner list | Cards the scanner knows | Automatic | Mondays, right after the card database | Up to date: 22,880 cards | Dec 24, 2026 |
 | Blurry previews | Shown while card pictures load | Automatic | With the scanner list, for new cards | Up to date: 23,973 cards · 361 waiting for TCGdex pictures | Dec 26, 2026 |
 | Collectr pages | Cards matched to their own Collectr page | Automatic | Mondays, right after the card database | Up to date: 2,738 Japanese · 20,646 English cards | Dec 30, 2026 |
-| Where to find | Decks, boxes, promos, Prize Packs | Manual update (ask Claude: “update Where to find”) | When new products come out | Up to date: 1,385 products | Dec 26, 2026 |
-| Japanese set names | English names for new Japanese sets | Manual update (ask Claude: “check updates”) | When a new Japanese set appears | Up to date: 0 added by hand | — |
-| PriceCharting fixes | When Open in browser goes to the wrong page | Manual update (ask Claude: “tell Claude the card or set”) | Only when a wrong page is found | None needed: 0 fixes | — |
+| Where to find | Decks, boxes, promos, Prize Packs | Manual update (“update Where to find”) | When new products come out | Up to date: 1,385 products | Dec 26, 2026 |
+| Japanese set names | English names for new Japanese sets | Manual update (“check updates”) | When a new Japanese set appears | Up to date: 0 added by hand | — |
+| PriceCharting fixes | When Open in browser goes to the wrong page | Manual update (“fix the card or set”) | Only when a wrong page is found | None needed: 0 fixes | — |
 | TCGdex pictures | Cards the scanner can't learn yet | Automatic | With the scanner list, when TCGdex adds them | Waiting: 359 cards in 12 sets | Dec 24, 2026 |
 | Prices, rates, new sets | PriceCharting, TCGplayer, Cardmarket, currencies, TCGdex sets | Live | Live in the app | Live | Always current |
 
-Only the “Manual update” items need you: ask Claude **“check updates”** to see what's needed, or ask for one by name.
+Only the “Manual update” items are done by hand: `node tools/updates.mjs check` shows what's needed.
 
 ## Log
 

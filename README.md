@@ -2,9 +2,7 @@
 
 A personal cert-lookup style app for ungraded Pokémon cards.
 
-- `dexbinder-backend/` Django + Django REST Framework, SQLite
-- `dexbinder-frontend/` React + Vite
-
+- `dexbinder-frontend/` the app's source (React + Vite), built into `docs/index.html`
 - `docs/index.html` the Dex-Binder App (https://wmjaz.github.io/dex-binder-ecosystem/), a single page served by
   GitHub Pages: My Binder, My Dex, the Slab Label Maker, card prices (PriceCharting, TCGplayer and Cardmarket,
   via TCGdex), backups and a Trainer name. Everything is saved only in the browser (localStorage), no server.
@@ -14,6 +12,9 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     emptied saved price) once it has, and a check that draws itself (`.save-check` in `theme.css`) after saving
   - Share as pictures (`pictures.js`): each card's print as a pill in the app's badge colors (`versionBadge`), at the
     bottom of the card on the Cards pictures and beside the name on the Price list; none when the version isn't set
+  - Backups are checked as they are read (V 1.14.20, `backup.js`): a card's link only PriceCharting or Collectr, pictures
+    only the card database's. Adding someone else's (another Trainer name, `withoutTheirLinks`) never changes this
+    device's links, Collectr pages or noted prices. Replace, or the same Trainer name, is your own backup.
   - Opening fast with thousands of cards (V 1.14.19): the hidden print sheet is drawn while the browser is idle and
     finished before any print (`usePrintSheet` in `App.jsx`), and `copiesOf` in `collection.js` looks cards up in an index.
   - Favorites and Wishlist (`collection.js`: `fav` on a card, the `wish` list): two fixed binders after All
@@ -58,16 +59,15 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     lists note the named card from the product's own card list, `featureOf` in `bulbapedia.js`); every other product
     gets an original drawing of its kind (pack, deck box, collection box, tin, blister, promo, Prize Pack).
   - Making the Where to find lists: Bulbapedia shows a human check to servers (GitHub's) and to background requests
-    from some phones, so the lists aren't made by a GitHub job or in the app. On a computer Bulbapedia lets in (Claude's
-    workspace), run `node tools/where-update.mjs` from the repo root (behind a proxy, with `NODE_USE_ENV_PROXY=1`). It
+    from some phones, so the lists aren't made by a GitHub job or in the app. On a computer Bulbapedia lets in (not a
+    server), run `node tools/where-update.mjs` from the repo root (behind a proxy, with `NODE_USE_ENV_PROXY=1`). It
     reads Bulbapedia with `bulbapedia.js` (about 15 seconds), checks the lists look complete (`wherecheck.js`: enough
     products and cards, not far fewer than last time) and saves `docs/where/index.json`; commit and push it.
   - Update status (`UPDATES.md`, `docs/updates.json`, written only by `node tools/updates.mjs`): every data list, how it
-    updates (automatic, ask Claude, live), its schedule, status and last date, and a log. `check` looks at everything
+    updates (automatic, by hand, live), its schedule, status and last date, and a log. `check` looks at everything
     (the weekly jobs' runs on GitHub, new or removed products on Bulbapedia, Japanese sets in the card database with no
     English name, cards waiting for TCGdex pictures) and writes both files; `log <item> "<text>"` adds a line after an
-    update. When the owner says “check updates”, Claude runs the check, lists what's needed, does what they approve
-    and logs it.
+    update.
   - Debug mode (`DebugWindow.jsx`, `SideMenu.jsx`): tap the version number in the side menu five times. The version
     line says Debug, and a Debug mode item appears in Settings, under Install, with two switches (`scandebug.js`, kept in the browser,
     counted only while debug mode is on): Scanner report (`dexDebugReport`, on unless turned off: the report above scan
@@ -307,17 +307,7 @@ A personal cert-lookup style app for ungraded Pokémon cards.
 
 ## Run it
 
-Backend (from `dexbinder-backend/`):
-
-    python -m venv venv
-    venv\Scripts\python -m pip install -r ..\requirements.txt
-    venv\Scripts\python manage.py migrate
-    venv\Scripts\python manage.py createsuperuser
-    venv\Scripts\python manage.py runserver
-
-Copy `.env.example` to `.env` first and set your own secret key.
-
-Frontend (from `dexbinder-frontend/`):
+From `dexbinder-frontend/`:
 
     npm install
-    npm run dev
+    npm run dev:labels

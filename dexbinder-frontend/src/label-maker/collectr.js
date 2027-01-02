@@ -142,11 +142,11 @@ export const useCollectrFixes = () => {
 };
 const useFixes = useCollectrFixes;
 
-// Backups: everything, as it is now; restoring replaces it, or adds to it (the backup's fix wins)
+// Backups: everything, as it is now; restoring replaces it, or adds to it (this device's fix stays)
 export const allCollectrFixes = () => fixes;
 export function restoreCollectrFixes(x, mode) {
   const got = cleanCollectrFixes(x);
-  save(mode === "replace" ? got : { ...fixes, ...got });
+  save(mode === "replace" ? got : { ...got, ...fixes });
 }
 
 // A card's Collectr page: { url, defaultUrl, modified, search, status } for { cardId, lang, version, name }.

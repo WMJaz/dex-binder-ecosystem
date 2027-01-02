@@ -97,7 +97,8 @@ export function unpackPrices(list) {
   return g && Object.keys(g).length ? g : null;
 }
 
-// Backups: everything, as it is now; restoring replaces it, or adds to it (the newer price of a grade wins)
+// Backups: everything, as it is now; restoring replaces it, or adds to it (the newer price of a grade
+// wins; "fill", someone else's backup: yours stay, and theirs only fill in grades without one)
 export const allPrices = () => all;
 export function restorePrices(prices, mode) {
   const got = cleanPrices(prices);
@@ -105,7 +106,7 @@ export function restorePrices(prices, mode) {
   const next = { ...all };
   for (const [card, grades] of Object.entries(got)) {
     const mine = { ...next[card] };
-    for (const [g, n] of Object.entries(grades)) if (!mine[g] || mine[g].at < n.at) mine[g] = n;
+    for (const [g, n] of Object.entries(grades)) if (!mine[g] || (mode !== "fill" && mine[g].at < n.at)) mine[g] = n;
     next[card] = mine;
   }
   save(next);

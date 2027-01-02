@@ -135,6 +135,7 @@ export default function BackupDialog({ summary, info, unsaved, remind, hasData, 
                     </span>
                   </p>
                 )}
+                {backup.unsafe > 0 && <p className="mt-2 border-t pt-2 font-semibold" data-unsafe>Some links weren’t safe, so they were left out.</p>}
               </div>
               {hasData ? (
                 <>

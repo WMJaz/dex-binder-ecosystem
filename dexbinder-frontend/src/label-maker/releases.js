@@ -2,6 +2,13 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.20",
+    date: "2027-01-02",
+    title: "Safer backups",
+    notes: ["Adding someone else's backup never changes your links, Collectr pages or noted prices",
+      "Every backup is checked: only PriceCharting and Collectr links and the card database's pictures are kept"],
+  },
+  {
     version: "1.14.19",
     date: "2027-01-02",
     title: "Faster opening",

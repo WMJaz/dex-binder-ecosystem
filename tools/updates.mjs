@@ -1,6 +1,5 @@
 // Dex-Binder's update status: docs/updates.json (read by the app's Debug mode window, view only) and UPDATES.md
-// (the same, readable on GitHub). Both are written only by this script, run by Claude in the workspace when the owner
-// asks ("check updates", "update Where to find", ...). Nothing in the app or on the site can change them.
+// (the same, readable on GitHub). Both are written only by this script, run by hand. Nothing in the app or on the site can change them.
 //
 //   node tools/updates.mjs check            checks every item and writes both files (Where to find reads Bulbapedia,
 //                                           about 15 s; behind a proxy run with NODE_USE_ENV_PROXY=1)
@@ -21,7 +20,7 @@ const MD_OUT = process.env.UPDATES_MD || "UPDATES.md";
 const DAY = 864e5;
 const LOG_KEEP = 30;
 
-// The items, in the order they show. how: auto | claude | live
+// The items, in the order they show. how: auto | manual | live
 export const ITEMS = [
   { id: "finder", name: "Card database", what: "Advance Finder, My Dex", how: "auto", schedule: "Every Monday 3:17 am (Manila)" },
   { id: "scan", name: "Scanner list", what: "Cards the scanner knows", how: "auto", schedule: "Mondays, right after the card database" },
@@ -29,13 +28,13 @@ export const ITEMS = [
   { id: "collectr", name: "Collectr pages", what: "Cards matched to their own Collectr page", how: "auto", schedule: "Mondays, right after the card database" },
   { id: "where", name: "Where to find", what: "Decks, boxes, promos, Prize Packs", how: "manual", schedule: "When new products come out", ask: "update Where to find" },
   { id: "ja-names", name: "Japanese set names", what: "English names for new Japanese sets", how: "manual", schedule: "When a new Japanese set appears", ask: "check updates" },
-  { id: "pc-fixes", name: "PriceCharting fixes", what: "When Open in browser goes to the wrong page", how: "manual", schedule: "Only when a wrong page is found", ask: "tell Claude the card or set" },
+  { id: "pc-fixes", name: "PriceCharting fixes", what: "When Open in browser goes to the wrong page", how: "manual", schedule: "Only when a wrong page is found", ask: "fix the card or set" },
   { id: "pictures", name: "TCGdex pictures", what: "Cards the scanner can't learn yet", how: "auto", schedule: "With the scanner list, when TCGdex adds them" },
   { id: "live", name: "Prices, rates, new sets", what: "PriceCharting, TCGplayer, Cardmarket, currencies, TCGdex sets", how: "live", schedule: "Live in the app" },
 ];
 // The app shows these words (Debug mode); nothing there names the tools behind the updates
 const HOW = { auto: "Automatic", manual: "Manual update", live: "Live" };
-const BY = { auto: "automatic", manual: "by hand", GitHub: "automatic", Claude: "by hand" };
+const BY = { auto: "automatic", manual: "by hand" };
 export const STATUS = { ok: "Up to date", needs: "Needs update", waiting: "Waiting", failed: "Job failed", late: "Late", live: "Live", none: "None needed" };
 
 const readJSON = async (file, fallback = null) => {
@@ -157,7 +156,6 @@ export async function addLog(item, text) {
 
 async function write(data) {
   data.log = [...data.log].sort((a, b) => a.at.localeCompare(b.at)).slice(-LOG_KEEP).map((l) => ({ ...l, by: l.by === "GitHub" || l.by === "auto" ? "auto" : "manual" }));
-  data.items = data.items.map((it) => ({ ...it, how: it.how === "claude" ? "manual" : it.how }));
   // the public file: no ask-for words (they name who to ask)
   const pub = { ...data, items: data.items.map(({ ask, ...it }) => it) }; // eslint-disable-line no-unused-vars
   await writeFile(JSON_OUT, `${JSON.stringify({ v: 1, ...pub }, null, 1)}\n`);
@@ -167,20 +165,20 @@ async function write(data) {
 
 export function markdown({ checked, items, log }) {
   const asks = Object.fromEntries(ITEMS.map((it) => [it.id, it.ask]));
-  const row = (it) => `| ${it.name} | ${it.what} | ${HOW[it.how] || HOW.manual}${asks[it.id] ? ` (ask Claude: “${asks[it.id]}”)` : ""} | ${it.schedule} | ${STATUS[it.status] || "—"}${it.note ? `: ${it.note}` : ""} | ${it.how === "live" ? "Always current" : day(it.last) || "—"} |`;
+  const row = (it) => `| ${it.name} | ${it.what} | ${HOW[it.how] || HOW.manual}${asks[it.id] ? ` (“${asks[it.id]}”)` : ""} | ${it.schedule} | ${STATUS[it.status] || "—"}${it.note ? `: ${it.note}` : ""} | ${it.how === "live" ? "Always current" : day(it.last) || "—"} |`;
   const name = Object.fromEntries(ITEMS.map((it) => [it.id, it.name]));
   return [
     "# Dex-Binder updates",
     "",
-    "Status of every data list the app uses. Written by Claude (`node tools/updates.mjs`); the app's Debug mode shows the same, view only.",
+    "Status of every data list the app uses. Written by `node tools/updates.mjs`; the app's Debug mode shows the same, view only.",
     "",
-    `**Last checked by Claude:** ${stamp(checked)}`,
+    `**Last checked:** ${stamp(checked)}`,
     "",
     "| What | Used for | How it updates | Schedule | Status | Last updated |",
     "|---|---|---|---|---|---|",
     ...items.map(row),
     "",
-    "Only the “Manual update” items need you: ask Claude **“check updates”** to see what's needed, or ask for one by name.",
+    "Only the “Manual update” items are done by hand: `node tools/updates.mjs check` shows what's needed.",
     "",
     "## Log",
     "",

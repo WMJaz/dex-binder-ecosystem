@@ -42,7 +42,7 @@ import LoadingScreen, { hideSplash } from "./LoadingScreen";
 import { InstallDialog, useInstallState } from "./Install";
 import { TRAINER_KEY, TrainerDialog, loadTrainer, saveTrainer } from "./Trainer";
 import { pagePushed, startBack } from "./back";
-import { fingerprint, keepData, loadBackupInfo, makeBackup, saveBackupInfo, saveToDevice } from "./backup";
+import { withoutTheirLinks, fingerprint, keepData, loadBackupInfo, makeBackup, saveBackupInfo, saveToDevice } from "./backup";
 import { Field, SelectField } from "./fields";
 import { labelHTML } from "./label";
 import { cardDetails, loadCard } from "./cards";
@@ -835,9 +835,12 @@ export default function App() {
     setBackupInfo(info);
     keepData();
   };
-  const restore = (backup, mode) => {
+  const restore = (file, mode) => {
+    // Your own backup: Replace, or the same Trainer name. Someone else's never changes your links, pages and prices.
+    const mine = mode === "replace" || (Boolean(trainer) && file.trainer === trainer);
+    const backup = mine ? file : withoutTheirLinks(file);
     const before = { items, sheet, collection, decks, info: backupInfo, trainer, prices: allPrices(), collectr: allCollectrFixes() };
-    if (backup.pcPrices) restorePrices(backup.pcPrices, mode); // the prices noted from PriceCharting (older backups have none)
+    if (backup.pcPrices) restorePrices(backup.pcPrices, mine ? mode : "fill"); // the prices noted from PriceCharting (older backups have none)
     if (backup.collectr) restoreCollectrFixes(backup.collectr, mode); // Collectr pages fixed by hand
     // The Trainer name: Replace takes the backup's. Add keeps this device's, or takes the backup's if there is none.
     // A backup without a name (made before names existed) leaves it as it is.
