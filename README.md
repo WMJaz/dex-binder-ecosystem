@@ -287,6 +287,13 @@ A personal cert-lookup style app for ungraded Pokémon cards.
   The scan screen notes that the scanner can give wrong answers (best: the card out of its sleeve, on a clean, plain
   table); after a scan that isn't sure (Find card, several cards, Fit the card, Advance Finder) a note names the usual
   causes: shiny cards, sleeves, hands, busy backgrounds (`ScanTip.jsx`)
+- `docs/scanner/` the scanner's tools (V 1.14.21): OpenCV, the picture model's engine, the number and name reader and
+  its reading data, exact versions copied from npm by `tools/scanner-tools.mjs`, which also writes their fingerprints
+  (`scantools.js`); `scan.js` refuses a file that doesn't match. The picture model comes from Hugging Face, always one
+  exact version (`MODEL_VERSION`). To move to a newer tool: change its version there, run it, try real photos, build
+- Allowed websites (V 1.14.21): `vite.labels.config.js` writes a Content Security Policy into the built page. The
+  browser blocks every site that isn't in `ALLOWED`, and scripts that aren't the page's own. A new price site, picture
+  site or font needs a line there
 - `tools/scan-index.mjs` and `.github/workflows/scan-index.yml` keep `docs/scan/` up to date: after each weekly Finder
   database update (and when the tool changes) they add cards that are missing and now have a TCGdex picture (every
   English set from Base Set on, about 22,900 cards with the Japanese ones; Japanese sets released since the oldest

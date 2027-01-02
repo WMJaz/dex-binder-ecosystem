@@ -2,6 +2,14 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.21",
+    date: "2027-01-02",
+    title: "Safer scanner",
+    notes: ["The scanner's parts now come from the app's own site. If you already use Scan, it downloads once more, so use Wi-Fi if you can",
+      "The scanner is kept on your device more reliably for scanning without internet",
+      "The app only connects to the websites it needs. Everything else is blocked"],
+  },
+  {
     version: "1.14.20",
     date: "2027-01-02",
     title: "Safer backups",

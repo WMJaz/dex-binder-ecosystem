@@ -5,9 +5,15 @@
 // card ahead of time (docs/scan, built by tools/scan-index). The photo never leaves the phone.
 
 import { findCard, findCards } from "./outline";
+import { TOOLS } from "./scantools";
 
-const LIBRARY = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js";
+// The tools are on our own site (V 1.14.21, tools/scanner-tools.mjs): exact versions, each checked against its
+// fingerprint when it is downloaded, then kept in this browser. Only the picture model (numbers, not code) comes from
+// its maker, and always this exact version of it.
 const MODEL = "Xenova/dinov2-small"; // same model, size and numbers as tools/scan-index/build-index.mjs
+const MODEL_VERSION = "c2bb04a51fab207c420665f1946016107bffc701";
+const MODEL_SIZE = 24_451_943;
+const modelFile = (version, file) => `https://huggingface.co/${MODEL}/resolve/${version}/${file}`;
 const DIM = 384;
 const SCALE = 400;
 // The card list is rebuilt by a GitHub job when new cards get pictures (tools/scan-index.mjs). scan/version.json
@@ -44,32 +50,37 @@ const STORE = "dexbinder-scan";
 const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];
 
-const TESSERACT = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"; // reads the card number
 const OCR_FLAG = "dexbinder-ocr"; // set once the number reader has been downloaded
-const OCR_SIZE = 7_200_000; // about what it downloads, for the progress bar
-const NAME_SIZE = 2_100_000; // the name reader: the Japanese reading data (the English one is shared with the numbers)
-const OPENCV = "https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js"; // finds the card's outline
 const abs = (u) => new URL(u, document.baseURI).href;
+// what a phone keeps to scan offline (the reading data is kept by the reader itself, see OCR_FLAG)
+const KEPT = ["vision", "engine", "engineWasm", "opencv", "reader", "readerWorker", "readerCore"];
+const DATA_FOLDER = TOOLS.eng.file.replace(/\/[^/]+$/, "");
+// Before V 1.14.21 the tools came from another site. OpenCV is the same file: a phone that has it keeps it.
+const OLD_SITE = "https://cdn.jsdelivr.net/";
+const OLD_OPENCV = `${OLD_SITE}npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js`;
 
 // Is the scanner already downloaded? Looks only at what the browser has saved: no download.
 export async function scannerStatus() {
   if (!("caches" in window)) return { supported: false };
   try {
     const [models, mine] = await Promise.all([caches.open("transformers-cache"), caches.open(STORE)]);
-    const model = (await models.keys()).some((r) => r.url.includes(MODEL) && r.url.endsWith("model_quantized.onnx"));
+    const model = Boolean(await models.match(modelFile(MODEL_VERSION, "onnx/model_quantized.onnx")));
     const list = listFiles(await listVersion());
     const listKept = Boolean(await mine.match(abs(list.index))) && Boolean(await mine.match(abs(list.cards)));
-    const tools = model && Boolean(await mine.match(OPENCV)) && localStorage.getItem(OCR_FLAG) === "1";
+    const have = await Promise.all(KEPT.map((k) => mine.match(abs(TOOLS[k].file))));
+    const reader = localStorage.getItem(OCR_FLAG) === "1";
+    const tools = model && have.every(Boolean) && reader;
     // update: everything is here but an older card list (the weekly job added cards): only the new list comes in
     const olderList = (await mine.keys()).some((r) => /\/scan\/index\.bin/.test(r.url));
-    return { supported: true, ready: tools && listKept, update: tools && !listKept && olderList };
+    // newTools: this phone had the scanner, and its tools are newer now: downloaded once more
+    return { supported: true, ready: tools && listKept, update: tools && !listKept && olderList, newTools: !tools && reader && olderList };
   } catch {
     return { supported: false };
   }
 }
 
 // Fetches a file once and keeps it in the browser's saved files, reporting how many bytes have arrived
-async function keep(url, onBytes, size = 0) {
+async function keep(url, onBytes, size = 0, sha256 = "") {
   const cache = await caches.open(STORE);
   const saved = await cache.match(abs(url));
   if (saved) return saved.clone();
@@ -89,8 +100,65 @@ async function keep(url, onBytes, size = 0) {
     onBytes(loaded, total);
   }
   const copy = new Response(new Blob(parts), { headers: response.headers });
+  if (sha256 && !(await isFile(copy.clone(), sha256))) throw new Error(`${url}: not the right file`);
   await cache.put(abs(url), copy.clone());
   return copy;
+}
+// Whether a file is exactly the one meant (browsers can only tell on a secure address; elsewhere it counts as right)
+async function isFile(response, sha256) {
+  if (!crypto.subtle) return true;
+  const sum = new Uint8Array(await crypto.subtle.digest("SHA-256", await response.arrayBuffer()));
+  return [...sum].map((n) => n.toString(16).padStart(2, "0")).join("") === sha256;
+}
+// One of the scanner's tools, as an address inside the page (blob:) the browser can start it from, or its bytes
+const tool = (name, onBytes = () => {}) => keep(TOOLS[name].file, onBytes, TOOLS[name].size, TOOLS[name].sha256);
+const started = {};
+const toolURL = (name, onBytes) =>
+  (started[name] ||= tool(name, onBytes)
+    .then(async (r) => URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: "text/javascript" })))
+    .catch((e) => {
+      delete started[name];
+      throw e;
+    }));
+const runScript = (src, problem) =>
+  new Promise((resolve, reject) => {
+    const tag = document.createElement("script");
+    tag.src = src;
+    tag.onload = resolve;
+    tag.onerror = () => reject(new Error(problem));
+    document.head.appendChild(tag);
+  });
+
+// A phone that had the scanner before V 1.14.21: the picture model and OpenCV are the same files, so they move to
+// their new names instead of being downloaded again. Only when they are exactly right.
+async function moveOldTools() {
+  try {
+    const [models, mine] = await Promise.all([caches.open("transformers-cache"), caches.open(STORE)]);
+    for (const r of await models.keys()) {
+      const file = r.url.startsWith(modelFile("main", "")) && r.url.slice(modelFile("main", "").length);
+      if (!file) continue;
+      const kept = await models.match(r);
+      const right = !file.endsWith(".onnx") || (await kept.clone().blob()).size === MODEL_SIZE;
+      if (right && !(await models.match(modelFile(MODEL_VERSION, file)))) await models.put(modelFile(MODEL_VERSION, file), kept);
+      await models.delete(r);
+    }
+    const cv = await mine.match(OLD_OPENCV);
+    if (cv && !(await mine.match(abs(TOOLS.opencv.file))) && (await isFile(cv.clone(), TOOLS.opencv.sha256))) await mine.put(abs(TOOLS.opencv.file), cv);
+  } catch {
+    /* downloaded again then */
+  }
+}
+// The scanner is ready: tools this version doesn't use are removed (other versions', and those from the other site)
+async function removeOldTools() {
+  try {
+    const use = new Set(Object.values(TOOLS).map((t) => abs(t.file)));
+    for (const name of ["transformers-cache", STORE]) {
+      const cache = await caches.open(name);
+      for (const r of await cache.keys()) if (r.url.startsWith(OLD_SITE) || (r.url.startsWith(abs("scanner/")) && !use.has(r.url))) await cache.delete(r);
+    }
+  } catch {
+    /* kept anyway */
+  }
 }
 
 let loading = null;
@@ -119,18 +187,24 @@ async function prepare(onProgress) {
 
   const version = await listVersion();
   const list = listFiles(version);
-  const [binResponse, cardsResponse, lib, { cv }, reader] = await Promise.all([
+  await moveOldTools();
+  const [binResponse, cardsResponse, lib, engine, engineWasm, { cv }, reader] = await Promise.all([
     keep(list.index, track("index")),
     keep(list.cards, track("cards")),
-    import(/* @vite-ignore */ LIBRARY),
+    toolURL("vision", track("vision")).then((url) => import(/* @vite-ignore */ url)),
+    toolURL("engine", track("engine")),
+    tool("engineWasm", track("engineWasm")).then((r) => r.arrayBuffer()),
     loadOpenCV(track("opencv")),
-    loadReader(track("ocr")), // optional: without it the scanner still works, just without the number check
+    loadReader(track), // optional: without it the scanner still works, just without the number check
   ]);
   // the name reader (English and Japanese) starts after the number reader (so they don't fetch the English data
   // twice), in the background: the scanner is ready without waiting for it. Optional: without it, names aren't read.
-  const naming = reader ? loadNameReader(() => {}) : Promise.resolve(null);
-  const { AutoModel, Tensor } = lib;
+  const naming = reader ? loadNameReader() : Promise.resolve(null);
+  const { AutoModel, Tensor, env } = lib;
+  // the engine that runs the model: ours, not the one it would fetch from another site
+  Object.assign(env.backends.onnx.wasm, { wasmPaths: { mjs: engine }, wasmBinary: engineWasm });
   const model = await AutoModel.from_pretrained(MODEL, {
+    revision: MODEL_VERSION,
     dtype: "q8",
     progress_callback: (e) => {
       if (e.status === "progress" && e.file) track(e.file)(e.loaded, e.total);
@@ -169,6 +243,7 @@ async function prepare(onProgress) {
   const blank = document.createElement("canvas");
   blank.width = blank.height = 224;
   await embed(blank);
+  removeOldTools();
 
   // Looks for a card in a picture or video frame: its four corners in that source's own pixels, or null
   const small = document.createElement("canvas");
@@ -786,19 +861,7 @@ let opencv = null;
 function loadOpenCV(onBytes) {
   if (!opencv) {
     opencv = (async () => {
-      const response = await keep(OPENCV, onBytes, 10_380_000);
-      const url = URL.createObjectURL(await response.blob());
-      try {
-        await new Promise((resolve, reject) => {
-          const tag = document.createElement("script");
-          tag.src = url;
-          tag.onload = resolve;
-          tag.onerror = () => reject(new Error("Could not start the card finder."));
-          document.head.appendChild(tag);
-        });
-      } finally {
-        URL.revokeObjectURL(url);
-      }
+      await runScript(await toolURL("opencv", onBytes), "Could not start the card finder.");
       // window.cv becomes ready by itself shortly after the script runs. It looks like a promise, so it must never
       // be awaited or passed to resolve() (that loops forever): it is wrapped in a plain object instead.
       const holder = await new Promise((resolve, reject) => {
@@ -820,18 +883,25 @@ function loadOpenCV(onBytes) {
   return opencv;
 }
 
+// A Tesseract reader with our own copies of its parts. "#.js": it only takes an address that ends in js.
+async function makeReader(languages, track = () => () => {}) {
+  const [script, workerPath, core] = await Promise.all(["reader", "readerWorker", "readerCore"].map((k) => toolURL(k, track(k))));
+  if (!window.Tesseract) await runScript(script, "Could not load the number reader.");
+  return window.Tesseract.createWorker(languages, 1, {
+    workerPath, workerBlobURL: false, corePath: `${core}#.js`, langPath: abs(DATA_FOLDER),
+    logger: (m) => {
+      if (typeof m.progress === "number" && /language/i.test(m.status || "")) track("eng")(Math.round(m.progress * TOOLS.eng.size), TOOLS.eng.size);
+    },
+  });
+}
+
 // The name reader (Tesseract, English and Japanese). Optional, like the number reader.
 let namerLoading = null;
-function loadNameReader(onBytes) {
+function loadNameReader() {
   if (!namerLoading) {
     namerLoading = (async () => {
       try {
-        if (!window.Tesseract) throw new Error("no reader");
-        const worker = await window.Tesseract.createWorker(["eng", "jpn"], 1, {
-          logger: (m) => {
-            if (typeof m.progress === "number" && /language/i.test(m.status || "")) onBytes(Math.round(m.progress * NAME_SIZE), NAME_SIZE);
-          },
-        });
+        const worker = await makeReader(["eng", "jpn"]);
         await worker.setParameters({ tessedit_pageseg_mode: "11" });
         return worker;
       } catch (e) {
@@ -846,33 +916,17 @@ function loadNameReader(onBytes) {
 
 // The number reader (Tesseract). Optional: if it cannot be loaded the scanner works without it.
 let readerLoading = null;
-function loadReader(onBytes) {
+function loadReader(track) {
   if (!readerLoading) {
     readerLoading = (async () => {
       try {
-        const total = OCR_SIZE;
-        onBytes(0, total);
-        if (!window.Tesseract) {
-          await new Promise((resolve, reject) => {
-            const tag = document.createElement("script");
-            tag.src = TESSERACT;
-            tag.onload = resolve;
-            tag.onerror = () => reject(new Error("Could not load the number reader."));
-            document.head.appendChild(tag);
-          });
-        }
-        const worker = await window.Tesseract.createWorker("eng", 1, {
-          logger: (m) => {
-            if (typeof m.progress === "number" && /language/i.test(m.status || "")) onBytes(Math.round(m.progress * total), total);
-          },
-        });
+        const worker = await makeReader("eng", track);
         await worker.setParameters({ tessedit_char_whitelist: "0123456789/ ", tessedit_pageseg_mode: "11" });
         localStorage.setItem(OCR_FLAG, "1");
-        onBytes(total, total);
         return worker;
       } catch (e) {
         console.warn("Number reader not available:", e?.message || e);
-        onBytes(OCR_SIZE, OCR_SIZE);
+        for (const k of ["reader", "readerWorker", "readerCore", "eng"]) track(k)(TOOLS[k].size, TOOLS[k].size); // the bar goes on without it
         return null;
       }
     })();

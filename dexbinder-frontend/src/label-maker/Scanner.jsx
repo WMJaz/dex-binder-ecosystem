@@ -49,7 +49,7 @@ const roundQuality = (q) => ({ sharp: Math.round(q.sharp), glare: Math.round(q.g
 export default function Scanner({ onResult, onCards }) {
   const [phase, setPhase] = useState("checking"); // checking | downloading | starting | ready | looking | error
   const [progress, setProgress] = useState(null);
-  const [updating, setUpdating] = useState(false); // only a newer card list is downloading
+  const [updating, setUpdating] = useState(""); // "list": only a newer card list is downloading; "tools": newer tools
   const [error, setError] = useState(null); // { text, detail }
   const [cameraNote, setCameraNote] = useState("");
   const [cameraOn, setCameraOn] = useState(false);
@@ -135,7 +135,7 @@ export default function Scanner({ onResult, onCards }) {
           setError({ text: "This browser cannot keep the scanner on your phone. Open the site from its normal web address, or try another browser." });
           return setPhase("error");
         }
-        setUpdating(Boolean(status.update));
+        setUpdating(status.update ? "list" : status.newTools ? "tools" : "");
         setPhase(status.ready ? "starting" : "downloading");
         scanner.current = await getScanner((p) => alive.current && setProgress(p));
         if (alive.current) setPhase("ready");
@@ -951,7 +951,7 @@ export default function Scanner({ onResult, onCards }) {
     setPhase("checking");
     alive.current = true;
     scannerStatus().then((status) => {
-      setUpdating(Boolean(status.update));
+      setUpdating(status.update ? "list" : status.newTools ? "tools" : "");
       setPhase(status.ready ? "starting" : "downloading");
       return getScanner((p) => alive.current && setProgress(p));
     }).then((s) => { scanner.current = s; if (alive.current) setPhase("ready"); }).catch((e) => { if (!alive.current) return; setError(friendly(e)); setPhase("error"); });
@@ -975,8 +975,8 @@ export default function Scanner({ onResult, onCards }) {
     return (
       <Notice
         icon={<Binder />}
-        title={updating ? "Updating the scanner's card list" : "Downloading the scanner"}
-        text={updating ? "New cards were added to the scanner. This takes a moment, then it works without internet again." : "This happens only once, and then it works without downloading again. Keep this window open, and use Wi-Fi if you can."}
+        title={updating === "list" ? "Updating the scanner's card list" : updating ? "Updating the scanner" : "Downloading the scanner"}
+        text={updating === "tools" ? "The scanner downloads once more, then it works without internet again. Use Wi-Fi if you can." : updating ? "New cards were added to the scanner. This takes a moment, then it works without internet again." : "This happens only once, and then it works without downloading again. Keep this window open, and use Wi-Fi if you can."}
       >
         <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
           <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
