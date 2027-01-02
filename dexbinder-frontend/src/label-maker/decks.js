@@ -10,6 +10,7 @@
 // play: what a deck needs to know of a card, from the card database (filled in while online, kept with the deck):
 //   { stage, from (evolves from), kind ("Supporter", "Item"…; an Energy's "Normal" | "Special"), mark, std (legal in
 //   Standard: true | false | null not known), exp (the same for Expanded; missing when not asked yet), at (when it was asked) }
+import { playName } from "./legal";
 import { newId, readSaved } from "./collection";
 import { cleanVersion, versionBadge } from "./versions";
 import { setCode } from "./setcodes";
@@ -23,7 +24,7 @@ const copies = (n) => Math.max(1, Math.min(99, Math.floor(+n) || 1));
 
 function cleanPlay(p) {
   if (!isObj(p) || !+p.at) return null;
-  return { stage: text(p.stage, 20), from: text(p.from, 80), kind: text(p.kind, 40), mark: text(p.mark, 4), std: typeof p.std === "boolean" ? p.std : null, ...("exp" in p && { exp: typeof p.exp === "boolean" ? p.exp : null }), ...(p.ok && { ok: 1 }), at: +p.at };
+  return { stage: text(p.stage, 20), from: text(p.from, 80), kind: text(p.kind, 40), mark: text(p.mark, 4), std: typeof p.std === "boolean" ? p.std : null, ...("exp" in p && { exp: typeof p.exp === "boolean" ? p.exp : null }), ...(p.ok && { ok: p.ok === 2 ? 2 : 1 }), at: +p.at };
 }
 export function cleanDeckCard(c) {
   return {
@@ -78,7 +79,7 @@ const touched = (deck, cards) => ({ ...deck, cards, changed: Date.now() });
 // and sets count together. Basic Energy: no limit.
 // A deck that already has more (made before, or from a backup) keeps them, and only the warning says so.
 export const limitOf = (deck) => formatOf(deck).limit;
-const nameOf = (c) => String(c.name || "").replace(/’/g, "'").toLowerCase().trim();
+const nameOf = (c) => playName(c.name).toLowerCase();
 export const sameName = (deck, card) => deck.cards.filter((c) => nameOf(c) === nameOf(card)).reduce((n, c) => n + c.qty, 0);
 export const roomFor = (deck, card) => (!limitOf(deck) || isBasicEnergy(card) || deck.cards.some((c) => nameOf(c) === nameOf(card) && isBasicEnergy(c)) ? 99 : Math.max(0, limitOf(deck) - sameName(deck, card)));
 
@@ -120,7 +121,7 @@ export const sectionOf = (c) => (["Pokemon", "Trainer", "Energy"].includes(c.cat
 export function playOf(raw, std, exp) {
   return {
     category: text(raw.category), types: (raw.types || []).map(String).slice(0, 2),
-    play: { stage: text(raw.stage), from: text(raw.evolveFrom), kind: text(raw.category === "Energy" ? raw.energyType || "Normal" : raw.trainerType), mark: text(raw.regulationMark), std, exp, ok: 1, at: Date.now() }, // ok: legality was really asked (V 1.14.17)
+    play: { stage: text(raw.stage), from: text(raw.evolveFrom), kind: text(raw.category === "Energy" ? raw.energyType || "Normal" : raw.trainerType), mark: text(raw.regulationMark), std, exp, ok: 2, at: Date.now() }, // ok: legality was really asked (V 1.14.17; 2: by playName, V 1.14.18)
   };
 }
 
@@ -133,7 +134,7 @@ export const orderFacts = (raw) => {
 };
 // Legality answered? A play saved before V 1.14.17 with a null may be a question that failed
 export const factsKnown = (c) =>
-  Boolean(c.play) && "exp" in c.play && (isBasicEnergy(c) || c.lang === "ja" || Boolean(c.play.ok) || (c.play.std !== null && c.play.exp !== null));
+  Boolean(c.play) && "exp" in c.play && (c.play.ok === 2 || playName(c.name) === c.name.replace(/’/g, "'").trim()) && (isBasicEnergy(c) || c.lang === "ja" || Boolean(c.play.ok) || (c.play.std !== null && c.play.exp !== null));
 
 // ---- Have or not: the collection's copies of exactly that card and version
 const keyOf = (c) => `${c.lang}:${c.cardId}|${c.version || ""}`;
@@ -232,7 +233,7 @@ export function warnings(deck, shared) {
   }
   if (f.limit) {
     const by = new Map();
-    for (const c of deck.cards) if (!isBasicEnergy(c)) by.set(c.name, (by.get(c.name) || 0) + c.qty);
+    for (const c of deck.cards) if (!isBasicEnergy(c)) by.set(playName(c.name), (by.get(playName(c.name)) || 0) + c.qty);
     const over = [...by].filter(([, q]) => q > f.limit);
     if (over.length) say("Too many of the same card", `The limit is ${f.limit}, all versions together.`, over.map(([name, q]) => `${name}: ${q}`));
   }

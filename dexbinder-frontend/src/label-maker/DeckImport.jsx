@@ -326,6 +326,16 @@ function CheckList({ got, first, taken, collection, finder, kept, onBack, onClos
               <p className="pt-1 text-xs text-muted-foreground">Not in the deck until you find {missing.length === 1 ? "it" : "them"}.</p>
             </section>
           )}
+          {got.unread?.length > 0 && (
+            <section className="rounded-xl border border-gold bg-gold/10 px-3 py-2" data-import-unread>
+              <p className="text-sm font-bold">{plural(got.unread.length, "line")} couldn't be read</p>
+              <ul className="list-disc pl-5 text-sm marker:text-muted-foreground">
+                {got.unread.slice(0, 20).map((l, i) => <li key={i} className="break-words">{l}</li>)}
+                {got.unread.length > 20 && <li>And {got.unread.length - 20} more</li>}
+              </ul>
+              <p className="pt-1 text-xs text-muted-foreground">Each line should look like “4 Dreepy TWM 128”.</p>
+            </section>
+          )}
           <p className="text-xs text-muted-foreground">{got.from === "link" ? "The name, format and versions come from the shared deck." : "A list doesn't say the versions."} Tap a card to change its version.</p>
           <ul className="divide-y" aria-label="Cards found">
             {deck.cards.map((c) => (

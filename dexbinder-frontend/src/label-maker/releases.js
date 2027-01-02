@@ -2,6 +2,16 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.18",
+    date: "2027-01-02",
+    title: "Reprints and import fixes",
+    notes: ["An older card that is legal because of a newer print now says Standard (reprinted), in a card's details and in Deck Builder",
+      "Older prints like Boss's Orders (Giovanni) count as Boss's Orders, for legality and for the limit of 4",
+      "Import shows the lines it couldn't read, and reads more ways of writing a card, like twm 128 or (TWM 128)",
+      "Looking up cards stops with a message when the card database doesn't answer",
+      "Import no longer says Imported when this browser's storage is full"],
+  },
+  {
     version: "1.14.17",
     date: "2027-01-02",
     title: "Deck checks and fixes",

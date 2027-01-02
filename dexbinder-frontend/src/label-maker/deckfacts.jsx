@@ -8,24 +8,10 @@ import { Panel } from "./Panel";
 import { getCard } from "./cardstore";
 import { factsKnown, playOf, warnings } from "./decks";
 import { formatOf } from "./formats";
+import { legalNow } from "./legal";
 
 const OLD = 14 * 24 * 3600 * 1000; // asked again after 14 days: legality changes with each rotation
 const RETRY = 20_000;
-const byName = new Map(); // a Trainer's or special Energy's name → whether any print of it is legal: an older print is too
-// where: "standard" | "expanded". → true | false, null when the database doesn't say. Throws when it can't be asked
-async function legalNow(raw, where) {
-  const own = raw.legal && typeof raw.legal === "object" ? Boolean(raw.legal[where]) : null;
-  const name = `${where}:${raw.name}`;
-  if (own !== false || raw.category === "Pokemon") return own;
-  if (!byName.has(name)) {
-    const ask = fetch(`https://api.tcgdex.net/v2/en/cards?name=${encodeURIComponent(`eq:${raw.name}`)}&legal.${where}=true&pagination:page=1&pagination:itemsPerPage=1`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
-      .then((list) => (Array.isArray(list) ? list.length > 0 : Promise.reject(new Error("no list"))));
-    byName.set(name, ask);
-    ask.catch(() => byName.delete(name));
-  }
-  return byName.get(name);
-}
 
 // Asks a few cards at a time; the answers go to onFacts(deck id, Map("en:sv01-001" → facts)) and stay with the deck.
 // → "done" | "checking" | "off" (some cards couldn't be checked)

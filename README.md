@@ -198,7 +198,9 @@ A personal cert-lookup style app for ungraded Pokémon cards.
     opens at most 60% high and grows with the finger (`grow`, `useGrow.js`, V 1.14.8). Warnings (size, too many of a card, ACE
     SPEC, Radiant, not in Standard) are behind a small button and never stop anything. `deckfacts.jsx` (V 1.14.17) asks the card
     database and shows how the check went, on your decks and on a shared deck's page: No warnings only when every card has
-    a real answer (`factsKnown`), else Checking… or Not checked; a failed question is never saved. Share: a picture, a list, text
+    a real answer (`factsKnown`), else Checking… or Not checked; a failed question is never saved.
+    `legal.js` (V 1.14.18) is the one place for legality: an older print is legal when any print of that name is
+    ("Standard (reprinted)" in the card windows), and `playName` makes Boss's Orders (Giovanni) count as Boss's Orders. Share: a picture, a list, text
     for Pokémon TCG Live (`liveText`: promos as PR-SV…, basic Energy as `Basic {R} Energy SVE 2`, no Japanese cards), or a
     link (`deckLink` in share.js, `g: 1`). Import (V 1.14.15, New deck › Import: `DeckImport.jsx`, `deckimport.js`): a
     pasted deck list or link, a .txt file, or a QR code (`qr.js`: the phone's reader, else `qr-reader.js` beside the app,

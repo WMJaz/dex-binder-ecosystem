@@ -147,9 +147,8 @@ function useDeckPrices(cards, on, online) {
 function DeckCardPanel({ card, deck, collection, others, online, onQty, onVersion, onDetails, onSetVersion, onClose }) {
   const info = useCardText(card.cardId, card.lang, online);
   const raw = info.raw;
-  // legal as the deck's warnings see it: an older print of a Trainer that is still legal counts (playOf)
-  const { std, exp } = card.play || {};
-  const legal = info.data?.legal ? { ...info, data: { ...info.data, legal: { standard: std ?? info.data.legal.standard, expanded: exp ?? info.data.legal.expanded } } } : info;
+  // the deck's own answers, so its warnings and this window always agree
+  const given = card.play?.ok && { standard: card.play.std, expanded: card.play.exp };
   const energy = deck.energy && isBasicEnergy(card);
   const { entries } = copiesOf(collection, card);
   const exact = entries.filter((e) => (e.version || "") === (card.version || "")).reduce((n, e) => n + e.qty, 0);
@@ -182,7 +181,7 @@ function DeckCardPanel({ card, deck, collection, others, online, onQty, onVersio
               You have {rest.map((e) => `${e.qty} ${versionName(e.version)}`).join(", ")}. Only the same version counts.
             </p>
           )}
-          <div className="mt-1 text-xs" data-deck-legal><LegalTags state={legal} lang={card.lang} /></div>
+          <div className="mt-1 text-xs" data-deck-legal><LegalTags state={info} lang={card.lang} given={given} /></div>
           <div className="mt-auto pt-2">
             <Button variant="secondary" size="sm" className="h-9 font-bold" onClick={onDetails}><Info /> View details</Button>
           </div>

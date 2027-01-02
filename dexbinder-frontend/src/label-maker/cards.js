@@ -1,7 +1,7 @@
 import { STYLES } from "./label";
 import { JA_MORE, JA_SETS, KNOWN_JA, englishName, japaneseURL, loadSpecies, matchSpecies } from "./japan";
 import { chartingFix, chartingSure, chartingURL } from "./pricecharting";
-import { getCard, getKept } from "./cardstore";
+import { getCard, getKept, within } from "./cardstore";
 import { codeInSearch, jaSetOfCode, setsOfCode } from "./setcodes";
 
 // TCGdex has some Scarlet & Violet pictures it does not list. A wrong guess just shows "No picture".
@@ -9,7 +9,7 @@ const jaPicture = (c) => c.image || (/^SV/.test(c.id) && !/^SV-P/.test(c.id) ? `
 
 const API="https://api.tcgdex.net/v2/";
 // fresh: skip the browser's own saved copy (Check for new sets)
-const getJSON=async(u,lang="en",fresh)=>{const r=await fetch(API+lang+"/"+u,fresh?{cache:"no-cache"}:undefined);if(!r.ok)throw new Error(r.status);return r.json()};
+const getJSON=async(u,lang="en",fresh)=>{const r=await fetch(API+lang+"/"+u,{...within(),...(fresh&&{cache:"no-cache"})});if(!r.ok)throw new Error(r.status);return r.json()};
 export const num=id=>String(id).replace(/^0+(?=\d)/,"");
 export const setIdOf=c=>c.id.slice(0,-(String(c.localId).length+1));
 const RARITY={"common":"c","uncommon":"u","rare":"r","rare holo":"r","holo rare":"r","double rare":"rr","illustration rare":"ir","ultra rare":"ur",

@@ -597,7 +597,7 @@ export function CardSheet({ card, binders = [], binderId, lockedHere, viewOnly, 
       }
     : card;
   const legalState =
-    cardInfo.status !== "done" && fromSet && (fromSet[2] || card.lang !== "ja")
+    cardInfo.status !== "done" && fromSet && (fromSet[2] || card.lang !== "ja") && (card.lang === "ja" || fromSet[3] === 2 || cardInfo.status !== "loading") // not Standard: waits for the card, a newer print may make it legal
       ? { status: "done", data: { mark: fromSet[2] || "", legal: card.lang === "ja" ? null : { standard: fromSet[3] === 2, expanded: fromSet[3] >= 1 } } }
       : cardInfo;
   // A card you don't own: the version to add (versions.js), the most common one until another is picked

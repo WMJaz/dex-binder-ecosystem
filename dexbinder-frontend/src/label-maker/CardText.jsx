@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Cog, Crown, Droplet, Eye, Flame, HandFist, Leaf, Loader2, Moon, Sparkles, Star, WifiOff, X, Zap } from "lucide-react";
 import { cn } from "cn";
 import { keepCard, useCard } from "./cardstore";
+import { useLegal } from "./legal";
 import { TYPES } from "./SortFilter";
 import { STAGES } from "./finder";
 
@@ -208,23 +209,29 @@ export const hasLegal = (state, lang) => {
 };
 // Always shown for a card from the card database, so the facts don't jump about: while it loads, when it has never
 // been loaded (offline), or when TCGdex doesn't say, it says so.
-export function LegalTags({ state, lang }) {
+// given: a deck's own answers. An older print that is legal by a newer one says so: "Standard (reprinted)" (V 1.14.18)
+export function LegalTags({ state, lang, given }) {
+  const is = useLegal(lang === "ja" ? null : state.raw, lang === "ja" || state.status !== "done" ? null : state.data?.legal, given);
   const t = state.status === "done" ? state.data : null;
   const quiet = (text) => <span className="font-normal text-muted-foreground">{text}</span>;
   if (state.status === "loading") return quiet("Loading…");
   if (state.status === "offline") return quiet("Needs internet once");
   if (!hasLegal(state, lang)) return quiet("Not known");
-  const tag = (name, ok) => (
+  const tag = (name, how) => {
+    const ok = how === "yes" || how === "reprint";
+    const Icon = ok ? Check : how === "checking" ? Loader2 : how === "off" ? WifiOff : X;
+    return (
     <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold", ok ? "bg-emerald-600/15 text-emerald-800 dark:text-emerald-300" : "bg-muted text-muted-foreground")}>
-      {ok ? <Check className="size-3" /> : <X className="size-3" />}
-      {name}
-      <span className="sr-only">{ok ? " legal" : " not legal"}</span>
+      <Icon className={cn("size-3", how === "checking" && "animate-spin")} />
+      {name}{how === "reprint" && " (reprinted)"}
+      <span className="sr-only">{ok ? " legal" : how === "no" ? " not legal" : how === "off" ? " not checked" : " checking"}</span>
     </span>
-  );
+    );
+  };
   return (
     <span className="flex flex-wrap gap-1">
-      {lang !== "ja" && t.legal && tag("Standard", t.legal.standard)}
-      {lang !== "ja" && t.legal && tag("Expanded", t.legal.expanded)}
+      {lang !== "ja" && t.legal && tag("Standard", is.standard)}
+      {lang !== "ja" && t.legal && tag("Expanded", is.expanded)}
       {t.mark && <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-bold text-muted-foreground">Mark {t.mark}</span>}
     </span>
   );

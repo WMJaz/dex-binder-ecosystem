@@ -82,12 +82,14 @@ function trim() {
 
 // ---- Asking TCGdex: one question per card at a time
 const asking = new Map();
+// A question to the card database that never ends is given up after 30 seconds (V 1.14.18)
+export const within = (ms = 30_000) => (typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(ms) } : {});
 function fetchCard(cardId, lang) {
   const key = keyOf(cardId, lang);
   if (!asking.has(key))
     asking.set(
       key,
-      fetch(`${API}${lang === "ja" ? "ja" : "en"}/cards/${encodeURIComponent(cardId)}`)
+      fetch(`${API}${lang === "ja" ? "ja" : "en"}/cards/${encodeURIComponent(cardId)}`, within())
         .then((r) => {
           if (r.status === 404) return null;
           if (!r.ok) throw new Error(r.status);

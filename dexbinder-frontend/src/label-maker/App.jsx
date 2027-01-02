@@ -1041,7 +1041,7 @@ export default function App() {
                 const d = { ...newDeck(name, format), cards };
                 setDecks((list) => [...list, d]);
                 keepData();
-                if (cards.length) showToast({ text: `Imported “${name}”`, kind: "success" });
+                if (cards.length && saveDecks([...decks, d])) showToast({ text: `Imported “${name}”`, kind: "success" });
                 return d.id;
               }}
               onChange={changeDeck}
