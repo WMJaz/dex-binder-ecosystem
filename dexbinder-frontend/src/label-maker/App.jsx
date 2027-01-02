@@ -61,6 +61,44 @@ const SAMPLES = [
 const newId = () => Math.random().toString(36).slice(2, 10);
 const blank = () => ({ id: newId(), name: "", link: "", s1: "", s2: "", big: "", small: "", rarity: "r", note: "Ungraded", style: "classic", qty: 1 });
 const copies = (it) => Math.max(1, Math.min(40, Math.floor(+it.qty) || 1)); // always a whole number from 1 to 40
+
+// The hidden sheet that gets printed: { ref for its <div>, finish() }. Drawing the QR codes takes a while with many
+// labels, so they are drawn a few at a time while the browser has nothing else to do. Printing (the button, or the
+// browser's own Print) finishes the rest first, so the paper always has every label.
+const whenIdle = window.requestIdleCallback
+  ? (run) => { const id = window.requestIdleCallback(run); return () => window.cancelIdleCallback(id); }
+  : (run) => { const id = setTimeout(() => { const end = performance.now() + 8; run({ timeRemaining: () => end - performance.now() }); }, 50); return () => clearTimeout(id); };
+function usePrintSheet(items, cut) {
+  const ref = useRef(null);
+  const finishRef = useRef(() => {});
+  const finish = useCallback(() => finishRef.current(), []);
+  useEffect(() => {
+    const parts = [];
+    let stop = () => {};
+    const draw = () => parts.push(labelHTML(items[parts.length], cut).repeat(copies(items[parts.length])));
+    const show = () => {
+      if (ref.current) ref.current.innerHTML = parts.join("");
+      finishRef.current = () => {};
+    };
+    const step = (idle) => {
+      while (parts.length < items.length && idle.timeRemaining() > 0) draw();
+      if (parts.length < items.length) stop = whenIdle(step);
+      else show();
+    };
+    finishRef.current = () => {
+      stop();
+      while (parts.length < items.length) draw();
+      show();
+    };
+    stop = whenIdle(step);
+    return () => stop();
+  }, [items, cut]);
+  useEffect(() => {
+    window.addEventListener("beforeprint", finish);
+    return () => window.removeEventListener("beforeprint", finish);
+  }, [finish]);
+  return { ref, finish };
+}
 const text = (v) => (v == null ? "" : String(v));
 
 // Same storage key and shape as the old page, so saved labels carry over.
@@ -551,8 +589,7 @@ export default function App() {
   // opened from a locked binder: read-only there (no copies, price or taking it out)
   const lockedHere = Boolean(openCard && collection.binders.find((b) => b.id === cardOpen.binder && b.locked && b.cards.includes(openCard.id)));
 
-  // The print sheet is only rebuilt when the labels or the cut lines change, not on every tap elsewhere
-  const sheetHTML = useMemo(() => items.flatMap((it) => Array(copies(it)).fill(labelHTML(it, sheet.cut))).join(""), [items, sheet.cut]);
+  const printSheet = usePrintSheet(items, sheet.cut);
 
   // Find card from My Collection: the card goes to All collection and My Dex, and into the binder you are in (if it is
   // one of yours). The window stays open, so cards can be added quickly one after another: colRef always holds the
@@ -1325,7 +1362,7 @@ export default function App() {
             <Button variant="secondary" className="h-12 text-base font-bold" onClick={add}>
               <Plus /> Add label
             </Button>
-            <Button className="h-12 text-base font-bold" disabled={!items.length} onClick={() => window.print()}>
+            <Button className="h-12 text-base font-bold" disabled={!items.length} onClick={() => { printSheet.finish(); window.print(); }}>
               <Printer /> Print ({count})
             </Button>
           </div>
@@ -1470,7 +1507,7 @@ export default function App() {
       {createPortal(
         <>
           <style>{`@page{size:${sheet.paper};margin:10mm}`}</style>
-          <div id="sheet" dangerouslySetInnerHTML={{ __html: sheetHTML }} />
+          <div id="sheet" ref={printSheet.ref} />
         </>,
         document.body
       )}

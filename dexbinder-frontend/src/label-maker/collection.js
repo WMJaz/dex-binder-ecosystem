@@ -222,9 +222,32 @@ export function sameCardAnyVersion(a, b) {
 }
 // Same card and same version: the same entry in your collection
 export const sameCard = (a, b) => sameCardAnyVersion(a, b) && (a.version || "") === (b.version || "");
+// Where each card is in the list, by id and by its typed name, set and number: every label asks how many copies you
+// have, and looking through thousands of cards for each one made the app slow to open. Made once per list (a change
+// to the collection always makes a new list).
+const idKey = (c) => `${c.lang}|${c.cardId}`;
+const textKey = (c) => JSON.stringify([norm(c.name), norm(c.set), norm(c.number)]);
+const indexes = new WeakMap();
+function indexOf(cards) {
+  let index = indexes.get(cards);
+  if (!index) {
+    index = { byId: new Map(), byText: new Map() };
+    const put = (map, key, at) => (map.has(key) ? map.get(key).push(at) : map.set(key, [at]));
+    cards.forEach((c, at) => {
+      if (c.cardId) put(index.byId, idKey(c), at);
+      put(index.byText, textKey(c), at);
+    });
+    indexes.set(cards, index);
+  }
+  return index;
+}
 // Copies of a card in every version, and how many of each: { qty, entries }
 export function copiesOf(collection, card) {
-  const entries = collection.cards.filter((c) => sameCardAnyVersion(c, card));
+  const { byId, byText } = indexOf(collection.cards);
+  const typed = byText.get(textKey(card)) || [];
+  // the same rule as sameCardAnyVersion: by id when both have one, otherwise by what is typed
+  const found = card.cardId ? [...(byId.get(idKey(card)) || []), ...typed.filter((at) => !collection.cards[at].cardId)].sort((a, b) => a - b) : typed;
+  const entries = found.map((at) => collection.cards[at]);
   return { qty: entries.reduce((n, c) => n + c.qty, 0), entries };
 }
 
@@ -299,8 +322,11 @@ export function matchCard(card, query) {
   });
 }
 
+// Made once: localeCompare with options sets one up again for every two cards, which is slow with thousands of them
+const numbers = new Intl.Collator(undefined, { numeric: true });
+const words = new Intl.Collator();
 export const byNumber = (a, b) =>
-  (a.number || "~").localeCompare(b.number || "~", undefined, { numeric: true }) || a.name.localeCompare(b.name) || (a.version || "").localeCompare(b.version || "");
+  numbers.compare(a.number || "~", b.number || "~") || words.compare(a.name, b.name) || words.compare(a.version || "", b.version || "");
 
 // My Dex: the cards grouped by set, the set added to most recently first. have: how many different cards
 export function dexSets(cards) {

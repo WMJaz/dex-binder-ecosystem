@@ -2,6 +2,12 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.19",
+    date: "2027-01-02",
+    title: "Faster opening",
+    notes: ["Opens faster when you have thousands of cards or many labels"],
+  },
+  {
     version: "1.14.18",
     date: "2027-01-02",
     title: "Reprints and import fixes",
