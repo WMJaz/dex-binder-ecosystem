@@ -21,6 +21,7 @@ import { allPrices, priceKey } from "./pcprices";
 import { makePictures, pageCount } from "./pictures";
 import { versionBadge } from "./versions";
 import { EmptyState } from "./EmptyState";
+import { playSparkle } from "./sound";
 import { SHINY, SPARKLE_DELAY, THEME_DELAY, ThemeSwitch, applyTheme } from "./ThemeSwitch";
 import { useAlwaysShiny } from "./scandebug";
 import { BINDER, FilterChips, SortFilterButton, SortFilterSheet, binderFilters, filterCards, rarityOf, sortCards } from "./SortFilter";
@@ -273,7 +274,10 @@ export function SharedView() {
     const lucky = Math.random() < SHINY; // 1 in 5 flips land shiny (only the switch's colors)
     const shown = lucky || forceShiny; // debug mode's Always shiny: every flip shows it (the real roll is still kept)
     setShiny(lucky);
-    if (shown) setShinyBurst((n) => n + 1);
+    if (shown) {
+      setShinyBurst((n) => n + 1);
+      playSparkle(0.45); // with the sparkle, unless Sound is off (V 1.14.17)
+    }
     try {
       if (lucky) localStorage.setItem("dexThemeShiny", "1");
       else localStorage.removeItem("dexThemeShiny");

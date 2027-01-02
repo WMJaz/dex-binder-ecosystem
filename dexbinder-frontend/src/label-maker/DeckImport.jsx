@@ -6,7 +6,7 @@ import { ClipboardPaste, FileUp, ImageUp, Layers, Loader2, QrCode, Search } from
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { CardImage, NameDialog } from "./Collection";
+import { CardImage, ConfirmDialog, NameDialog } from "./Collection";
 import { EnergyIcon } from "./CardText";
 import FindCard from "./FindCard";
 import { Field } from "./fields";
@@ -44,12 +44,13 @@ export function NewDeck({ taken, collection, online, finder, onClose, onCreate }
   const [error, setError] = useState("");
   const [got, setGot] = useState(null); // readImport's answer
   const file = useRef(null);
+  const kept = useRef(null); // the last check, by what was read: Back, then the same list again finds it as you left it (V 1.14.17)
   // name: a file's, for a list (a link brings its own)
   const read = async (raw, name = "") => {
     setError("");
     try {
       const r = await readImport(raw);
-      setGot({ name, ...r });
+      setGot({ name, key: String(raw).trim(), ...r });
       setStep("check");
       return "";
     } catch (e) {
@@ -72,7 +73,7 @@ export function NewDeck({ taken, collection, online, finder, onClose, onCreate }
     read(await f.text().catch(() => ""), f.name.replace(/\.[^.]*$/, "").slice(0, 40)).then((m) => m && setError(/^Paste/.test(m) ? "That file is empty." : m));
   };
   if (step === "scan") return <ScanQR onText={read} onBack={() => (setError(""), setStep("new"))} onClose={onClose} />;
-  if (step === "check") return <CheckList got={got} first={freeName(got.name || "", taken)} {...{ taken, collection, finder, onClose, onCreate }} onBack={() => (setTab("import"), setStep("new"))} />;
+  if (step === "check") return <CheckList got={got} first={freeName(got.name || "", taken)} {...{ taken, collection, finder, onClose, onCreate }} kept={kept.current?.key === got.key ? kept.current : null} onBack={(left) => ((kept.current = left && { ...left, key: got.key }), setTab("import"), setStep("new"))} />;
   return (
     <NameDialog
       noun="deck"
@@ -227,20 +228,22 @@ function Row({ card, raw, open, onOpen, onVersion }) {
     </li>
   );
 }
-function CheckList({ got, first, taken, collection, finder, onBack, onClose, onCreate }) {
-  const [deck, setDeck] = useState(null); // a deck not saved yet
-  const [missing, setMissing] = useState([]);
+function CheckList({ got, first, taken, collection, finder, kept, onBack, onClose, onCreate }) {
+  const [deck, setDeck] = useState(kept?.deck || null); // a deck not saved yet
+  const [missing, setMissing] = useState(kept?.missing || []);
   const [step, setStep] = useState([0, got.entries.length]);
   const [failed, setFailed] = useState(false);
   const [again, setAgain] = useState(0);
-  const [name, setName] = useState(first);
-  const [format, setFormat] = useState(got.format || "standard");
+  const [name, setName] = useState(kept?.name ?? first);
+  const [format, setFormat] = useState(kept?.format || got.format || "standard");
+  const [leaving, setLeaving] = useState(false); // "Discard this import?"
   const [tried, setTried] = useState(false);
   const [open, setOpen] = useState(null);
   const [finding, setFinding] = useState(null); // the line Find card is open for
-  const raws = useRef(new Map());
+  const raws = useRef(kept?.raws || new Map());
   const nameBox = useRef(null);
   useEffect(() => {
+    if (deck) return; // as it was left
     let live = true;
     setFailed(false);
     setStep([0, got.entries.length]);
@@ -275,9 +278,17 @@ function CheckList({ got, first, taken, collection, finder, onBack, onClose, onC
     setFinding(null);
     return { name: r.entry.name, version: r.entry.version, note: `${r.added} in the deck` };
   };
+  // X, a swipe down, Back: asked first, once there is something to lose
+  const leave = () => {
+    if (!n) return onClose();
+    setLeaving(true);
+    // a swipe left the drawer where the finger let go: back up under the question
+    for (const [el, css] of [[document.querySelector("[data-panel=deck-check][data-vaul-drawer]"), { transform: "translate3d(0, 0, 0)", transition: "transform .3s ease" }], [document.querySelector("[data-vaul-overlay]"), { opacity: "1" }]])
+      if (el) Object.assign(el.style, css);
+  };
   return (
     <Panel
-      onClose={onClose}
+      onClose={leave}
       title="Check the list"
       description={deck ? (missing.length ? `${n} of ${plural(all, "card")} found` : `${plural(n, "card")} found`) : "Looking up the cards"}
       data="deck-check"
@@ -285,7 +296,7 @@ function CheckList({ got, first, taken, collection, finder, onBack, onClose, onC
       bodyClassName="space-y-3"
       footer={
         <div className="grid w-full grid-cols-2 gap-2">
-          <Button variant="secondary" className="h-11 font-bold" onClick={onBack}>Back</Button>
+          <Button variant="secondary" className="h-11 font-bold" onClick={() => onBack(deck && { deck, missing, name, format, raws: raws.current })}>Back</Button>
           <Button className="h-11 font-bold" disabled={!n} onClick={create}>Create</Button>
         </div>
       }
@@ -333,6 +344,9 @@ function CheckList({ got, first, taken, collection, finder, onBack, onClose, onC
             ))}
           </ul>
         </>
+      )}
+      {leaving && (
+        <ConfirmDialog title="Discard this import?" action="Discard" cancel="Keep editing" onConfirm={onClose} onClose={() => setLeaving(false)}>The deck isn't saved yet.</ConfirmDialog>
       )}
       {finding && (
         <FindCard

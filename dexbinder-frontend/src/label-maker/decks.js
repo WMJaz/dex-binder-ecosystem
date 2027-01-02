@@ -23,7 +23,7 @@ const copies = (n) => Math.max(1, Math.min(99, Math.floor(+n) || 1));
 
 function cleanPlay(p) {
   if (!isObj(p) || !+p.at) return null;
-  return { stage: text(p.stage, 20), from: text(p.from, 80), kind: text(p.kind, 40), mark: text(p.mark, 4), std: typeof p.std === "boolean" ? p.std : null, ...("exp" in p && { exp: typeof p.exp === "boolean" ? p.exp : null }), at: +p.at };
+  return { stage: text(p.stage, 20), from: text(p.from, 80), kind: text(p.kind, 40), mark: text(p.mark, 4), std: typeof p.std === "boolean" ? p.std : null, ...("exp" in p && { exp: typeof p.exp === "boolean" ? p.exp : null }), ...(p.ok && { ok: 1 }), at: +p.at };
 }
 export function cleanDeckCard(c) {
   return {
@@ -120,7 +120,7 @@ export const sectionOf = (c) => (["Pokemon", "Trainer", "Energy"].includes(c.cat
 export function playOf(raw, std, exp) {
   return {
     category: text(raw.category), types: (raw.types || []).map(String).slice(0, 2),
-    play: { stage: text(raw.stage), from: text(raw.evolveFrom), kind: text(raw.category === "Energy" ? raw.energyType || "Normal" : raw.trainerType), mark: text(raw.regulationMark), std, exp, at: Date.now() },
+    play: { stage: text(raw.stage), from: text(raw.evolveFrom), kind: text(raw.category === "Energy" ? raw.energyType || "Normal" : raw.trainerType), mark: text(raw.regulationMark), std, exp, ok: 1, at: Date.now() }, // ok: legality was really asked (V 1.14.17)
   };
 }
 
@@ -128,8 +128,12 @@ export function playOf(raw, std, exp) {
 export const orderFacts = (raw) => {
   if (!raw) return {};
   const f = playOf(raw, null, null);
-  return { ...f, play: { ...f.play, at: 1 } };
+  const { ok: _, ...play } = f.play;
+  return { ...f, play: { ...play, at: 1 } };
 };
+// Legality answered? A play saved before V 1.14.17 with a null may be a question that failed
+export const factsKnown = (c) =>
+  Boolean(c.play) && "exp" in c.play && (isBasicEnergy(c) || c.lang === "ja" || Boolean(c.play.ok) || (c.play.std !== null && c.play.exp !== null));
 
 // ---- Have or not: the collection's copies of exactly that card and version
 const keyOf = (c) => `${c.lang}:${c.cardId}|${c.version || ""}`;
@@ -204,7 +208,9 @@ export function deckOrder(cards) {
 // ---- Warnings: only said, nothing is ever stopped. What they look at depends on the deck's type (formats.js)
 // Each: { title, text, list: names } (V 1.14.9; shown in a panel, one bullet each)
 const joined = (l) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l.at(-1)}`);
-export function warnings(deck) {
+// shared: someone else's deck ("It has 40", not "You have 40")
+export function warnings(deck, shared) {
+  const has = shared ? "It has" : "You have";
   const out = [];
   const n = total(deck);
   const f = formatOf(deck);
@@ -213,7 +219,7 @@ export function warnings(deck) {
   const count = (is) => deck.cards.filter(is).reduce((s, c) => s + c.qty, 0);
   const names = (is) => [...new Set(deck.cards.filter(is).map((c) => c.name))];
   const cards = (q) => `${q} ${q === 1 ? "card" : "cards"}`;
-  if (n !== f.size) say(`${cards(Math.abs(f.size - n))} ${n < f.size ? "short" : "too many"}`, `You have ${n}. This deck needs ${f.size}.`);
+  if (n !== f.size) say(`${cards(Math.abs(f.size - n))} ${n < f.size ? "short" : "too many"}`, `${has} ${n}. This deck needs ${f.size}.`);
   // a finished deck without a Basic Pokémon can't start a game. Only once TCGdex has told every Pokémon's stage
   const mons = deck.cards.filter((c) => c.category === "Pokemon");
   const basic = (c) => c.play.stage === "Basic" || c.play.stage === "Baby" || (!c.play.stage && !c.play.from);
@@ -222,7 +228,7 @@ export function warnings(deck) {
     const typed = mons.filter((c) => c.types.length);
     const all = [...new Set(typed.flatMap((c) => c.types))];
     // a Pokémon with two types fits either
-    if (typed.length && !all.some((t) => typed.every((c) => c.types.includes(t)))) say("More than 1 Pokémon type", `You have ${joined(all)}.`);
+    if (typed.length && !all.some((t) => typed.every((c) => c.types.includes(t)))) say("More than 1 Pokémon type", `${has} ${joined(all)}.`);
   }
   if (f.limit) {
     const by = new Map();
@@ -236,8 +242,8 @@ export function warnings(deck) {
     const ace = names(isAceSpec);
     if (ace.length) say("ACE SPEC cards not allowed", "", ace);
   } else if (f.legal) {
-    if (count(isAceSpec) > 1) say("Too many ACE SPEC cards", `You have ${count(isAceSpec)}. The limit is 1.`);
-    if (count(isRadiant) > 1) say("Too many Radiant Pokémon", `You have ${count(isRadiant)}. The limit is 1.`);
+    if (count(isAceSpec) > 1) say("Too many ACE SPEC cards", `${has} ${count(isAceSpec)}. The limit is 1.`);
+    if (count(isRadiant) > 1) say("Too many Radiant Pokémon", `${has} ${count(isRadiant)}. The limit is 1.`);
   }
   const old = f.legal ? names((c) => c.play?.[f.legal] === false && !isBasicEnergy(c)) : [];
   if (old.length) say(f.legal === "std" ? "Not in Standard now" : "Not in Expanded", "", old);

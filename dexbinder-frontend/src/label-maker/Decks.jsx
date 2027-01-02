@@ -1,8 +1,8 @@
 // Deck Builder (V 1.14.0): the list of your decks, and one deck. A deck looks like a set in My Dex: cards you have in
 // color, cards you don't greyed (decks.js: exactly that card and version). Adding or taking out cards never changes
 // the collection. Rules only warn, behind a small button that opens a panel.
-import { useEffect, useMemo, useRef, useState } from "react";
-import { BookmarkCheck, Camera, ChevronLeft, ChevronRight, CircleCheck, Copy, EllipsisVertical, FolderPlus, Heart, Info, Minus, Plus, Search, Share2, Trash2, TriangleAlert } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { BookmarkCheck, Camera, ChevronLeft, Copy, EllipsisVertical, FolderPlus, Heart, Info, Minus, Plus, Search, Share2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -22,8 +22,9 @@ import { FilterChips, Group, SortFilterButton, VERSIONS, one } from "./SortFilte
 import { VersionBadge, VersionChips } from "./VersionPicker";
 import { ShareDeck } from "./DeckShare";
 import { getCard } from "./cardstore";
+import { DeckCheck, useDeckFacts } from "./deckfacts";
 import { copiesOf, matchCard } from "./collection";
-import { CARDS_ICON, DECK_FILTER, DECK_SORTS, HAVE, LIST_FILTER, LIST_HAVE, LIST_SORTS, SECTIONS, deckFilters, deckOrder, energyType, isBasicEnergy, listFilters, ownedIndex, pickDeckCards, pickDecks, playOf, roomFor, sectionOf, setCopies, setDeckVersion, total, warnings, withHave } from "./decks";
+import { CARDS_ICON, DECK_FILTER, DECK_SORTS, HAVE, LIST_FILTER, LIST_HAVE, LIST_SORTS, SECTIONS, deckFilters, deckOrder, energyType, isBasicEnergy, listFilters, ownedIndex, pickDeckCards, pickDecks, roomFor, sectionOf, setCopies, setDeckVersion, total, withHave } from "./decks";
 import { EmptyDeckIcon } from "./deckIcons";
 import { shopPrices } from "./MarketPrices";
 import { formatMoney, useCurrency } from "./rates";
@@ -114,56 +115,6 @@ function Stepper({ value, max, onChange, label = "Copies" }) {
       </button>
     </div>
   );
-}
-
-// What a deck needs to know of its cards (stage, kind, legality) comes from the card database, a few cards at a time,
-// and stays with the deck. Asked again after 14 days (legality changes with each rotation).
-const OLD = 14 * 24 * 3600 * 1000;
-const byName = new Map(); // a Trainer's or special Energy's name → whether any print of it is legal: an older print is too
-// where: "standard" | "expanded"
-async function legalNow(raw, where) {
-  const own = raw.legal && typeof raw.legal === "object" ? Boolean(raw.legal[where]) : null;
-  const name = `${where}:${raw.name}`;
-  if (own !== false || raw.category === "Pokemon") return own;
-  if (!byName.has(name))
-    byName.set(
-      name,
-      fetch(`https://api.tcgdex.net/v2/en/cards?name=${encodeURIComponent(`eq:${raw.name}`)}&legal.${where}=true&pagination:page=1&pagination:itemsPerPage=1`)
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
-        .then((list) => Array.isArray(list) && list.length > 0)
-    );
-  return byName.get(name).catch(() => (byName.delete(name), null));
-}
-function useDeckFacts(deck, online, onFacts) {
-  const asked = useRef(new Set());
-  const [round, setRound] = useState(0);
-  useEffect(() => {
-    if (!deck) return;
-    const key = (c) => `${c.lang}:${c.cardId}:${online}`;
-    const todo = deck.cards.filter((c) => (!c.play || !("exp" in c.play) || Date.now() - c.play.at > OLD) && !asked.current.has(key(c))).slice(0, 6);
-    if (!todo.length) return;
-    let live = true;
-    Promise.all(
-      todo.map(async (c) => {
-        try {
-          const raw = await getCard(c.cardId, c.lang);
-          const legal = raw && c.lang !== "ja" ? await Promise.all([legalNow(raw, "standard"), legalNow(raw, "expanded")]) : [null, null];
-          return raw && [`${c.lang}:${c.cardId}`, { ...playOf(raw, ...legal), rarityName: String(raw.rarity || "") }];
-        } catch {
-          return null; // offline and never opened: next time
-        }
-      })
-    ).then((got) => {
-      if (!live) return;
-      todo.forEach((c) => asked.current.add(key(c)));
-      const facts = new Map(got.filter(Boolean));
-      if (facts.size) onFacts(deck.id, facts);
-      setRound((n) => n + 1);
-    });
-    return () => {
-      live = false;
-    };
-  }, [deck, online, round]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 // One copy's price of each card, only when asked for: Map(card id → { value, unit })
@@ -361,7 +312,7 @@ export default function Decks({ decks, collection, open, setOpen, online, finder
   const deck = decks.find((d) => d.id === open);
   const taken = (name, except) => decks.some((d) => d.id !== except && norm(d.name) === norm(name));
   const index = useMemo(() => ownedIndex(collection), [collection]);
-  useDeckFacts(deck, online, onFacts);
+  const checked = useDeckFacts(deck, online, onFacts);
   const bar = (children) => (
     <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur lg:left-64" data-bar="decks">
       <div className="mx-auto max-w-md p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">{children}</div>
@@ -372,7 +323,7 @@ export default function Decks({ decks, collection, open, setOpen, online, finder
       <>
         <OneDeck
           key={deck.id}
-          {...{ deck, decks, collection, index, online, onChange, onWish, onDetails, onRemoved }}
+          {...{ deck, decks, collection, index, online, checked, onChange, onWish, onDetails, onRemoved }}
           taken={(n) => taken(n, deck.id)}
           onBack={() => setOpen(null)}
           onCopy={() => onCopy(deck.id)}
@@ -475,10 +426,10 @@ export default function Decks({ decks, collection, open, setOpen, online, finder
   );
 }
 
-function OneDeck({ deck, decks, collection, index, online, taken, onBack, onChange, onCopy, onDelete, onWish, onDetails, onRemoved }) {
+function OneDeck({ deck, decks, collection, index, online, checked, taken, onBack, onChange, onCopy, onDelete, onWish, onDetails, onRemoved }) {
   const [query, setQuery] = useState("");
   const [f, setF] = useState(DECK_FILTER);
-  const [dialog, setDialog] = useState(null); // "options" | "share" | "sort" | "warnings"
+  const [dialog, setDialog] = useState(null); // "options" | "share" | "sort"
   const [cardId, setCardId] = useState(null);
   const { convert, code } = useCurrency();
   const change = (patch) => setF((x) => ({ ...x, ...patch }));
@@ -492,7 +443,6 @@ function OneDeck({ deck, decks, collection, index, online, taken, onBack, onChan
   const shown = pickDeckCards(cards.filter((c) => matchCard(c, query)), f, worth);
   const n = total(deck);
   const have = sum(cards, "have");
-  const warn = warnings(deck);
   const card = cards.find((c) => c.id === cardId);
   // the price of what's missing: in your currency, or one sum per shop currency
   const missing = cards.filter((c) => c.have < c.qty);
@@ -560,25 +510,7 @@ function OneDeck({ deck, decks, collection, index, online, taken, onBack, onChan
         </Button>
       </StickyStrip>
 
-      {warn.length > 0 && (
-        <div data-deck-warnings>
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={() => setDialog("warnings")}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-amber-100 px-3 text-xs font-bold text-amber-900 dark:bg-amber-900/60 dark:text-amber-100"
-          >
-            <TriangleAlert className="size-4" /> {plural(warn.length, "warning")}
-            <ChevronRight className="size-4" />
-          </button>
-        </div>
-      )}
-      {/* nothing to warn about: said too (V 1.14.13), once every card's facts are in */}
-      {n > 0 && !warn.length && deck.cards.every((c) => c.play) && (
-        <p className="flex h-9 w-fit items-center gap-1.5 rounded-full bg-emerald-600/15 px-3 text-xs font-bold text-emerald-800 dark:text-emerald-300" role="status" data-deck-fine>
-          <CircleCheck className="size-4" /> No warnings
-        </p>
-      )}
+      <DeckCheck deck={deck} state={checked} />
       {f.have === "miss" && missing.length > 0 && (
         <div className="flex max-w-2xl items-center gap-3 rounded-lg border bg-card p-3" data-deck-missing>
           <p className="min-w-0 flex-1 text-sm font-bold">
@@ -626,23 +558,6 @@ function OneDeck({ deck, decks, collection, index, online, taken, onBack, onChan
         />
       )}
       {dialog === "sort" && <DeckSortFilter f={f} shown={sum(shown)} onChange={change} onReset={() => setF(DECK_FILTER)} onClose={() => setDialog(null)} />}
-      {dialog === "warnings" && (
-        <Panel onClose={() => setDialog(null)} title="Warnings" description="What to check in this deck" hideDescription data="deck-warnings" close>
-          <ul className="list-disc space-y-3 pl-5 marker:text-amber-600 dark:marker:text-amber-400">
-            {warn.map((w) => (
-              <li key={w.title}>
-                <p className="font-bold">{w.title}</p>
-                {w.text && <p className="text-sm text-muted-foreground">{w.text}</p>}
-                {w.list.length > 0 && (
-                  <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm marker:text-muted-foreground">
-                    {w.list.map((t) => <li key={t}>{t}</li>)}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      )}
       {dialog === "options" && (
         <DeckOptions
           deck={deck}

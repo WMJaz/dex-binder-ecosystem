@@ -96,7 +96,14 @@ export function versionBadge(key) {
   return { text: p.type === "reverse" ? "Reverse" : TYPES[p.type], tone: p.type === "holo" ? "holo" : p.type === "reverse" ? "reverse" : "plain" };
 }
 
-// A card's versions from TCGdex's answer, in TCGdex's order: [{ key, name, variant }]. TCGdex's own list first
+// The plain ones first, Normal, Holo, Reverse holo (V 1.14.17: TCGdex lists some cards' Reverse first), then the special ones
+const PLAIN = ["normal", "holo", "reverse"];
+const rank = (key) => {
+  const p = parts(key);
+  const at = PLAIN.indexOf(p?.type);
+  return !p || p.stamps.length || p.jumbo ? 9 : p.subtype || p.foil ? 5 : at < 0 ? 4 : at;
+};
+// A card's versions from TCGdex's answer, in that order: [{ key, name, variant }]. TCGdex's own list first
 // (variants_detailed); for cards without one, the plain list (variants: normal, reverse, holo, 1st edition).
 export function versionsOf(card) {
   const list = [];
@@ -112,7 +119,7 @@ export function versionsOf(card) {
     if (v.reverse) add({ type: "reverse" });
     if (v.holo) add({ type: "holo" });
   }
-  return list;
+  return list.map((v, i) => [rank(v.key), i, v]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
 }
 
 // The version most copies are: the first plain one (no stamp, normal size); else the first. "" when none are known.

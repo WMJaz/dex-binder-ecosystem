@@ -2,6 +2,16 @@
 // it is what the What's new window shows once after an update. Edit the words freely: short, plain bullets.
 export const RELEASES = [
   {
+    version: "1.14.17",
+    date: "2027-01-02",
+    title: "Deck checks and fixes",
+    notes: ["A deck says No warnings only when every card is really checked. Before that it says Checking, or Not checked without internet",
+      "A shared deck shows its warnings too, checked fresh each time it is opened",
+      "A new card starts as Normal, then Holo, then Reverse holo. Your saved cards stay as they are",
+      "Closing Check the list asks before it discards the import",
+      "The shiny Dark mode switch has its sound on shared decks and binders too"],
+  },
+  {
     version: "1.14.16",
     date: "2027-01-01",
     title: "Deck messages",

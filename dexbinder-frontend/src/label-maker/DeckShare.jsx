@@ -15,6 +15,7 @@ import { Panel } from "./Panel";
 import { TabBar } from "./TabBar";
 import { saveToDevice } from "./backup";
 import { getCard } from "./cardstore";
+import { DeckCheck, useDeckFacts } from "./deckfacts";
 import { deckPicture } from "./deckpics";
 import { cleanDeckCard, freeName, liveText, loadDecks, nameTaken, newDeck, orderFacts, saveDecks } from "./decks";
 import { Way } from "./DeckImport";
@@ -205,7 +206,8 @@ function AsLink({ deck, cards, showHave }) {
 }
 
 // ---- Copy this deck
-function CopyDeck({ shared, cards, ready, failed, onClose }) {
+// facts: what the page's check found, kept in the copy
+function CopyDeck({ shared, cards, facts, ready, failed, onClose }) {
   const [qr, setQr] = useState(false);
   const [saved, setSaved] = useState("");
   const [error, setError] = useState("");
@@ -215,11 +217,11 @@ function CopyDeck({ shared, cards, ready, failed, onClose }) {
   const save = async () => {
     if (busy.current) return;
     busy.current = true;
-    const facts = await Promise.all(cards.map((c) => getCard(c.cardId, c.lang).then(orderFacts, () => ({})))); // kept already: the page just loaded them
+    const order = await Promise.all(cards.map((c) => getCard(c.cardId, c.lang).then(orderFacts, () => ({})))); // kept already: the page just loaded them
     busy.current = false;
     const decks = loadDecks(); // read now: the app may be open in another tab
     const name = freeName(shared.name || "Shared deck", (n) => nameTaken(decks, n));
-    const deck = { ...newDeck(name, shared.format || "standard"), cards: cards.map((c, i) => cleanDeckCard({ ...c, ...facts[i], id: "" })) };
+    const deck = { ...newDeck(name, shared.format || "standard"), cards: cards.map((c, i) => cleanDeckCard({ ...c, ...order[i], ...facts.get(`${c.lang}:${c.cardId}`), id: "" })) };
     if (!saveDecks([...decks, deck])) return setError("This browser's storage is full, so the deck wasn't saved.");
     try {
       localStorage.setItem("dexView", "decks"); // Open Dex-Binder goes to Deck Builder
@@ -263,6 +265,13 @@ export function SharedDeck({ shared, cards, online, theme, ready, failed }) {
   const [open, setOpen] = useState(null);
   const [copying, setCopying] = useState(false);
   const card = cards.find((c) => c.id === open);
+  // the same check as your own decks, done fresh in this browser each time (V 1.14.17)
+  const [facts, setFacts] = useState(() => new Map());
+  const deck = useMemo(
+    () => (ready ? { id: "shared", format: shared.format || "standard", cards: cards.map((c) => cleanDeckCard({ ...c, ...facts.get(`${c.lang}:${c.cardId}`) })) } : null),
+    [shared, ready, facts] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const checked = useDeckFacts(deck, online, (_, got) => setFacts((f) => new Map([...f, ...got])));
   return (
     <main className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-3 p-3 pb-0 lg:max-w-none lg:px-6" data-shared-deck>
       <Card className="gap-1.5 px-4 py-3">
@@ -277,6 +286,7 @@ export function SharedDeck({ shared, cards, online, theme, ready, failed }) {
           {shared.trainer && `by ${shared.trainer} · `}{plural(sum(cards), "card")}
           {shared.showHave && ` · ${shared.trainer || "this trainer"} has ${sum(cards, "have")}`}
         </p>
+        {cards.length > 0 && <div className="mt-1"><DeckCheck deck={deck} state={deck ? checked : online ? "checking" : "off"} shared /></div>}
         <Button className="mt-1 h-11 font-bold sm:self-start sm:px-8" onClick={() => setCopying(true)}><Copy /> Copy this deck</Button>
       </Card>
       {!online && <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">You're offline. The card pictures and details need internet.</p>}
@@ -286,7 +296,7 @@ export function SharedDeck({ shared, cards, online, theme, ready, failed }) {
         Made with <a href="./" className="font-semibold text-primary underline-offset-4 hover:underline">Dex-Binder</a>
       </p>
       <Toaster position="top-center" />
-      {copying && <CopyDeck {...{ shared, cards, ready, failed }} onClose={() => setCopying(false)} />}
+      {copying && <CopyDeck {...{ shared, cards, facts, ready, failed }} onClose={() => setCopying(false)} />}
       {card && <CardSheet key={card.id} card={card} viewOnly={{ copies: true, by: shared.trainer }} online={online} lockedHere onClose={() => setOpen(null)} />}
     </main>
   );
